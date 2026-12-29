@@ -99,6 +99,17 @@ class Revisions(unittest.TestCase):
             with self.assertRaises(ValueError):
                 markup.revise(modified, [note])
 
+    def test_blur_ignores_dormant_strength_and_keeps_source_keys(self):
+        shot = dict(kind="video", id="shot", track=0, path="v.mp4", at=0, duration=1,
+                    effect="none", strength=0, keyframes=[{"t":.6, "strength":0, "volume":.75}])
+        self.base["clips"] = [shot]
+        original, patch = markup.revise(self.base, [dict(self.note, prompt="Blur this area")])["clips"]
+        self.assertEqual(original, shot)
+        self.assertEqual((patch["effect"], patch["strength"], patch["keyframes"]), ("blur", 1, []))
+        shot["keyframes"][0]["scale"] = 2
+        with self.assertRaises(ValueError):
+            markup.revise(self.base, [dict(self.note, prompt="Blur this area")])
+
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "Requires Core Image")
     def test_cli_and_render_masked_pixels(self):
         with tempfile.TemporaryDirectory(prefix="marked shot ") as folder:
@@ -114,7 +125,7 @@ class Revisions(unittest.TestCase):
             ImageDraw.Draw(canvas).rectangle((160,16,223,79), outline="lime", width=3)
             canvas.save(root/"after.png")
             self.base["clips"] = [dict(kind="image", id="still", path="fine detail.png", fit="contain",
-                                       track=0, at=0, duration=.4)]
+                                       track=0, at=0, duration=.4, strength=0)]
             source, out = root/"input.json", root/"version 2"/"edit.json"
             source.write_text(json.dumps(self.base))
             cmd = [sys.executable, "-B", str(SCRIPTS/"markup.py"), str(source), str(root/"after.png"),

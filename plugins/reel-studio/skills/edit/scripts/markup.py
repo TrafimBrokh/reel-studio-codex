@@ -136,7 +136,7 @@ def move(clip, time, x, y):
 def blur(clip, width, height, box, at, duration, elapsed, ident):
     if (clip.get("maskPath") or clip.get("mask", "none") != "none" or clip.get("effect", "none") != "none"
             or clip.get("opacity", 1) != 1 or clip.get("fadeIn") or clip.get("fadeOut")
-            or any(set(k) - {"t", "volume"} for k in clip.get("keyframes", []))):
+            or any(set(k) - {"t", "volume", "strength"} for k in clip.get("keyframes", []))):
         raise ValueError("Select an opaque shot with a static transform and no existing masks, fades or effects")
     dw, dh = width, height
     if clip.get("fit") == "contain":
@@ -158,9 +158,10 @@ def blur(clip, width, height, box, at, duration, elapsed, ident):
         if min(u, v) < -1e-8 or max(u, v) > 1+1e-8:
             raise ValueError("Keep the entire marked rectangle inside the chosen shot")
         mask.append([min(1, max(0, u)), min(1, max(0, v))])
+    # Strength and its keys are inert on an unfiltered shot. Give the new blur its own value.
     return dict(clip, id=ident, at=at, duration=duration, volume=0, keyframes=[],
                 offset=clip.get("offset", 0) + elapsed*clip.get("speed", 1),
-                maskPath=mask, effect="blur")
+                maskPath=mask, effect="blur", strength=1)
 
 
 def revise(project, notes):
