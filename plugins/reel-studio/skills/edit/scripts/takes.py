@@ -1,4 +1,4 @@
-"""Find repeated lines and assemble a first cut using transcript and audio quality cues."""
+"""Find repeated lines and rank takes using speech, picture and optional head pose cues."""
 import argparse
 from array import array
 from difflib import SequenceMatcher
@@ -7,17 +7,141 @@ import math
 import os
 from pathlib import Path
 import re
+from statistics import fmean
 import subprocess
 import sys
 import tempfile
 
 from captions import FPS, read_srt
 from project import media_info, portable, validate
-from reel import dimensions, local
+from reel import FF, dimensions, local
 
 WINDOW = 40  # observations per second
 FILLERS = {"um", "uh", "umm", "erm", "ээ", "эм", "эээ", "ммм"}
 NEGATIONS = {"не", "нет", "без", "ни", "никогда", "no", "not", "never", "without"}
+
+
+def pose_worker(folder):
+    """Build the optional Vision helper once per edit, entirely in temporary storage."""
+    if sys.platform != "darwin":
+        return None
+    worker = Path(folder)/"pose"
+    try:
+        subprocess.run(["xcrun", "swiftc", "-j", "1", Path(__file__).with_name("vision_stream.swift"),
+                        Path(__file__).with_suffix(".swift"), "-o", worker],
+                       capture_output=True, check=True, timeout=90)
+        return worker
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def pose_metrics(rows):
+    """Vision rows contain a prominent face's center, size, yaw and optional pitch in degrees."""
+    heads = [row[0] for row in rows if row]
+    metrics = dict(poseSamples=len(heads))
+    if heads:
+        metrics["meanAbsYawDeg"] = round(fmean(abs(h[4]) for h in heads), 2)
+        pitches = [abs(h[5]) for h in heads if len(h) > 5]
+        if pitches:
+            metrics["meanAbsPitchDeg"] = round(fmean(pitches), 2)
+        front = sum(abs(h[4]) <= 20 and (len(h) == 5 or abs(h[5]) <= 20) for h in heads)
+        metrics["frontFraction"] = round(front/len(heads), 3)
+    # Measure in face widths/heights. Never bridge gaps in detection.
+    shifts = [math.hypot((b[0]-a[0])/a[2], (b[1]-a[1])/a[3])
+              for old, new in zip(rows, rows[1:]) for a in old for b in new]
+    if shifts:
+        metrics["headMotion"] = round(fmean(shifts), 4)
+    return metrics
+
+
+def picture_metrics(raw, width, height):
+    from PIL import Image, ImageChops, ImageFilter, ImageStat
+    size = width*height*3
+    detail, dark, bright, light, changes = [], [], [], [], []
+    previous = None
+    laplacian = ImageFilter.Kernel((3, 3), (0, 1, 0, 1, -4, 1, 0, 1, 0), scale=1, offset=128)
+    for pos in range(0, len(raw), size):
+        image = Image.frombytes("RGB", (width, height), raw[pos:pos+size]).convert("L")
+        # Exclude Pillow's unfiltered one-pixel border from the focus estimate.
+        edges = image.filter(laplacian).crop((1, 1, width-1, height-1))
+        detail.append(ImageStat.Stat(edges).stddev[0])
+        hist = image.histogram()
+        light.append(ImageStat.Stat(image).mean[0])
+        dark.append(sum(hist[:9])/(width*height))
+        bright.append(sum(hist[247:])/(width*height))
+        thumb = image.resize((48, 48))
+        if previous is not None:
+            delta = ImageChops.difference(thumb, previous)
+            changes.append(ImageStat.Stat(delta).mean[0]/255)
+        previous = thumb
+    return dict(samples=len(detail), sharpness=round(fmean(detail), 2),
+                meanLuma=round(fmean(light), 2), shadowFraction=round(fmean(dark), 4),
+                highlightFraction=round(fmean(bright), 4),
+                frameChange=round(fmean(changes), 4) if changes else None)
+
+
+def inspect_take(line, worker):
+    """Sample only the span of speech, excluding edit handles and neighboring takes."""
+    start, stop = line["cues"][0][0], line["cues"][-1][1]
+    length = stop-start
+    count = min(12, math.ceil(4*length/FPS))
+    meta = media_info(line["path"])
+    ratio = 384/max(meta["width"], meta["height"])
+    width, height = (max(4, round(meta[k]*ratio)) for k in ("width", "height"))
+    command = FF + ["-ss", str(start/FPS), "-t", str(length/FPS), "-protocol_whitelist", "file",
+                    "-i", str(line["path"]), "-map", "0:V:0", "-an", "-frames:v", str(count),
+                    "-vf", f"fps={count*FPS}/{length}:start_time=0,scale={width}:{height}",
+                    "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"]
+    raw = subprocess.run(command, capture_output=True, check=True, timeout=60).stdout
+    if len(raw) != count*width*height*3:
+        raise ValueError("Incomplete picture sample")
+    metrics = picture_metrics(raw, width, height)
+    if worker:
+        try:
+            result = subprocess.run([worker, str(width), str(height)], input=raw,
+                                    capture_output=True, check=True, timeout=30)
+            rows = [json.loads(row) for row in result.stdout.splitlines()]
+            if len(rows) == count:
+                metrics.update(pose_metrics(rows))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass  # The picture measurements are still usable.
+    return metrics
+
+
+def visual_penalty(m, use_pose, use_motion, use_head_motion):
+    """Soft thresholds with bounded influence, even on a completely black take."""
+    def unit(n):
+        return min(1, max(0, n))
+    blur = unit(1-m["sharpness"]/14)
+    clipping = unit((m["shadowFraction"]+m["highlightFraction"]-.15)/.55)
+    exposure = max(clipping, unit((abs(m["meanLuma"]-127.5)-85)/40))
+    change = unit((m["frameChange"]-.09)/.18) if use_motion else 0
+    turned = 1-m["frontFraction"] if use_pose else 0
+    jump = unit((m["headMotion"]-.20)/.45) if use_head_motion else 0
+    return round(3*blur + 4*exposure + 1.5*change + 3*turned + jump, 3)
+
+
+def rank_visual(groups, mode):
+    alternatives = [group for group in groups if len(group) > 1]
+    if mode == "off" or not alternatives:
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        worker = pose_worker(folder) if mode == "auto" else None
+        for group in alternatives:
+            try:
+                rows = [inspect_take(line, worker) for line in group]
+            except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+                # Missing samples must never give an alternative an unfair advantage.
+                for line in group:
+                    line["metrics"]["visual"] = dict(status="incomplete", penalty=0)
+                continue
+            pose = all(m.get("poseSamples", 0) >= max(2, m["samples"]/2) for m in rows)
+            motion = all(m["frameChange"] is not None for m in rows)
+            head = pose and all("headMotion" in m for m in rows)
+            for line, m in zip(group, rows):
+                m.update(status="pose" if pose else "frames", motionUsed=motion, headMotionUsed=head,
+                         penalty=visual_penalty(m, pose, motion, head))
+                line["metrics"]["visual"] = m
 
 
 def measure(path):
@@ -145,12 +269,15 @@ def assemble(args):
             if best[0] >= args.threshold:
                 cursor = -best[1]
                 groups[cursor].append(line)
+    visual = getattr(args, "visual", "auto")
+    rank_visual(groups, visual)
     clips, review, at = [], [], 0
     root = args.out.parent.resolve()
     for i, group in enumerate(groups):
         longest = max(len(line["words"]) for line in group)
         def rating(line):
-            return line["quality"] - min(35, 10*(longest-len(line["words"])))
+            completeness = min(35, 10*(longest-len(line["words"])))
+            return line["quality"] - completeness - line["metrics"].get("visual", {}).get("penalty", 0)
         chosen = max(group, key=rating)
         first = chosen["start"]
         duration = chosen["end"]-first
@@ -167,7 +294,7 @@ def assemble(args):
             for c in group]))
         at += duration
     project = dict(version=2, fps=FPS, name="Selected takes", width=width, height=height,
-                   clips=clips, takeReview=review)
+                   clips=clips, takeReview=review, takeVisualMode=visual)
     validate(project, root)
     return portable(project, root)
 
@@ -180,6 +307,8 @@ def main():
                         metavar=("VIDEO", "SRT"), help="Other recordings in the same script order")
     parser.add_argument("--cue-lines", action="store_true", help="Treat each SRT cue as one line")
     parser.add_argument("--captions", action="store_true", help="Keep retimed editable subtitles")
+    parser.add_argument("--visual", choices=("auto", "frames", "off"), default="auto",
+                        help="Also rank picture and head pose (auto), picture only, or skip both")
     parser.add_argument("--threshold", type=float, default=.82, help="Match threshold, 1 for exact")
     parser.add_argument("--gap", type=float, default=.55, help="Pause between sentences, seconds")
     parser.add_argument("--window", type=float, default=25, help="Maximum gap between retakes")
