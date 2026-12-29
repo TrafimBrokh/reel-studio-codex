@@ -79,7 +79,7 @@ manual = json.load(request("/v1/videos", dict(brief, variants=[
 print([job["id"] for job in manual["jobs"]])
 ```
 
-With a number, `scope` selects which parts can change. Defaults are `cut` (order and speed), `look` (unless references are supplied) and `size` (unless size is specified). Explicitly including `look` or `size` lets automatic choices override those settings. Small selections or restricted scopes can yield repeated results. With a list, use distinct names and the [manual variation fields](variations.md). Supply uploaded image or video IDs for `intro` and `outro`. Use clip IDs for `remove` and `replace`. Invalid entries reject the whole batch before rendering.
+With a number, `scope` selects which parts can change. Defaults are `cut` (order and speed), `look` (unless references are supplied) and `size` (unless size is specified). Explicitly including `look` or `size` lets automatic choices override those settings. Automatic cuts longer than 30 minutes are retimed together to fit, including audio and text. If this would drop a one-frame cue, exceed source speed limits or require over 512 clips, that version keeps the original timing and any requested look or size changes. Small selections or restricted scopes can yield repeated results. With a list, use distinct names and the [manual variation fields](variations.md). Supply uploaded image or video IDs for `intro` and `outro`. Use clip IDs for `remove` and `replace`. Invalid entries reject the whole batch before rendering.
 
 ## Revise selected versions
 

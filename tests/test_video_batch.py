@@ -231,3 +231,44 @@ class VideoBatch(unittest.TestCase):
         report = self.call("/v1/videos/" + job["id"])[1]["report"]
         self.assertIn("export.aspect", report["unmet"])
         self.assertIn("export.size", [c["field"] for c in report["checks"]])
+
+    def test_half_hour_batch(self):
+        data = dict(self.data, prompt="30 minutes", variants=20, scope=["cut"])
+        status, response = self.call("/v1/videos", data)
+        self.assertEqual(status, 202, response)
+        self.assertEqual(self.submit.call_count, 20)
+        ends = []
+        for job in response["jobs"]:
+            edit = self.call(job["project"])[1]
+            fps = edit["fps"]
+            end = max(round((c["at"] + c["duration"]) * fps) for c in edit["clips"])
+            self.assertLessEqual(end, 1800 * fps)
+            ends.append(end)
+        self.assertEqual(ends[11], 1800 * fps)
+        self.assertEqual(ends[15], 1800 * fps)
+        self.assertLess(min(ends), max(ends))
+        # Explicit extra footage should still fail rather than be silently retimed.
+        manual = dict(self.data, prompt="30 minutes", variants=[{"name": "Too long", "intro": self.source}])
+        self.assertEqual(self.call("/v1/videos", manual)[0], 400)
+
+    def test_retime_overflow_layers(self):
+        # Check frame mapping without decoding a half-hour source.
+        auto = dict(fps=25, markers=[{"at": 2000, "label": "End"}], clips=[
+            dict(id="picture", kind="video", at=0, duration=2000, track=0,
+                 keyframes=[{"t": 2000, "scale": 1.1}]),
+            dict(id="sound", kind="audio", at=0, duration=2000, track=1),
+            dict(id="end", kind="text", at=1990, duration=10, track=2, text="End"),
+        ])
+        base = dict(fps=25, clips=[dict(id="original", kind="image", at=0, duration=1800)])
+        fitted = api.video_api.bounded_recut(auto, base)
+        picture, sound, text = fitted["clips"]
+        for clip in (picture, sound):
+            self.assertEqual(clip["duration"], 1800)
+            self.assertAlmostEqual(clip["speed"] * clip["duration"], 2000)
+        self.assertEqual(picture["keyframes"][-1]["t"], 1800)
+        self.assertEqual(text["at"] + text["duration"], 1800)
+        self.assertEqual(fitted["markers"][0]["at"], 1800)
+        auto["clips"][0]["speed"] = 4
+        fallback = api.video_api.bounded_recut(auto, base)
+        self.assertEqual(fallback, base)
+        self.assertIsNot(fallback["clips"], base["clips"])
