@@ -102,3 +102,16 @@ class VideoBatch(unittest.TestCase):
             self.assertEqual([e["media"] for e in history], [[self.source], [self.source, added]])
         for job in jobs:
             self.assertEqual(len(self.call(job["project"])[1]["clips"]), 1)
+
+    def test_new_export(self):
+        job = self.call("/v1/videos", self.data)[1]
+        path = "/v1/videos/exports"
+        data = {"ids": [job["id"]]}
+        for extra in ({}, {"size": "91x99"}, {"format": "invalid"}, {"prompt": "wait"}):
+            self.assertEqual(self.call(path, dict(data, **extra))[0], 400)
+        status, response = self.call(path, dict(data, size="320x320", format="webm"))
+        self.assertEqual(status, 202, response)
+        child = response["jobs"][0]
+        self.assertEqual((child["parent"], child["format"]), (job["id"], "webm"))
+        self.assertEqual(self.call(child["project"])[1]["height"], 320)
+        self.assertEqual(self.call(job["project"])[1]["height"], 160)
