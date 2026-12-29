@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import shutil
+import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
@@ -100,11 +101,12 @@ def auto_versions(base, count, scope, seed):
 
 
 class VideoServer(ThreadingHTTPServer):
-    def __init__(self, output, token, port=0, *, model=""):
+    def __init__(self, output, token, port=0, *, model="", import_hosts=()):
         if not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", token):
             raise ValueError("Set REEL_API_TOKEN to a random URL-safe token of 32 to 128 characters")
         self.authorization = ("Bearer " + token).encode()
         self.model = model
+        self.import_hosts = tuple(import_hosts)
         root = Path(output).expanduser()
         root.mkdir(mode=0o700, parents=True, exist_ok=False)
         self.root = root.resolve()
@@ -172,6 +174,22 @@ class VideoServer(ThreadingHTTPServer):
                 raise
             self.media.update(added)
         return list(added)
+
+    def import_media(self, data):
+        import stream_import
+        if not self.import_hosts:
+            raise Rejected(403, "Link imports disabled")
+        if not isinstance(data, dict) or set(data) != {"url"}:
+            raise ValueError()
+        url = project.string(data["url"], 8192, "url")
+        if self.root.is_symlink():
+            raise ValueError()
+        with tempfile.TemporaryDirectory(dir=self.root) as tmp:
+            folder = Path(tmp)
+            files = stream_import.fetch_source(url, folder, allowed_hosts=self.import_hosts)
+            if any(path.parent != folder for path in files):
+                raise ValueError()
+            return {"media": self.register(files)}
 
     def select(self, ids, maximum, minimum=0):
         if not isinstance(ids, list) or not minimum <= len(ids) <= maximum:
@@ -409,6 +427,8 @@ class VideoHandler(render_api.Handler):
         if len(raw) != length:
             raise ValueError()
         data = json.loads(raw.decode("utf-8"))
+        if self.path == "/v1/media/import":
+            return self.reply(201, self.server.import_media(data))
         if self.path == "/v1/uploads":
             if not isinstance(data, dict) or set(data) - {"filename", "size", "sha256"}:
                 raise ValueError()
@@ -467,7 +487,8 @@ class VideoHandler(render_api.Handler):
             upload = UPLOAD.fullmatch(self.path)
             if self.command == "GET" and upload and not upload[2]:
                 return self.reply(200, server.uploads.status(upload[1]))
-            posts = ("/v1/uploads", "/v1/media", "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
+            posts = ("/v1/uploads", "/v1/media", "/v1/media/import",
+                     "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
             if self.command == "POST" and (self.path in posts or part == "/revisions"
                                            or upload and upload[2]):
                 if not server.ingest.acquire(blocking=False):
@@ -497,13 +518,16 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New private session directory")
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--offline", action="store_true", help="Ignore REEL_DIRECTOR_MODEL")
+    parser.add_argument("--allow-import-host", action="append", default=[], metavar="HOST",
+                        help="Allow link imports from this exact host, repeatable")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535")
     try:
         model = "" if args.offline else os.environ.get("REEL_DIRECTOR_MODEL", "")
         token = os.environ.pop("REEL_API_TOKEN", "")
-        with VideoServer(args.out, token, args.port, model=model) as server:
+        with VideoServer(args.out, token, args.port, model=model,
+                         import_hosts=args.allow_import_host) as server:
             print(f"http://127.0.0.1:{server.server_port}/v1", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:

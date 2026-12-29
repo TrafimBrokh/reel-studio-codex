@@ -59,6 +59,23 @@
         "responses": {"200": {"description": "Upload aborted"}, "default": {"$ref": "#/components/responses/Error"}}
       }
     },
+    "/v1/media/import": {
+      "post": {
+        "operationId": "importMedia", "summary": "Import a permitted HTTPS link or Drive folder with server opt-in",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["url"], "additionalProperties": false,
+          "properties": {"url": {"type": "string", "format": "uri", "maxLength": 8192}}
+        }}}},
+        "responses": {
+          "201": {"description": "Imported media IDs", "content": {"application/json": {"schema": {
+            "type": "object", "required": ["media"], "properties": {
+              "media": {"type": "array", "maxItems": 200, "items": {"$ref": "#/components/schemas/Id"}}
+            }
+          }}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/media": {
       "post": {
         "operationId": "uploadMedia",
