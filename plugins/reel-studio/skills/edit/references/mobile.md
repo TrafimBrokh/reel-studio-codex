@@ -24,14 +24,20 @@ Open **Текст → Субтитры**. Choose a clip or the audio track and i
 
 ## Optional private rendering and transcription
 
-The static app works offline. To use the optional worker, start it from the repository root with a private `REEL_MOBILE_TOKEN` set in the environment. Keep the jobs directory outside the web root.
+The static app works offline. To use the optional worker, start it from the repository root with a private `REEL_MOBILE_TOKEN` set in the environment. Keep the private jobs directory outside the web root and source control. Use a new, random 24–256 character token and share it only with your own device. Anyone who knows it can start jobs. For example, generate it locally and copy it to the clipboard on your Mac without printing it.
 
 ```sh
 S="$SKILL_DIR/scripts"
-python3 -B "$S/mobile_server.py" --web mobile --jobs private-dir --port 8767
+export REEL_MOBILE_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf '%s' "$REEL_MOBILE_TOKEN" | pbcopy
+python3 -B "$S/mobile_server.py" --web mobile --jobs "$HOME/Movies/PrivateReelJobs" --port 8767
 ```
 
-Open the worker on loopback or use a private HTTPS reverse proxy for the phone, serving the app and `/api/mobile/jobs` from the same origin. Only use a trusted origin. No arbitrary server URLs are accepted. Save a draft first and open **Экспорт видео → Экспорт на своём сервере** or **Текст → Субтитры → Автосубтитры на своём сервере**. Select the speech source, enter the token and review the upload list. The request includes the full project JSON and the full original files, even for trimmed clips. Captions upload only the selected source file with that JSON.
+Open `http://127.0.0.1:8767/` on the same Mac. For a phone use an authenticated, private HTTPS reverse proxy on your own network. Forward the original Host and Origin to loopback, pass Content-Length and add `--origin https://your-private-host.example` to the worker command using the actual address. Serve the app and `/api/mobile/jobs` from the same origin. Keep the token off the URL and clear the clipboard after entering it. No public hosting is included.
+
+A job accepts at most 1 GiB including the project and files. Up to four jobs can be outstanding, with one render or transcription at a time. Use trusted sources only. Keep the Mac running until the queue finishes. A hard shutdown interrupts pending jobs. Previously completed results stay in the private job directory. Transcription requires the [local speech model](edit.md).
+
+Only use a trusted origin. No arbitrary server URLs are accepted. Save a draft first and open **Экспорт видео → Экспорт на своём сервере** or **Текст → Субтитры → Автосубтитры на своём сервере**. Select the speech source, enter the token and review the upload list. The request includes the full project JSON and the full original files, even for trimmed clips. Captions upload only the selected source file with that JSON.
 
 Keep the app open during upload. Once accepted, work continues on the server while the phone sleeps. The app polls one selected job, rechecks when it regains connectivity or visibility and never retries the upload automatically. **Включить уведомления** requests browser notifications for this session. Delivery requires an active page and service worker. Suspended or closed pages cannot check results. No push service is used.
 
