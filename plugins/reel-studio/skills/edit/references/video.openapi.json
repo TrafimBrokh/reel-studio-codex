@@ -105,6 +105,7 @@
     },
     "/v1/videos": {
       "post": {
+        "parameters": [{"$ref": "#/components/parameters/Idempotency"}],
         "operationId": "createVideo",
         "summary": "Plan a cut from uploaded media and a Russian or English prompt, then enqueue rendering. Up to 3 hours of video input and 30 minutes per result",
         "requestBody": {
@@ -127,6 +128,7 @@
     },
     "/v1/videos/exports": {
       "post": {
+        "parameters": [{"$ref": "#/components/parameters/Idempotency"}],
         "operationId": "exportVideos", "summary": "Re-export selected versions with another size or format",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {
           "type": "object", "required": ["ids"], "additionalProperties": false,
@@ -145,6 +147,7 @@
     },
     "/v1/videos/revisions": {
       "post": {
+        "parameters": [{"$ref": "#/components/parameters/Idempotency"}],
         "operationId": "reviseVideos", "summary": "Apply one instruction to selected versions",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {
           "type": "object", "required": ["ids", "instruction"], "additionalProperties": false,
@@ -210,7 +213,7 @@
       "post": {
         "operationId": "reviseVideo",
         "summary": "Create a separate editable render from marked screenshots and prompts",
-        "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "parameters": [{"$ref": "#/components/parameters/Idempotency"}, {"$ref": "#/components/parameters/VideoId"}],
         "requestBody": {
           "required": true,
           "content": {"application/json": {"schema": {
@@ -245,6 +248,8 @@
   "components": {
     "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
     "parameters": {
+      "Idempotency": {"name": "Idempotency-Key", "in": "header", "description": "24 hour session retry key. Conflicts return 409.",
+        "schema": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"}},
       "UploadId": {"name": "upload_id", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}},
       "VideoId": {"name": "id", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}
     },

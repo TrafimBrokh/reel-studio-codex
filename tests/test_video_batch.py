@@ -171,3 +171,14 @@ class VideoBatch(unittest.TestCase):
             self.assertEqual(status, 201, data)
             self.assertEqual(self.server.media[data["media"][0]].read_bytes(), api.frame())
             self.assertFalse(fetcher.call_args.args[1].exists())
+
+    def test_api_retry(self):
+        path = "/v1/videos"
+        headers = {"Idempotency-Key": "local.1"}
+        body = dict(self.data, variants=2)
+        response = self.call(path, body, headers=headers)
+        self.assertEqual(response[0], 202)
+        self.assertEqual(self.call(path, body, headers=headers), response)
+        self.assertEqual(self.call(path, self.data, headers=headers)[0], 409)
+        self.assertEqual(self.call(path, self.data, headers={"Idempotency-Key": "no space"})[0], 400)
+        self.assertEqual(self.submit.call_count, 2)
