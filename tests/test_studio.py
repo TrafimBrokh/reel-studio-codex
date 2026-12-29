@@ -1,0 +1,112 @@
+"""Exercise the loopback editor without exposing a project directory or requiring a browser."""
+import http.client
+import json
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "plugins/reel-studio/skills/edit/scripts"
+sys.path.insert(0, str(SCRIPTS))
+import studio
+
+
+class Editor(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.media = self.root / "example.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=128x128:r=30:d=1",
+                        "-c:v", "libx264", str(self.media)], check=True)
+        self.project = {"name": "Проверка", "version": 2, "fps": 30, "width": 128, "height": 128,
+                        "background": "#111111", "clips": [{"id": "test", "path": self.media.name,
+                        "kind": "video", "at": 0, "duration": 1, "track": 0}]}
+        self.file = self.root/"project.json"
+        self.file.write_text(json.dumps(self.project))
+        self.index = self.root/"index.json"
+        self.index.write_text(json.dumps({"scenes": [{"path": str(self.media), "thumbnail": "missing.jpg",
+                                                     "start": 0, "end": 1, "labels": ["mountain"]}]}))
+        self.server = studio.Server(studio.Project(self.file, self.root, index=self.index))
+        thread = threading.Thread(target=self.server.serve_forever, args=(.03,), daemon=True)
+        thread.start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def call(self, endpoint, data=None, expected=200, headers=None, raw=False, prefix=True):
+        conn = http.client.HTTPConnection(self.server.host, timeout=10)
+        try:
+            url = self.server.prefix + endpoint if prefix else endpoint
+            headers = dict({"Origin": self.server.origin}, **(headers or {}))
+            if isinstance(data, dict):
+                data = json.dumps(data).encode()
+            conn.request("GET" if data is None else "POST", url, body=data, headers=headers)
+            response = conn.getresponse()
+            body = response.read()
+            self.assertEqual(response.status, expected, body[:300])
+            return (body, response.headers) if raw else json.loads(body)
+        finally:
+            conn.close()
+
+    def test_isolation(self):
+        self.call("/api/project", expected=403, prefix=False)
+        self.call("api/project", headers={"Host": "invalid.local"}, expected=403)
+        self.call("api/save", self.project, headers={"Origin": "https://example.com"}, expected=403)
+        self.call("../studio.py", expected=404)
+        self.call("project.json", expected=404)
+        self.call("api/import?name=..%2Ffile.mp4", b"x", expected=400)
+        self.call("api/import?name=file.html", b"x", expected=400)
+        self.project["clips"][0]["path"] = str(self.root/"another.mp4")
+        self.call("api/render", self.project, expected=400)
+        self.call("api/save", self.project, expected=400)
+        self.assertNotEqual(json.loads(self.file.read_text()), self.project)
+
+    def test_read_and_save(self):
+        page, headers = self.call("", raw=True)
+        self.assertIn(b"Reel Studio", page)
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        view = self.call("api/project")
+        self.assertEqual(view["scenes"][0]["path"], self.media.name)
+        self.assertIn("горы", view["scenes"][0]["searchTerms"])
+        asset, = view["assets"]
+        data, headers = self.call(asset["src"], headers={"Range": "bytes=10-17"}, expected=206, raw=True)
+        self.assertEqual(data, self.media.read_bytes()[10:18])
+        self.assertEqual(headers["Content-Range"], f"bytes 10-17/{self.media.stat().st_size}")
+        self.call(asset["src"], headers={"Range": "bytes=9999999-"}, expected=416, raw=True)
+        self.assertTrue(self.call(asset["thumb"], raw=True)[0].startswith(b"\xff\xd8"))
+        self.assertEqual(self.call(asset["src"], headers={"Range": "bytes=-7"}, expected=206, raw=True)[0],
+                         self.media.read_bytes()[-7:])
+        original = self.file.read_bytes()
+        self.project["name"] = "Second edit"
+        self.assertTrue(self.call("api/save", self.project)["ok"])
+        self.assertEqual((self.server.session.storage/"previous.json").read_bytes(), original)
+        self.assertEqual(json.loads(self.file.read_text()), self.project)
+        self.file.write_bytes(original)
+        self.call("api/save", self.project, expected=400)
+        self.assertEqual(self.file.read_bytes(), original)
+
+    def test_import_and_render(self):
+        clip = self.call("api/import?name=new.mp4", self.media.read_bytes())["asset"]
+        self.assertEqual(clip["kind"], "video")
+        self.assertEqual(len(studio.Project(self.file, self.root).assets), 2)
+        self.project["clips"][0]["path"] = clip["path"]
+
+        def render(project, root, folder, progress):
+            folder.mkdir()
+            progress(.5)
+            (folder/"export.mp4").write_bytes(self.media.read_bytes())
+            return folder/"export.mp4"
+
+        with patch.object(studio.timeline, "render", render):
+            self.assertTrue(self.call("api/render", self.project)["ok"])
+            for _ in range(100):
+                status = self.call("api/status")
+                if status["state"] != "running":
+                    break
+                time.sleep(.01)
+            self.assertEqual(status["state"], "done")
+            self.assertEqual(self.call(status["url"], raw=True)[0], self.media.read_bytes())
