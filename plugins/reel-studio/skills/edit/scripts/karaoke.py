@@ -10,13 +10,13 @@ from PIL import Image, ImageDraw, ImageFont
 from animate import FONTS
 from caption_emphasis import accents, normalize, poses, vocabulary
 from mix import HZ
-from project import color, integer, number, string, validate
+from project import color, frames, integer, number, string, validate
 from tracks import bus
 from transcribe import srt_stamp
 
 DEFAULT = dict(color="#FFFFFF", highlight="#7BFFCC", stroke="#11141C",
                size=.075, y=.71, group=4, uppercase=False, emphasis=False, keywords=[],
-               emphasis_color="#FFD05C", emphasis_size=1.22, pop=True)
+               emphasis_color="#FFD05C", emphasis_size=1.22, pop=True, hold=True)
 
 
 def style(values):
@@ -26,8 +26,8 @@ def style(values):
     for key in ("color", "highlight", "stroke", "emphasis_color"):
         color(s[key])
     number(s["emphasis_size"], 1.05, 1.6, "emphasis_size")
-    if type(s["emphasis"]) is not bool or type(s["pop"]) is not bool:
-        raise ValueError("Use booleans for emphasis and pop")
+    if any(type(s[k]) is not bool for k in ("emphasis", "pop", "hold")):
+        raise ValueError("Use booleans for emphasis, pop and hold")
     if not isinstance(s["keywords"], list) or len(s["keywords"]) > 256:
         raise ValueError("Provide up to 256 keywords as a list")
     s["keywords"] = [string(t, 256, "keyword").strip() for t in s["keywords"]]
@@ -49,6 +49,11 @@ def read_words(raw):
         raise ValueError("Expected an array of timed words")
     words = []
     for item in raw:
+        if not isinstance(item, dict) or not {"start", "end", "text"} <= item.keys():
+            raise ValueError("Each word needs start, end and text")
+        for field in ("breakBefore", "accent"):
+            if field in item and type(item[field]) is not bool:
+                raise ValueError(f"{field} must be a boolean")
         start = number(item["start"], 0, 86400, "start")
         end = number(item["end"], start, 86400, "end")
         text = string(item["text"], 256, "text")
@@ -116,14 +121,17 @@ def phrases(words, fps, limit, count):
     """Quantize once, merging recognition tokens that share a frame."""
     items = []
     for word in words:
-        start = round(word["start"]*fps)
+        start = round(frames(word["start"], fps)*fps)
         if start >= limit:
             if word["start"] > limit/fps + .001:
                 raise ValueError("Words extend beyond project. Check --source and the selected audio.")
             start = limit - 1
-        end = min(limit, max(start+1, round(word["end"]*fps)))
+        end = min(limit, max(start+1, round(frames(word["end"], fps)*fps)))
         if items and items[-1]["start"] == start:
             items[-1]["text"] += " " + word["text"]
+            for field in ("breakBefore", "accent"):
+                if word.get(field):
+                    items[-1][field] = True
             items[-1]["end"] = max(items[-1]["end"], end)
             continue
         if items:
@@ -133,13 +141,29 @@ def phrases(words, fps, limit, count):
         raise ValueError("No matching words in audible clips")
     group = []
     for w in items:
-        if group and (len(group) >= count or w["start"]-group[-1]["end"] >= .5*fps
+        if group and (w.get("breakBefore") or len(group) >= count or w["start"]-group[-1]["end"] >= .5*fps
                       or w.get("speaker") != group[-1].get("speaker")
                       or group[-1]["text"].endswith((".", "!", "?", "…"))):
             yield group
             group = []
         group.append(w)
     yield group
+
+
+def highlight_end(group, i, settings):
+    if settings.get("hold", True) and i+1 < len(group):
+        return group[i+1]["start"]
+    return group[i]["end"]
+
+
+def exposures(group, settings, selected, fps):
+    """Keep the text visible but unlit during a manually timed pause."""
+    for i, word in enumerate(group):
+        end = highlight_end(group, i, settings)
+        for a, b, factor in poses(word["start"], end, fps, i in selected and settings["pop"]):
+            yield i, a, b, factor
+        if i+1 < len(group) and end < group[i+1]["start"]:
+            yield None, end, group[i+1]["start"], 1
 
 
 def plates(group, style, font_path, width, height, selected=(), fps=30):
@@ -172,27 +196,24 @@ def plates(group, style, font_path, width, height, selected=(), fps=30):
         size -= max(1, size//14)
     else:
         raise ValueError("Shorten the caption or decrease the group size")
-    for active, word in enumerate(group):
-        end = group[active+1]["start"] if active+1 < len(group) else word["end"]
-        animate = active in selected and style["pop"]
-        for a, b, factor in poses(word["start"], end, fps, animate):
-            image = Image.new("RGBA", (width, band))
-            draw = ImageDraw.Draw(image)
-            for row, indices in enumerate(rows):
-                x = (width-length(indices))/2
-                for i in indices:
-                    face = font
-                    fill = style["highlight"] if i == active else style["color"]
-                    if i in selected:
-                        scale = factor if i == active else 1
-                        face = ImageFont.truetype(str(font_path), round(accent_size*scale))
-                        if i == active:
-                            fill = style["emphasis_color"]
-                    offset = (widths[i]-face.getlength(words[i]))/2
-                    draw.text((x+offset, 2-top+step*row), words[i], font=face, anchor="ls", fill=fill,
-                              stroke_width=stroke, stroke_fill=style["stroke"])
-                    x += widths[i]+gap
-            yield image, a, b
+    for active, a, b, factor in exposures(group, style, selected, fps):
+        image = Image.new("RGBA", (width, band))
+        draw = ImageDraw.Draw(image)
+        for row, indices in enumerate(rows):
+            x = (width-length(indices))/2
+            for i in indices:
+                face = font
+                fill = style["highlight"] if i == active else style["color"]
+                if i in selected:
+                    scale = factor if i == active else 1
+                    face = ImageFont.truetype(str(font_path), round(accent_size*scale))
+                    if i == active:
+                        fill = style["emphasis_color"]
+                offset = (widths[i]-face.getlength(words[i]))/2
+                draw.text((x+offset, 2-top+step*row), words[i], font=face, anchor="ls", fill=fill,
+                          stroke_width=stroke, stroke_fill=style["stroke"])
+                x += widths[i]+gap
+        yield image, a, b
 
 
 def save(path, data):
@@ -202,8 +223,15 @@ def save(path, data):
 
 
 def build(project, raw_words, out, settings=None, source=None, font=None, replace=False):
-    settings = style(settings or {})
     project = project.expanduser().resolve(strict=True)
+    data = json.loads(project.read_text(encoding="utf-8"))
+    return compose(data, project.parent, raw_words, out, settings, source, font, replace)
+
+
+def compose(data, root, raw_words, out, settings=None, source=None, font=None, replace=False,
+            *, preserve_text=False, track=None):
+    """Build from an in-memory edit without changing the source project."""
+    settings = style(settings or {})
     out = out.expanduser()
     if out.is_symlink():
         raise ValueError("Choose a new directory without a symlink")
@@ -213,22 +241,29 @@ def build(project, raw_words, out, settings=None, source=None, font=None, replac
     font = font or next((p for p in FONTS if Path(p).is_file()), None)
     if not font:
         raise ValueError("Supply --font with a local TrueType font")
-    data = json.loads(project.read_text(encoding="utf-8"))
-    retained = [c for c in data["clips"] if not c.get("caption") and not c.get("karaoke")]
+    retained = [dict(c) for c in data["clips"] if not c.get("karaoke")
+                and (preserve_text or not c.get("caption"))]
     if len(retained) < len(data["clips"]) and not replace:
         raise ValueError("Existing subtitles. Use --replace-captions to replace them in the copy.")
-    data["clips"] = retained
-    validated = validate(data, project.parent)
+    data = dict(data, clips=retained)
+    validated = validate(data, root)
     clips, fps = validated["clips"], validated["fps"]
     limit = max(round(c["at"]*fps)+round(c["duration"]*fps) for c in clips)
     words = on_timeline(read_words(raw_words), bus(validated)["clips"], source)
     for original, normalized in zip(retained, clips):
         if normalized.get("path"):
             original["path"] = os.path.relpath(normalized["path"], out)
-    track = min(31, max(c["track"] for c in clips)+1)
+    if track is None:
+        track = min(31, max(c["track"] for c in clips)+1)
+    integer(track, 0, 31, "caption track")
     ids = {c["id"] for c in clips}
     cues = []
-    use_accents = settings["emphasis"] or bool(settings["keywords"])
+    # Keep corrections with this exact timeline for save, undo and version restore.
+    data["karaokeEdit"] = dict(words=words, style=settings)
+    manual = any(w.get("accent") for w in words)
+    if manual and settings["emphasis_color"].lower() in (settings["highlight"].lower(), settings["color"].lower()):
+        raise ValueError("Choose a distinct emphasis color")
+    use_accents = settings["emphasis"] or bool(settings["keywords"]) or manual
     counts = vocabulary(words) if use_accents else None
     emphasis = []
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -242,8 +277,11 @@ def build(project, raw_words, out, settings=None, source=None, font=None, replac
             phrase = " ".join(w["text"] for w in group)
             cues.append(f"{len(cues)+1}\n{start} --> {end}\n{phrase}\n")
             selected = accents(group, settings, counts, fps) if use_accents else {}
-            for i, method in selected.items():
-                stop = group[i+1]["start"] if i+1 < len(group) else group[i]["end"]
+            for i, word in enumerate(group):
+                if word.get("accent"):
+                    selected[i] = "manual"
+            for i, method in sorted(selected.items()):
+                stop = highlight_end(group, i, settings)
                 emphasis.append(dict(text=group[i]["text"], start=group[i]["start"]/fps,
                                      end=stop/fps, method=method))
             for image, a, b in plates(group, settings, font, validated["width"],
@@ -282,11 +320,13 @@ def main():
     parser.add_argument("--emphasis-color", help="Active key word color, #RRGGBB")
     parser.add_argument("--emphasis-size", type=float, help="Key word size multiplier, 1.05–1.6")
     parser.add_argument("--pop", action=argparse.BooleanOptionalAction, help="Animate key words on their beat")
+    parser.add_argument("--hold", action=argparse.BooleanOptionalAction,
+                        help="Hold the active color until the next word in the phrase")
     parser.add_argument("--replace-captions", action="store_true")
     args = parser.parse_args()
     try:
         settings = style(json.loads(args.style.read_text(encoding="utf-8")) if args.style else {})
-        for key in ("group", "highlight", "emphasis", "keywords", "emphasis_color", "emphasis_size", "pop"):
+        for key in ("group", "highlight", "emphasis", "keywords", "emphasis_color", "emphasis_size", "pop", "hold"):
             if getattr(args, key) is not None:
                 settings[key] = getattr(args, key)
         print(build(args.project, json.loads(args.words.read_text(encoding="utf-8")), args.out,
