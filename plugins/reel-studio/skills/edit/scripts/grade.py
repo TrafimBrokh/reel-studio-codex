@@ -3,7 +3,7 @@ import argparse
 import json
 import math
 import os
-import shutil
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -23,6 +23,7 @@ LIMITS = {
     "exposure": (0, -4, 4), "contrast": (1, 0, 2), "saturation": (1, 0, 2),
     "shadows": (0, -1, 1), "highlights": (0, -1, 1),
     "temperature": (0, -1, 1), "tint": (0, -1, 1),
+    "lut_mix": (1, 0, 1),
 }
 CURVES = {"curve": "master", "red": "r", "green": "g", "blue": "b"}
 
@@ -49,7 +50,7 @@ def normalize(settings):
     if unknown:
         raise ValueError(f"Unknown grade controls: {sorted(unknown)}")
     name = settings.get("preset", "neutral")
-    if name not in PRESETS:
+    if not isinstance(name, str) or name not in PRESETS:
         raise ValueError(f"Unknown grade preset: {name}")
     g = {**PRESETS[name], **settings}
     for key, (default, low, high) in LIMITS.items():
@@ -70,6 +71,51 @@ def tone_curve(g):
         y = min(1, max(0, .5 + (v+delta-.5)*g["contrast"]))
         result.append(f"{x:.7f}/{y:.7f}")
     return " ".join(result)
+
+
+def prepare_cube(source, dest):
+    """Validate a plain SDR 3D table and pass only its numeric rows to FFmpeg."""
+    if source.suffix.lower() != ".cube" or source.stat().st_size > 64*1024**2:
+        raise ValueError("Choose a local .cube LUT of at most 64 MiB")
+    size, count = 0, 0
+    bounds = {}
+    numeric = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?")
+    with source.open(encoding="utf-8-sig") as src, dest.open("x", encoding="ascii") as out:
+        for i, line in enumerate(src, 1):
+            fields = line.partition("#")[0].split()
+            if not fields or (not count and fields[0] == "TITLE"):
+                continue
+            if fields[0] == "LUT_3D_SIZE" and not size:
+                if len(fields) != 2 or not re.fullmatch(r"[0-9]{1,3}", fields[1]):
+                    raise ValueError("Invalid LUT_3D_SIZE")
+                size = int(fields[1])
+                if not 2 <= size <= 128:
+                    raise ValueError("LUT_3D_SIZE must be 2 to 128")
+                print("LUT_3D_SIZE", size, file=out)
+                continue
+            domain = fields[0] in ("DOMAIN_MIN", "DOMAIN_MAX")
+            row = fields[1:] if domain else fields
+            if (len(row) != 3 or any(len(v) > 40 or not numeric.fullmatch(v) or
+                                     not -65504 <= float(v) <= 65504 for v in row)):
+                raise ValueError(f"Invalid .cube row {i}. Use an RGB 3D table.")
+            if domain:
+                if count or fields[0] in bounds:
+                    raise ValueError("Invalid .cube domain header")
+                bounds[fields[0]] = tuple(map(float, row))
+                continue
+            if not size or count >= size**3:
+                raise ValueError("Check LUT_3D_SIZE and row count")
+            if not count:
+                low = bounds.get("DOMAIN_MIN", (0,)*3)
+                high = bounds.get("DOMAIN_MAX", (1,)*3)
+                if not all(a < b for a, b in zip(low, high)):
+                    raise ValueError("Check .cube domain limits")
+                print("DOMAIN_MIN", *low, file=out)
+                print("DOMAIN_MAX", *high, file=out)
+            print(*row, file=out)
+            count += 1
+        if not size or count != size**3:
+            raise ValueError("Incomplete 3D .cube table")
 
 
 def grade_filter(settings, scratch, root):
@@ -93,11 +139,15 @@ def grade_filter(settings, scratch, root):
         chain.append("colorchannelmixer="+":".join(matrix))
     if "lut" in g:
         lut = local(Path(root) / g["lut"])
-        if lut.suffix.lower() != ".cube" or lut.stat().st_size > 64*1024**2:
-            raise ValueError("Choose a local .cube LUT of at most 64 MiB")
         # A caller-supplied filename must never be parsed as a filter expression.
-        shutil.copyfile(lut, scratch/"look.cube")
-        chain.append("lut3d=file=look.cube:interp=tetrahedral")
+        prepare_cube(lut, scratch/"look.cube")
+        lookup = "lut3d=file=look.cube:interp=tetrahedral"
+        mix = g["lut_mix"]
+        if mix == 1:
+            chain.append(lookup)
+        elif mix:
+            chain.append(f"split[base][table];[table]{lookup}[mapped];"
+                         f"[mapped][base]blend=all_opacity={mix:.7f}")
     return ",".join(chain)
 
 
@@ -156,7 +206,8 @@ def main():
     for key in CURVES:
         parser.add_argument("--"+key, help="Curve points, e.g. '0/0 0.5/0.55 1/1'")
     for key, (default, low, high) in LIMITS.items():
-        parser.add_argument("--"+key, type=float, help=f"{low} to {high}, default {default}")
+        parser.add_argument("--"+key.replace("_", "-"), type=float,
+                            help=f"{low} to {high}, default {default}")
     args = parser.parse_args()
     if args.action == "apply" and args.at is not None:
         parser.error("--at is for previews only")
