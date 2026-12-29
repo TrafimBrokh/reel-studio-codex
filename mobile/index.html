@@ -20,6 +20,7 @@
   <input hidden id="open" type="file" accept="application/json,.json">
   <header>
     <div class="brand"><svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M1 22.5 9.5 5h4L5 22.5zM9 22.5 17.5 5h4L13 22.5zM17 22.5 22.5 11 28 16.8z"/></svg>Reel Studio</div>
+    <button id="jobBadge" hidden aria-label="Состояние задания на сервере"></button>
     <button id="options" aria-label="Меню проекта" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
   </header>
   <main>
@@ -110,15 +111,47 @@
     <button id="saveBundle">Скачать проект с исходниками</button>
     <button id="openBundle">Открыть файл .reelpack</button>
     <input hidden id="bundleFile" type="file" accept=".reelpack,application/octet-stream">
+    <button id="openAssist">Свой сервер и задания</button>
     <button id="openReferences">Референсы</button>
     <button id="reset">Новый монтаж</button>
     <p>На устройстве можно сохранить несколько черновиков вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="assist" aria-labelledby="jobTitle">
+    <div class="row"><h2 id="jobTitle">Свой сервер</h2><button id="closeAssist" aria-label="Закрыть">×</button></div>
+    <p>Подключайтесь только к своему серверу Reel Studio на <strong id="jobHost"></strong>. Ключ действует в этой вкладке.</p>
+    <div class="row">
+      <input id="jobKey" aria-label="Ключ сервера" placeholder="Ключ сервера" type="password" autocomplete="off" spellcheck="false">
+      <button id="forgetKey">Забыть</button>
+    </div>
+    <section id="jobSetup">
+      <select id="jobMode" aria-label="Задача">
+        <option value="render">Экспорт MP4 · 1080p</option>
+        <option value="captions">Автосубтитры</option>
+      </select>
+      <select id="jobSource" aria-label="Источник для распознавания"></select>
+      <p>На сервер уйдёт JSON проекта и полные исходники. Для субтитров нужен только файл выбранной дорожки. Сохраните черновик перед отправкой.</p>
+      <button id="jobSend" class="primary">Отправить на сервер</button>
+    </section>
+    <progress id="jobProgress" value="0" max="100" aria-label="Ход задания"></progress>
+    <p id="jobStatus" role="status"></p>
+    <button id="fetchResult" hidden></button>
+    <a id="downloadResult" class="primary" hidden>Скачать MP4</a>
+    <section id="jobHistory" hidden>
+      <select id="jobList" aria-label="История заданий"></select>
+      <div class="row">
+        <button id="resumeJob">Проверить</button>
+        <button id="forgetJob">Убрать из истории</button>
+      </div>
+    </section>
+    <button id="notifyJob">Включить уведомления</button>
+    <p>Дождитесь окончания передачи. Сервер продолжит работу в фоне. Уведомления зависят от активности вкладки. После перезапуска введите ключ, выберите задание и нажмите «Проверить».</p>
   </dialog>
   <dialog id="cueDialog" aria-labelledby="cueHeading">
     <div class="row"><h2 id="cueHeading">Субтитры</h2><button id="closeCues" aria-label="Закрыть">×</button></div>
     <p>Выберите источник речи. Время в SRT отсчитывается от начала исходного файла.</p>
     <select id="cueSource" aria-label="Источник речи"></select>
     <input id="srt" type="file" accept=".srt" hidden>
+    <button id="autoCaptions">Автосубтитры на своём сервере</button>
     <button id="loadSrt">Выбрать SRT</button>
     <p>Субтитры привязаны ко времени монтажа. Проверьте их после обрезки и перестановки клипов.</p>
     <button id="clearCues" class="danger">Убрать все субтитры</button>
@@ -148,6 +181,7 @@
   <dialog id="output" aria-labelledby="outHeading">
     <h2 id="outHeading">Экспорт видео</h2>
     <div id="quality">
+      <button id="serverExport">Экспорт на своём сервере</button>
       <label>Разрешение <select id="resolution"><option value="720">720p</option><option value="1080">1080p</option></select></label>
       <p>Запись займёт примерно столько, сколько длится ролик. Оставьте страницу открытой и не выключайте экран.</p>
     </div>

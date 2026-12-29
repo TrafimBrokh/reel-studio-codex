@@ -1,8 +1,8 @@
 importScripts('./reference-store.js');
 // Cache only this version of the application shell. Never cache user media or unrelated pages.
 const prefix = 'reel-mobile:' + self.registration.scope + ':';
-const cache = prefix + '8';
-const shell = ['./','index.html','mobile.css','mobile.mjs','handoff.mjs','cues.mjs','voice.mjs','drafts.mjs','references.mjs','reference-store.js','model.mjs','movie.mjs','app.webmanifest',
+const cache = prefix + '9';
+const shell = ['./','index.html','mobile.css','mobile.mjs','assist.mjs','handoff.mjs','cues.mjs','voice.mjs','drafts.mjs','references.mjs','reference-store.js','model.mjs','movie.mjs','app.webmanifest',
   'coast.svg','icon-192.png','icon-512.png'].map(file => new URL(file, self.registration.scope).href);
 
 self.addEventListener('install', event => {
@@ -33,4 +33,12 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !shell.includes(event.request.url)) return;
   event.respondWith(caches.open(cache).then(store => store.match(event.request))
     .then(hit => hit || fetch(event.request)));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({type:'window'}).then(windows => {
+    const current = windows.find(client => client.url.startsWith(self.registration.scope));
+    return current ? current.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });

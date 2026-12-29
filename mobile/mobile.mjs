@@ -1,3 +1,4 @@
+import {setupAssist} from './assist.mjs';
 import {setupHandoff} from './handoff.mjs';
 import {captionsFor, parseSrt} from './cues.mjs';
 import {setupVoice} from './voice.mjs';
@@ -736,6 +737,7 @@ for (const button of $$('[data-restore]')) button.onclick = () => {
 };
 refresh();
 setupReferences(add);
+setupAssist({getEdit:()=>edit, assets, stop, sources, applyCaptions, notice});
 setupHandoff({getEdit:()=>edit, assets, canReplace, replaceEdit, add, stop, notice});
 setupVoice(stop, add, () => edit.bed, notice);
 if ('serviceWorker' in navigator) {

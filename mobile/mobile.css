@@ -86,3 +86,8 @@ progress {width:100%;accent-color:var(--mint)}
 #saveBed {color:var(--mint);text-align:center;line-height:44px}
 #cueSource,#cueList button {width:100%;margin-top:8px;overflow-wrap:anywhere}
 #cueList button {text-align:left;justify-content:flex-start;padding:8px}
+#jobBadge {color:var(--mint);margin-left:auto;font-size:13px;min-height:36px;padding:0 6px}
+#assist input,#assist select,#jobSetup button,#serverExport {width:100%;margin:8px 0;padding-inline:8px}
+#assist input {font-size:16px}
+#assist p {overflow-wrap:anywhere;margin-top:8px}
+#downloadResult {display:grid;place-items:center;border-radius:12px;text-decoration:none}
