@@ -99,9 +99,20 @@
     <button data-camera>Снять на камеру</button>
     <button data-restore hidden>Открыть черновик</button>
     <button data-open>Открыть проект JSON</button>
+    <button id="openReferences">Референсы</button>
     <button id="reset">Новый монтаж</button>
     <button id="discard" class="danger" hidden>Стереть черновик</button>
     <p>На устройстве можно сохранить один черновик вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="references" aria-labelledby="referenceHeading">
+    <div class="row"><h2 id="referenceHeading">Референсы</h2><button id="closeReferences" aria-label="Закрыть">×</button></div>
+    <p>Ссылки сохраняются как закладки. Для просмотра и монтажа выберите своё видео или файл, на который у вас есть права.</p>
+    <input id="referenceLink" type="url" aria-label="Ссылка на видео" placeholder="Instagram, TikTok, YouTube…">
+    <input id="referenceFile" type="file" accept="video/*,.mov,.webm" multiple hidden>
+    <button id="saveLink">Сохранить ссылку</button>
+    <button id="pickReference">Выбрать видео</button>
+    <p id="referenceStatus" role="status"></p>
+    <div id="referenceList"></div>
   </dialog>
   <dialog id="output" aria-labelledby="outHeading">
     <h2 id="outHeading">Экспорт видео</h2>

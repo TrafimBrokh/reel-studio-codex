@@ -31,3 +31,9 @@ python3 -B "$S/timeline.py" render project.json --out take-01
 ```
 
 JSON carries edit decisions and filenames only. Reopen mobile JSON via **Открыть проект JSON**, reselect the video files and link the background file in **Звук**. Check the contents when replacing files with the same name and length. Mobile projects use a 30 fps timeline with a 1080-pixel short edge independent of phone export resolution. Desktop text layout, colours and timing can differ. Keep a separate mobile copy if you edit on desktop.
+
+## Keep references on the phone
+
+Install the PWA and let it reload online once. On systems offering a [Web Share Target](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target), share a video or link to Reel Studio. The active service worker stores the incoming items in local IndexedDB and opens **Референсы**. Use a private origin and keep the worker active. The share action is an HTTP POST to the app origin if that worker is missing. Configure the host to reject POSTs to `receive-reference`.
+
+If the system does not list the app, use **… → Референсы** to paste an HTTPS link or select up to five videos totalling 512 MiB per import. Links from Instagram, TikTok and YouTube are bookmarks. There is no remote player, scraping or downloading. Tap **Добавить свою копию видео** on a bookmark to create a linked local video entry. Preview it, add it to the timeline, or download the original for desktop [style matching](stylematch.md). Use only authorised footage. References are kept separately from project drafts and can be removed individually. Browser quotas and eviction apply.
