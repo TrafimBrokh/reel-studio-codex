@@ -13,7 +13,7 @@ from reel import local
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 LIMITS = {"seconds": (.05, 1800), "shotSeconds": (.2, 60), "speed": (.25, 4),
           "sourceVolume": (0, 1), "audioVolume": (0, 1)}
-FLAGS = ("loop", "zoom", "fade", "tail", "subtitles", "audio")
+FLAGS = ("loop", "zoom", "fade", "fadeIn", "fadeOut", "tail", "subtitles", "audio")
 LABELS = {"title": 100, "cta": 100, "captions": 1000}
 CHOICES = {"aspect": list(SIZES), "effect": list(OPTIONS["effect"]),
            "fit": list(OPTIONS["fit"]), "fps": list(FRAME_RATES)}
@@ -94,6 +94,18 @@ CAPTION = r"captions?|subtitles?|субтитр\w*"
 AUDIO = r"music|soundtrack|музык\w*|саундтрек\w*"
 
 
+EDGE_FADES = {
+    "fadeIn": r"fade[-\s]+in|плавн\w*\s+появлени\w*",
+    "fadeOut": r"fade[-\s]+out|плавн\w*\s+(?:исчезновени\w*|затухани\w*)",
+}
+
+
+def apply_fades(clips, edit):
+    for field, clip in (("fadeIn", clips[0]), ("fadeOut", clips[-1])):
+        if edit.get(field, edit.get("fade")):
+            clip[field] = min(.35, clip["duration"]/2)
+
+
 def parse(prompt, count):
     """Keep quoted copy out of control matching, including numbers and negations."""
     edit = {}
@@ -159,6 +171,10 @@ def parse(prompt, count):
         if has(pattern) and not negated(pattern):
             edit["effect"] = effect
             break
+    for key, pattern in EDGE_FADES.items():
+        if has(pattern):
+            edit[key] = not negated(pattern)
+            clean = re.sub(rf"\b(?:no |without |без |не )?(?:{pattern})\b", " ", clean)
     for key, pattern in [("zoom", r"zoom|push in|зум\w*|приближен\w*"),
                          ("loop", r"loop|repeat|зацикли\w*|повтор\w*"),
                          ("fade", r"fades?|затухан\w*|затемнен\w*|фейд\w*"),
@@ -312,9 +328,7 @@ def plan(prompt: str, media: list[Path], *, model=None) -> dict:
             clip["keyframes"] = [dict(t=count/fps, scale=1.1)]
         clips.append(clip)
         total += count
-    if edit.get("fade"):
-        clips[0]["fadeIn"] = min(.35, clips[0]["duration"]/2)
-        clips[-1]["fadeOut"] = min(.35, clips[-1]["duration"]/2)
+    apply_fades(clips, edit)
 
     if edit.get("audio", True) and edit.get("audioVolume", 1) > 0:
         if not audio and (edit.get("audio") or "audioVolume" in edit):

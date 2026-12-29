@@ -113,6 +113,10 @@ def _requirements(brief, count, size, fmt):
         if re.search(r"\b(?:no sound|without sound|silent|mute(?! (?:source|original|video))|muted|no audio|"
                      r"без звука|отключи звук|выключи звук)\b", residual):
             requested["silent"] = True
+        for name, pattern in director.EDGE_FADES.items():
+            if name in requested:
+                residual = re.sub(rf"\b(?:(?:no|without|без|не)\s+)?(?:{pattern})\b",
+                                  lambda m: " "*len(m[0]), residual)
         for pattern in (_WORDS, r"\b"+director.TIME, r"\b\d+\s*%"):
             residual = re.sub(pattern, lambda m: " "*len(m[0]), residual)
         unresolved.extend([m.start(), m.end()] for m in re.finditer(r"\w+(?:\s+\w+)*", residual))
@@ -228,9 +232,13 @@ def build_report(brief, project, output_path=None, *, media=None, size=None, for
         elif field == "zoom":
             check(field, expected, any(len(_channels(c, "scale")) > 1 for c in visuals),
                   "Scale animation on an enabled visual")
+        elif field in director.EDGE_FADES:
+            clip = main[0 if field == "fadeIn" else -1] if main else {}
+            check(field, expected, bool(clip.get(field)), "Selected edge on the base track")
         elif field == "fade":
             edges = [bool(main and main[0]["fadeIn"]), bool(main and main[-1]["fadeOut"])]
-            check(field, [expected]*2, edges, "Opening and closing fades on the base track")
+            targets = [request.get(name, expected) for name in ("fadeIn", "fadeOut")]
+            check(field, targets, edges, "Opening and closing fades on the base track")
         elif field == "shotSeconds":
             durations = [round(c["duration"]*fps) for c in main]
             check(field, expected, sorted(set(n/fps for n in durations)), "Base shot lengths, one frame tolerance",
