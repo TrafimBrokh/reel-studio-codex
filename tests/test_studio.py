@@ -52,6 +52,18 @@ class Editor(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_workbench(self):
+        for file in ["workbench.js"] + self.call("api/tools")["scripts"]:
+            self.assertIn("javascript", self.call(file, raw=True)[1]["Content-Type"])
+        self.call("api/tool/../../example", {"project": self.project}, expected=404)
+        self.call("api/tool/unknown", {"project": self.project}, expected=404)
+        with patch.dict(studio.TOOLS, {"demo": "test_only"}), patch.object(studio.importlib, "import_module") as loader:
+            loader.return_value.handle.return_value = {"ok": True}
+            self.assertTrue(self.call("api/tool/demo", {"project": self.project})["ok"])
+            self.project["clips"][0]["path"] = "not-registered.mp4"
+            self.call("api/tool/demo", {"project": self.project}, expected=400)
+            loader.return_value.handle.assert_called_once()
+
     def test_isolation(self):
         self.call("/api/project", expected=403, prefix=False)
         self.call("api/project", headers={"Host": "invalid.local"}, expected=403)
