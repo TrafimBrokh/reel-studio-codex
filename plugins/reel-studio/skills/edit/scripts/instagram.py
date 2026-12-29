@@ -39,13 +39,14 @@ def public_host(url):
     return host
 
 
-def request(path, fields=None):
-    token = os.environ.get("REEL_IG_PAGE_TOKEN", "")
+def request(path, fields=None, *, user=False):
+    name = "REEL_IG_USER_TOKEN" if user else "REEL_IG_PAGE_TOKEN"
+    token = os.environ.get(name, "")
     version = os.environ.get("REEL_META_VERSION", "")
     if not re.fullmatch(r"v[0-9]{1,3}\.0", version):
         raise ValueError("Set REEL_META_VERSION to your supported Graph API version, e.g. v24.0")
     if not token or not token.isascii() or any(c.isspace() for c in token):
-        raise ValueError("Set REEL_IG_PAGE_TOKEN to your Page access token")
+        raise ValueError(f"Set {name} to the access token for this operation")
     headers = {"Authorization": "Bearer " + token}
     body = None
     if fields is not None:
