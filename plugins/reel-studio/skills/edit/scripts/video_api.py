@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import api_ops
 import director
 import markup
 import multipart_upload
@@ -112,6 +113,7 @@ class VideoServer(ThreadingHTTPServer):
         self.root = root.resolve()
         (self.root / "media").mkdir()
         self.uploads = multipart_upload.UploadStore(self.root / "parts")
+        self.ops = api_ops.ApiOps(self.root)
         self.media = {}
         self.jobs = {}
         self.projects = {}
@@ -444,9 +446,17 @@ class VideoHandler(render_api.Handler):
             finally:
                 path.unlink(missing_ok=True)
             return self.reply(201, {"id": media})
-        if self.path in ("/v1/videos/revisions", "/v1/videos/exports"):
-            return self.reply(202, self.server.batch(data, export=self.path.endswith("/exports")))
-        self.reply(202, self.server.create(data, parent))
+        keys = self.headers.get_all("Idempotency-Key", [])
+        if len(keys) > 1:
+            raise ValueError()
+
+        def create():
+            if self.path in ("/v1/videos/revisions", "/v1/videos/exports"):
+                return self.server.batch(data, export=self.path.endswith("/exports"))
+            return self.server.create(data, parent)
+
+        receipt = self.server.ops.submit(keys[0] if keys else None, self.path, data, create)
+        self.reply(202, receipt)
 
     def get(self, key, part):
         server = self.server
@@ -500,6 +510,8 @@ class VideoHandler(render_api.Handler):
             if self.command == "GET" and key and part != "/revisions":
                 return self.get(key, part)
             raise Rejected(404, "Unknown resource")
+        except api_ops.Conflict as error:
+            self.reply(409, {"error": str(error)})
         except (Rejected, multipart_upload.UploadError) as error:
             self.reply(error.status, {"error": str(error)})
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
