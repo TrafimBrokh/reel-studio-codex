@@ -7,6 +7,7 @@
   <title>Reel Studio</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="editor.css">
+  <script defer src="workbench.js"></script>
   <script defer src="editor.js"></script>
 </head>
 <body>
@@ -20,6 +21,7 @@
     <input id="projectName" maxlength="160" aria-label="Название проекта" autocomplete="off" disabled>
     <span id="saved" role="status">Открываем проект…</span>
     <span class="space"></span>
+    <button id="allTools" class="secondary" title="Инструменты (⌥T)" data-icon="layers" disabled><span>Инструменты</span></button>
     <button id="history" title="История версий" data-icon="history"></button>
     <button id="undo" data-icon="undo" title="Отменить (⌘Z)" disabled></button>
     <button id="redo" data-icon="redo" title="Повторить (⇧⌘Z)" disabled></button>
@@ -44,6 +46,7 @@
     </aside>
     <section id="viewer">
       <div class="panelTitle">
+        <button id="scope" title="Выбрать отрезок · I / O" data-icon="split">Отрезок</button>
         <span id="format" class="info"></span>
         <span class="space"></span>
         <button id="safe" data-icon="safe" title="Безопасные поля"></button>
@@ -121,6 +124,7 @@
       <dt>Дублировать</dt><dd>⌘ D</dd>
       <dt>Удалить клип</dt><dd>Backspace</dd>
       <dt>Отменить / повторить</dt><dd>⌘ Z / ⇧ ⌘ Z</dd>
+      <dt>Отрезок</dt><dd>I × O · Shift + мышь · Esc сбросить</dd>
       <dt>Сохранить</dt><dd>⌘ S</dd>
     </dl>
   </dialog>

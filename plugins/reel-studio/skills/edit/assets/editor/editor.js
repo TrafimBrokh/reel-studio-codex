@@ -108,7 +108,7 @@ function exportState(state){
   if(rendering)setTimeout(poll,650);
   else if(state.state==="done"&&state.url){
     const target=new URL(state.url,location.href);
-    if(target.origin===location.origin){$("download").href=target;$("download").hidden=false;}
+    if(target.origin===location.origin){$("download").href=target;$("download").download=state.filename||"Reel.mp4";$("download").hidden=false;}
     toast("Ролик готов");
   } else if(state.state==="error")toast(state.error||"Ошибка экспорта",true);
   buttons();
@@ -426,6 +426,11 @@ function drag(e,move,finish){
 }
 function scrub(e){
   if(e.target.closest(".rail"))return;
+  if(e.shiftKey && length()){
+    const origin=timelineTime(e);
+    drag(e,ev=>setRange(origin,timelineTime(ev)),()=>drawRange());
+    return;
+  }
   const update=ev=>seek(timelineTime(ev),false);
   update(e);drag(e,update,()=>inspector());
 }
@@ -480,7 +485,7 @@ function timeline(){
     const t=i*step/5;
     marks+=`<span class="${i%5?"minor":""}" style="left:${rail+t*pps}px">${i%5?"":step<1?clock(t):short(t)}</span>`;
   }
-  $("ruler").innerHTML=marks;
+  $("ruler").innerHTML=marks;drawRange();
   for(const marker of project.markers||[]){
     if(marker.at>duration)continue;
     const pin=document.createElement("button");pin.className="cue";
@@ -643,6 +648,14 @@ $("divider").onpointerdown=e=>{
 };
 document.onkeydown=e=>{
   if(!project||document.querySelector("dialog[open]")||e.target.matches("input:not([type=range]),select,textarea"))return;
+  if(e.altKey&&e.code==="KeyT"){e.preventDefault();$("allTools").click();return;}
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&["KeyI","KeyO","Escape"].includes(e.code)){
+    e.preventDefault();
+    if(e.code==="Escape")clearRange();
+    else if(e.code==="KeyI")setRange(position,getRange()?.end>position?getRange().end:length());
+    else setRange(getRange()?.start<position?getRange().start:0,position);
+    return;
+  }
   const cmd=e.metaKey||e.ctrlKey;
   const action=cmd?{KeyZ:e.shiftKey?"redo":"undo",KeyY:"redo",KeyD:"duplicate",KeyS:"save"}[e.code]:
     {Space:"play",KeyM:"markers",KeyS:"split",KeyT:"addText",Backspace:"delete",Delete:"delete"}[e.code];
@@ -668,6 +681,7 @@ async function start(){
   selected=project.clips.find(c=>c.kind==="video")?.id||project.clips[0]?.id||null;
   document.title=project.name+" · Reel Studio";
   library();refresh();
+  loadWorkbench().catch(error=>toast(error.message,true));
   new ResizeObserver(frameSize).observe($("stage"));
   new ResizeObserver(timeline).observe($("tracks"));
   poll();

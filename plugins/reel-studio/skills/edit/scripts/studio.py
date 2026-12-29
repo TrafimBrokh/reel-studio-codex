@@ -1,5 +1,6 @@
 """Edit one Reel Studio project using a browser on the same Mac."""
 import argparse
+import importlib
 import json
 import mimetypes
 import os
@@ -24,6 +25,13 @@ from scenes import related, words
 
 STATIC = Path(__file__).resolve().parents[1] / "assets" / "editor"
 PAGES = {"": "index.html", "index.html": "index.html", "editor.js": "editor.js", "editor.css": "editor.css"}
+# Only serve installed first-party tools. Projects cannot supply scripts.
+PAGES["workbench.js"] = "workbench.js"
+FRONTENDS = sorted("tools/" + p.name for p in (STATIC/"tools").glob("*.js")
+                   if not p.is_symlink() and re.fullmatch(r"[a-z0-9_-]+[.]js", p.name))
+PAGES.update({path: path for path in FRONTENDS})
+TOOLS = {p.stem[5:]: p.stem for p in Path(__file__).parent.glob("tool_*.py")
+         if not p.is_symlink() and re.fullmatch(r"tool_[a-z0-9_]+", p.stem)}
 IMAGES = {"." + ext for ext, kind in MEDIA.items() if kind == "image"}
 EXTENSIONS = {"." + ext for ext in MEDIA}
 ENCODERS = threading.BoundedSemaphore(3)
@@ -251,7 +259,7 @@ class Project:
                 replace(self.path, data)
                 self.project, self.raw = project, data
 
-    def render(self, project):
+    def render(self, project, options=None):
         with self.lock:
             if self.state["state"] == "running":
                 raise ValueError("An export is already running")
@@ -264,8 +272,9 @@ class Project:
 
         def work():
             try:
-                result = timeline.render(project, self.root, folder, progress=progress)
-                self.state = {"state": "done", "progress": 1, "url": self.serve(result)}
+                result = timeline.render(project, self.root, folder, progress=progress, **(options or {}))
+                self.state = {"state": "done", "progress": 1, "url": self.serve(result),
+                              "filename": "Reel" + result.suffix}
             except Exception as exc:
                 self.state = {"state": "error", "progress": 0, "error": str(exc)[:700]}
 
@@ -356,6 +365,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"asset": session.upload(name, self.rfile, length)})
             if length > MAX_JSON:
                 return self.reply({"error": "Project is too large"}, 413)
+            if key.startswith("api/tool/"):
+                name = TOOLS.get(key[len("api/tool/"):])
+                if name is None:
+                    return self.reply({"error": "No such editor tool"}, 404)
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    raise ValueError("Invalid tool request")
+                with session.lock:
+                    session.check(data["project"], allow_empty=True)
+                    result = importlib.import_module(name).handle(session, data)
+                return self.reply(result)
+            if key == "api/render-options" and hasattr(timeline, "export_options"):
+                data = json.loads(self.rfile.read(length))
+                session.render(data["project"], timeline.export_options(data["options"]))
+                return self.reply({"ok": True})
             if key == "api/rank":
                 query = json.loads(self.rfile.read(length))["query"]
                 return self.reply(session.rank_scenes(query))
@@ -384,6 +408,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"ok": True})
         elif key in PAGES:
             return self.send_file(STATIC / PAGES[key])
+        elif key == "api/export-presets" and hasattr(timeline, "EXPORT_PRESETS"):
+            return self.reply(timeline.EXPORT_PRESETS)
+        elif key == "api/tools":
+            return self.reply({"scripts": FRONTENDS})
         elif key == "api/project":
             with session.lock:
                 snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes,
@@ -404,7 +432,7 @@ class Handler(BaseHTTPRequestHandler):
             self.process()
         except (ConnectionError, TimeoutError):
             pass  # The player cancelled a range request during a seek.
-        except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError,
+        except (ValueError, IndexError, KeyError, TypeError, AttributeError, ImportError, OSError, RuntimeError,
                 OverflowError, RecursionError, subprocess.SubprocessError) as error:
             self.reply({"error": str(error)[:700]}, 400)
 
