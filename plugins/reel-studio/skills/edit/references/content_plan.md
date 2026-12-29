@@ -1,6 +1,15 @@
-# A week of product Reels
+# A week of Reels
 
-Start with a saved product page or a UTF-8 `.txt` file containing the product name on the first line and one approved passage per subsequent line. Use a new folder for each run.
+Start with just a topic for an offline week of filming prompts. Use English or Russian for the surrounding copy. The topic stays in its original language.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/content_plan.py" --niche "Home espresso" --out "marketing/coffee week"
+```
+
+In niche mode `N1` identifies the topic you supplied. The seven prompts suggest what to film and measure without claiming results. A small bilingual vocabulary specialises the examples for topics such as coffee and photography. Other topics use general filming exercises. Check the fit and replace any suggested test with one you can actually show.
+
+For a product, use a saved page or a UTF-8 `.txt` file containing the product name on the first line and one approved passage per subsequent line. Use a new folder for each run.
 
 ```sh
 S="$SKILL_DIR/scripts"
