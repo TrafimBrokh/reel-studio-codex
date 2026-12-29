@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import describe
 from captions import FPS, read_srt
 from reel import local, probe, run
 
@@ -19,6 +20,21 @@ SCRIPT = Path(__file__).resolve()
 ALIASES = """
 people person human adult люди человек
 face portrait лицо лица портрет
+talking speaking говорит разговаривает
+walking walks идет ходит
+running runs бежит бег
+dancing dances танцует танцы
+typing печатает
+lifting поднимает
+pouring наливает
+eating ест
+drinking пьет
+chopping режет нарезает
+scrolling листает
+brighter светлеет
+darker темнеет
+left влево
+right вправо
 sport sports fitness athletics спорт фитнес
 workout fitness gym training exercise тренировка тренировки тренажерный зал спортзал
 dumbbell dumbbells weights гантель гантели
@@ -174,9 +190,9 @@ def index(args):
         raise ValueError(f"Choose a fresh --out directory: {out}")
     sources = list(dict.fromkeys(local(p) for p in args.files))
     out.parent.mkdir(parents=True, exist_ok=True)
-    scenes, warnings = [], []
+    scenes, samples, warnings = [], [], []
     if args.no_vision:
-        warnings.append("Vision disabled, no labels, OCR or similarity vectors.")
+        warnings.append("Vision disabled, no Vision labels, OCR or similarity vectors.")
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         work = Path(tmp)/"index"
         (work/"thumbs").mkdir(parents=True)
@@ -197,9 +213,12 @@ def index(args):
                 scenes.append(dict(id=sid, path=str(src), start=start, end=end,
                                    duration=round(end-start, 6), at=at, thumbnail=thumb,
                                    labels=[], ocr="", speech=text))
+                samples.append([work/thumb] if args.describe == "off" else
+                               describe.sample(src, info, scenes[-1], work/thumb, Path(tmp)))
+        rows = describe.annotate(scenes, samples, None if args.no_vision else vision,
+                                 args.describe, warnings)
         if not args.no_vision:
             vectors = {}
-            rows = vision([work/s["thumbnail"] for s in scenes])
             for s, row in zip(scenes, rows):
                 s.update(labels=row["labels"], ocr=row["ocr"])
                 if row["vector"]:
@@ -207,6 +226,9 @@ def index(args):
             if len(vectors) != len(scenes):
                 warnings.append("One or more frames have no visual similarity vector.")
             (work/"vectors.json").write_text(json.dumps(vectors), encoding="utf-8")
+        for scene in scenes:
+            if scene.get("description"):
+                scene["labels"].append(scene["description"])
         data = {"version": 1, "scenes": scenes, "warnings": warnings}
         (work/"index.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
         work.rename(out)
@@ -226,6 +248,8 @@ def rank(scenes, query, field="all", match_any=False):
         labels = set(s["labels"])
         fields = {"visual": labels | set(words(" ".join(labels))),
                   "ocr": set(words(s["ocr"])), "speech": set(words(s["speech"]))}
+        if field == "description":
+            fields[field] = set(words(s.get(field, "")))
         if field != "all":
             fields = {field: fields[field]}
         matched, count, score = set(), 0, 0
@@ -302,9 +326,10 @@ def search(args):
     else:
         for s in hits:
             print(f"{s['id']}  {s['path']}  [{s['start']:.3f}–{s['end']:.3f}s]  {', '.join(s['matched'])}")
-            print(f"  {file.parent/s['thumbnail']}  {' '.join(s['labels'])}")
-            for key in ("ocr", "speech"):
-                if s[key]:
+            labels = [label for label in s["labels"] if label != s.get("description")]
+            print(f"  {file.parent/s['thumbnail']}  {' '.join(labels)}")
+            for key in ("description", "ocr", "speech"):
+                if s.get(key):
                     print(f"  {key}  {s[key]}")
         if not hits:
             print("No matching fragments.")
@@ -320,12 +345,14 @@ def main():
     p.add_argument("--max-span", type=float, default=3, help="Maximum seconds per sampled fragment")
     p.add_argument("--speech", action="store_true", help="Run local Whisper on each recording with audio")
     p.add_argument("--language", help="Optional spoken language code, e.g. en or ru")
-    p.add_argument("--no-vision", action="store_true", help="Skip OCR, visual classification and vectors")
+    p.add_argument("--no-vision", action="store_true", help="Skip Apple Vision labels, OCR and similarity vectors")
+    p.add_argument("--describe", choices=("auto", "basic", "clip", "off"), default="auto",
+                   help="Describe shots with local CLIP if available, skip CLIP, require it, or skip descriptions")
     p.set_defaults(func=index)
     p = modes.add_parser("search")
     p.add_argument("directory", type=Path)
     p.add_argument("query", nargs="?")
-    p.add_argument("--field", choices=("all", "visual", "ocr", "speech"), default="all")
+    p.add_argument("--field", choices=("all", "visual", "description", "ocr", "speech"), default="all")
     p.add_argument("--any", action="store_true", help="Accept partial token matches")
     p.add_argument("--similar", metavar="ID_OR_IMAGE", help="Rank by image similarity instead of words")
     p.add_argument("--limit", type=int, default=10)
