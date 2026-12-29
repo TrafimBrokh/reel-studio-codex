@@ -109,6 +109,14 @@ exports = json.load(request("/v1/videos/exports", {
 print(exports["jobs"][0])
 ```
 
+## Resumable uploads
+
+For files up to 10 GiB use the [multipart client](multipart_upload.md) with the same token. It sends fixed-length 16 MiB parts and a shorter final part. Up to 16 uploads may be in progress. Resume within this session. Completion consumes the staged upload after checksum verification. If media validation then fails, restart with a valid file.
+
+```sh
+python3 -B "$S/multipart_upload.py" "large source.mov" --port 8766
+```
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.
@@ -122,6 +130,6 @@ Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the sess
 | POST `/v1/videos/{id}/revisions` | Send 1–8 [markup notes](markup.md) as JSON under `notes`. Allow 8 MiB total base64 inside a 9 MiB body. HTTP 202 returns a separate job. |
 | GET `/v1/videos/{id}/result` | Stream the finished export. HTTP 409 means no completed file. |
 
-Upload MP4, MOV, WebM, PNG, JPEG, WAV, MP3 or M4A up to 512 MiB each, 8192 pixels per side and three hours. The total duration of selected videos, including references and alternate footage, must fit three hours per version. One UTF-8 SRT per edit can be supplied as `application/x-subrip` up to 1 MiB and 512 cues. Use output timings. The brief body limit is 256 KiB. Projects can contain up to 512 clips and run up to 1,800 seconds. Only uploaded IDs select files. Requests cannot supply local paths, command arguments, provider settings or remote sources.
+Raw one-request uploads accept MP4, MOV, WebM, PNG, JPEG, WAV, MP3 or M4A up to 512 MiB each, 8192 pixels per side and three hours. The total duration of selected videos, including references and alternate footage, must fit three hours per version. One UTF-8 SRT per edit can be supplied as `application/x-subrip` up to 1 MiB and 512 cues. Use output timings. The brief body limit is 256 KiB. Projects can contain up to 512 clips and run up to 1,800 seconds. Only uploaded IDs select files. Requests cannot supply local paths, command arguments, provider settings or remote sources.
 
 One session allows 512 uploads, 128 jobs, two concurrent submissions and 40 outstanding renders. One worker renders in order. HTTP 429 indicates a capacity limit. Render diagnostics stay in local `{id}.log` files on failure. After all jobs finish, run `kill "$api_pid"` and `unset REEL_API_TOKEN`. Server IDs expire when the process exits. Uploaded files, projects and exports remain in the session directory. Keep it private and unchanged while the server is running.
