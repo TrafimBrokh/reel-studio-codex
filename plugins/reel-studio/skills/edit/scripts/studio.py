@@ -1,5 +1,7 @@
 """Edit one Reel Studio project using a browser on the same Mac."""
 import argparse
+from collections import deque
+import hashlib
 import importlib
 import json
 import mimetypes
@@ -123,6 +125,9 @@ class Project:
         self.cache = cache
         self.semantic_index = None
         self.semantic_lock = threading.Lock()
+        self.import_indices = {}
+        self.scene_jobs = deque()
+        self.index_errors = []
         self.storage = directory(directory(self.root/".reel-studio") / self.path.name)
         self.assets, self.scenes, self.files = {}, [], {}
         for clip in self.project["clips"]:
@@ -137,9 +142,14 @@ class Project:
             self.load_scenes(index.resolve())
         manifest = self.storage/"imports.json"
         if manifest.is_file() and not manifest.is_symlink():
-            for name in json.loads(manifest.read_text(encoding="utf-8")):
+            pending = []
+            for name in dict.fromkeys(json.loads(manifest.read_text(encoding="utf-8"))):
                 if Path(name).name == name and not (self.storage/name).is_symlink() and (self.storage/name).is_file():
-                    self.add(self.relative(self.storage/name))
+                    asset = self.add(self.relative(self.storage/name))
+                    if asset["kind"] == "video":
+                        pending.append(asset)
+            for asset in pending:
+                self.queue_scenes(asset)
 
     def relative(self, path):
         return os.path.relpath(path, self.root)
@@ -181,15 +191,82 @@ class Project:
         self.assets[name] = asset
         return asset
 
-    def load_scenes(self, index):
+    def queue_scenes(self, asset):
+        """One worker per editor. Only imported videos enter the private cache."""
+        src = self.root/asset["path"]
+        stat = src.stat()
+        stamp = f"{src.name}/{stat.st_size}/{stat.st_mtime_ns}"
+        key = hashlib.sha256(stamp.encode()).hexdigest()[:32]
+        with self.lock:
+            self.scene_jobs.append((src, key))
+            if len(self.scene_jobs) == 1:
+                threading.Thread(target=self.process_scenes, daemon=True).start()
+
+    def process_scenes(self):
+        while True:
+            with self.lock:
+                src, key = self.scene_jobs[0]
+            try:
+                folder = directory(self.storage/"scenes")/key
+                if folder.is_symlink() or src.is_symlink() or src.resolve().parent != self.storage:
+                    raise ValueError("Invalid import cache path")
+                if not folder.exists():
+                    self.index_video(src, folder)
+                index = folder/"index.json"
+                if index.is_symlink() or not index.is_file() or index.stat().st_size > MAX_JSON:
+                    raise ValueError("Invalid scene cache")
+                with self.lock:
+                    self.load_scenes(index, imported=self.relative(src))
+            except Exception:
+                # Import succeeded independently. Preserve editing and drain the queue.
+                with self.lock:
+                    self.index_errors.append(src.name)
+            finally:
+                with self.lock:
+                    self.scene_jobs.popleft()
+                    if not self.scene_jobs:
+                        return
+
+    @staticmethod
+    def index_video(src, folder):
+        cmd = [sys.executable, "-B", str(Path(__file__).with_name("scenes.py")),
+               "index", str(src), "--out", str(folder)]
+        if sys.platform == "darwin":
+            result = subprocess.run(cmd, capture_output=True, timeout=1800)
+            if not result.returncode:
+                return
+            if b"Vision" not in result.stderr:
+                raise ValueError("Scene analysis failed")
+        subprocess.run(cmd + ["--no-vision"], capture_output=True, timeout=1800, check=True)
+
+    def scene_status(self, after=0):
+        with self.lock:
+            return dict(scenes=self.scenes[after:], indexing=len(self.scene_jobs),
+                        indexErrors=list(self.index_errors),
+                        semantic=bool(self.semantic_index or self.import_indices))
+
+    def load_scenes(self, index, imported=None):
         if index.is_dir():
             index = index/"index.json"
-        if index.name == "index.json" and (semantic.MODEL/"text_model_quantized.onnx").is_file():
-            self.semantic_index = index.parent
+        aliases, rows = {}, []
+        used = {s["id"] for s in self.scenes}
         known = {(self.root/name).resolve(): name for name in self.assets}
         for scene in json.loads(index.read_text(encoding="utf-8"))["scenes"]:
-            path = (index.parent/scene["path"]).resolve()
-            name = known.setdefault(path, self.relative(path))
+            if imported:
+                # An imported cache cannot register paths from its JSON as new media.
+                name = imported
+                original = scene["id"]
+                if original in aliases or not isinstance(original, str):
+                    raise ValueError("Invalid cached scene ID")
+                sid = index.parent.name + "-" + original
+                while sid in used:
+                    sid = "_" + sid
+                aliases[original] = sid
+            else:
+                path = (index.parent/scene["path"]).resolve()
+                name = known.setdefault(path, self.relative(path))
+                sid = scene.get("id", f"scene-{len(rows)}")
+            used.add(sid)
             asset = self.add(name)
             image = (index.parent/scene["thumbnail"]).resolve()
             thumb = asset["thumb"]
@@ -198,21 +275,52 @@ class Project:
             labels = scene.get("labels", [])
             tokens = set(labels) | set(words(" ".join(labels)))
             synonyms = {item for term in tokens for item in related(term)}
-            self.scenes.append(dict(scene, path=name, thumbnail=thumb, searchTerms=" ".join(sorted(synonyms))))
+            rows.append(dict(scene, id=sid, path=name, thumbnail=thumb, searchTerms=" ".join(sorted(synonyms))))
+        self.scenes.extend(rows)
+        if index.name == "index.json" and (semantic.MODEL/"text_model_quantized.onnx").is_file():
+            if imported:
+                self.import_indices[index.parent] = aliases
+            else:
+                self.semantic_index = index.parent
 
     def rank_scenes(self, query):
         if not isinstance(query, str) or not query.strip() or len(query) > 400:
             raise ValueError("Enter a short description")
-        if not self.semantic_index:
-            raise ValueError("Load a scene index and install the local CLIP model")
         cmd = [sys.executable, "-B", str(Path(semantic.__file__).resolve())]
-        with self.semantic_lock:
-            folder = self.semantic_index
-            if not (folder/"clip.json").is_file():
-                dest = self.cache/"semantic-index"
-                subprocess.run(cmd+["index", str(folder), "--out", str(dest)],
-                               capture_output=True, check=True, timeout=600)
-                self.semantic_index = folder = dest
+        with self.semantic_lock, tempfile.TemporaryDirectory(dir=self.cache) as temp:
+            with self.lock:
+                sources = list(self.import_indices.items())
+                if self.semantic_index:
+                    sources.insert(0, (self.semantic_index, None))
+            if not sources:
+                raise ValueError("Load a scene index and install the local CLIP model")
+            rows, vectors = [], {}
+            for i, (folder, aliases) in enumerate(sources):
+                if aliases is not None and (folder.is_symlink() or (folder/"clip.json").is_symlink()
+                                            or (folder/"index.json").is_symlink()):
+                    raise ValueError("Invalid cached index path")
+                if not (folder/"clip.json").is_file():
+                    dest = Path(temp)/str(i) if aliases is not None else self.cache/"semantic-index"
+                    subprocess.run(cmd+["index", str(folder), "--out", str(dest)],
+                                   capture_output=True, check=True, timeout=600)
+                    if aliases is not None:
+                        replace(folder/"clip.json", (dest/"clip.json").read_bytes())
+                    else:
+                        self.semantic_index = folder = dest
+                if len(sources) == 1 and aliases is None:
+                    break
+                saved = json.loads((folder/"clip.json").read_text(encoding="utf-8"))
+                if saved["revision"] != semantic.REVISION:
+                    raise ValueError("Rebuild the outdated CLIP index")
+                for row in semantic.read(folder)["scenes"]:
+                    sid = aliases[row["id"]] if aliases is not None else row["id"]
+                    rows.append(dict(row, id=sid))
+                    vectors[sid] = saved["vectors"][row["id"]]
+            if rows:
+                # Embed the query only once, then rank every library on the same scale.
+                folder = Path(temp)
+                (folder/"index.json").write_bytes(encoded(dict(version=1, scenes=rows)))
+                (folder/"clip.json").write_bytes(encoded(dict(revision=semantic.REVISION, vectors=vectors)))
             result = subprocess.run(cmd+["search","--limit","50","--json","--",str(folder),query],
                                     capture_output=True, check=True, timeout=90)
             return [hit["id"] for hit in json.loads(result.stdout)]
@@ -297,6 +405,8 @@ class Project:
                 asset = self.add(self.relative(dest))
                 names = [(self.root/p).name for p in self.assets if (self.root/p).resolve().parent == self.storage]
                 replace(self.storage/"imports.json", encoded(names))
+                if asset["kind"] == "video":
+                    self.queue_scenes(asset)
                 return asset
 
 
@@ -419,9 +529,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({"scripts": FRONTENDS})
         elif key == "api/project":
             with session.lock:
-                snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes,
-                                semantic=bool(session.semantic_index))
+                snapshot = dict(project=session.project, assets=list(session.assets.values()), **session.scene_status())
             return self.reply(snapshot)
+        elif key == "api/scenes":
+            after = int(parse_qs(url.query).get("after", ["0"])[0])
+            return self.reply(session.scene_status(max(0, after)))
         elif key == "api/sfx":
             return self.reply(sfx.catalog())
         elif key == "api/versions":
