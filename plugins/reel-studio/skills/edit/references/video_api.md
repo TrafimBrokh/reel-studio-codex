@@ -81,6 +81,23 @@ print([job["id"] for job in manual["jobs"]])
 
 With a number, `scope` selects which parts can change. Defaults are `cut` (order and speed), `look` (unless references are supplied) and `size` (unless size is specified). Explicitly including `look` or `size` lets automatic choices override those settings. Small selections or restricted scopes can yield repeated results. With a list, use distinct names and the [manual variation fields](variations.md). Supply uploaded image or video IDs for `intro` and `outro`. Use clip IDs for `remove` and `replace`. Invalid entries reject the whole batch before rendering.
 
+## Revise selected versions
+
+Pass 1–20 unique job IDs and one [supported instruction](revise_project.md) of up to 2,000 characters. Add uploaded IDs with `media` for append or replace commands and `references` for matching. No ID is replaced. Every new job points to its parent.
+
+```python
+with Path("extra.mp4").open("rb") as stream:
+    extra = json.load(request("/v1/media", stream, "video/mp4"))
+ids = [job["id"] for job in manual["jobs"]]
+changed = json.load(request("/v1/videos/revisions", {
+    "ids": ids, "instruction": 'append media\ntitle "New opening"', "media": [extra["id"]]
+}))
+latest = changed["jobs"][0]["id"]
+print(json.load(request(f"/v1/videos/{latest}/history")))
+```
+
+History lists the original through the chosen child in order with each job's uploaded media IDs, project path and completed export link when available. It excludes siblings. Other selections and earlier exports stay intact.
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.
