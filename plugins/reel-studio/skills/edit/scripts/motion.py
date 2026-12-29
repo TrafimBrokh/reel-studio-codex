@@ -95,13 +95,13 @@ def write_json(data, path):
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-def render(props, target, preview):
+def render(props, target, preview, *, jsx=None, composition="Motion"):
     if not CLI.is_file():
         raise ValueError("First run motion.py setup to install Remotion and the rendering browser")
     with tempfile.TemporaryDirectory(dir=RUNTIME) as temp:
         entry = Path(temp) / "overlay.jsx"
-        shutil.copyfile(TEMPLATE / entry.name, entry)
-        command = [str(CLI), "render", str(entry), "Motion", str(target),
+        entry.write_bytes(jsx if jsx is not None else (TEMPLATE / entry.name).read_bytes())
+        command = [str(CLI), "render", str(entry), composition, str(target),
                    "--props=" + str(target.parent / "props.json"), "--image-format=png",
                    "--codec=prores", "--pixel-format=yuva444p10le", "--prores-profile=4444",
                    "--muted", "--concurrency=2"]
@@ -116,12 +116,18 @@ def render(props, target, preview):
 
 def build(source, script, out, srt=None, preview=False):
     source = source.expanduser().resolve(strict=True)
-    out = out.expanduser().absolute()
-    if out.exists() or out.is_symlink():
-        raise FileExistsError(f"Choose a fresh output directory: {out}")
     project = json.loads(source.read_text(encoding="utf-8"))
     validate(project, source.parent, allow_empty=True)
     at, props = prepare(project, json.loads(script.read_text(encoding="utf-8")), srt)
+    attach(source, project, out, at, props, preview, script=script, srt=srt)
+
+
+def attach(source, project, out, at, props, preview, *, script=None, srt=None,
+           jsx=None, composition="Motion"):
+    """Stage an editable motion layer. Pass only bundled or explicitly approved JSX."""
+    out = out.expanduser().absolute()
+    if out.exists() or out.is_symlink():
+        raise FileExistsError(f"Choose a fresh output directory: {out}")
     clips = project["clips"]
     layer = 1 + max((clip["track"] for clip in clips), default=-1)
     if layer > 31:
@@ -136,12 +142,20 @@ def build(source, script, out, srt=None, preview=False):
         work = Path(temp) / "motion"
         work.mkdir()
         write_json(props, work / "props.json")
-        shutil.copyfile(script, work / "graphics.json")
+        if script:
+            shutil.copyfile(script, work / "graphics.json")
         if srt:
             shutil.copyfile(srt, work / "timing.srt")
-        for file in ("overlay.jsx", "package.json", "package-lock.json"):
+        if jsx is None:
+            shutil.copyfile(TEMPLATE / "overlay.jsx", work / "overlay.jsx")
+        else:
+            (work / "overlay.jsx").write_bytes(jsx)
+        for file in ("package.json", "package-lock.json"):
             shutil.copyfile(TEMPLATE / file, work / file)
-        render(props, work / "layer.mov", preview)
+        if jsx is None and composition == "Motion":
+            render(props, work / "layer.mov", preview)
+        else:
+            render(props, work / "layer.mov", preview, jsx=jsx, composition=composition)
         clips.append(dict(kind="video", id=name, path="layer.mov", at=at, track=layer,
                           duration=props["frames"] / props["fps"], volume=0, fit="contain"))
         write_json(project, work / "project.json")

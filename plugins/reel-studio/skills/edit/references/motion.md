@@ -38,3 +38,35 @@ npm ci --ignore-scripts --no-audit --no-fund
 ```
 
 Point the overlay clip's `path` to `custom.mov` in a copy of the generated project beside it. Only run JSX you trust. Inspect the final export for text fit and overlapping graphics. The overlay spans the first through last item and can extend the edit. ProRes files can be large. Split spans longer than three minutes across separate layers.
+
+## Reuse a motion preset
+
+Presets live in `~/.local/share/reel-studio/motion-presets/`. Use `--library DIR` before the command to select another CLI library. Each preset is one JSON file. Pick a fresh name and a fresh output directory for each revision.
+
+In the editor, select a video, image or text clip and choose **Графика → Пресеты движения**. Save its motion or apply a saved preset to the selection. Applying is undoable. Native presets replace position, scale, rotation, opacity, keyframes and fades, including sound fades on video. Their timing stretches to the destination clip. They contain no source footage or copy.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/motion_presets.py" save push-in --project edit.json --clip clip-0
+python3 -B "$S/motion_presets.py" list
+python3 -B "$S/motion_presets.py" apply push-in other.json --clip title-1 \
+  --text "Next steps" --color '#FFD966' --out new-title
+```
+
+Omit `--text` and `--color` to keep the target content. Use `--at` and `--duration` in seconds to override placement or length. Video must have enough source material.
+
+To save the editable Remotion layer from the earlier example, use the directory containing `overlay.jsx` and `props.json`. This stores the source and resolved props, including subtitle text, without the movie. Review them before sharing a preset. Applying adds a new silent layer starting at zero by default and requires the optional runtime above.
+
+```sh
+python3 -B "$S/motion_presets.py" save intro --motion edit-with-graphics
+python3 -B "$S/motion_presets.py" show intro
+python3 -B "$S/motion_presets.py" apply intro other.json --at 2 --duration 7 \
+  --set 'items.0.text=Sam Lee' --set 'items.0.detail=Editor' --set 'accent=#FFD966' \
+  --set 'items.2.rows.0.text=Set exposure' --out another-intro
+```
+
+Use zero-based paths to existing string, numeric or boolean props. For bundled artwork, specify `from`, `frames` or row `delay` in the saved frame rate before scaling. The compiler adjusts these timings to the new duration and project frame rate. Very short cards or late rows may require a longer layer.
+
+For a custom animation, put a self-contained Remotion entry in `overlay.jsx` and its data in `props.json`. Pass `--composition MyTitle` on save if its ID differs from `Motion`. Include integer `fps` and total `frames` in props. The composition must use `width`, `height`, `fps` and `frames` from props for its metadata and handle its own internal timing. Only the pinned runtime dependencies are available. Extra source files, media and fonts are not bundled. Layers are limited to three minutes.
+
+**Custom JSX can execute code.** Only use your own trusted source. Inspect the complete source and props with `show`. After reviewing them, pass `--trust-jsx` followed by the printed SHA-256 digest on `apply`. The digest identifies the source bytes and cannot establish safety. The editor only loads native motion.
