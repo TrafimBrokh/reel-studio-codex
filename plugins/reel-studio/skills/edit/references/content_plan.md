@@ -42,9 +42,25 @@ python3 -B "$S/content_plan.py" --niche "Home espresso" --trends work/trends.jso
 
 ## Outputs
 
+- `plan.html` is a responsive, printable file with navigation between daily cards. It works offline without JavaScript. The CLI returns its local file URL as `open`. Review the contents before sending anyone the file. Source file paths and original post captions are excluded.
+
 - `plan.md` gives seven daily concepts, including two hooks, a timed shot list with lines to say or display, a caption, one call to action and a metric. A blank line in a shot leaves room for the demo.
 - `plan.json` maps each day’s `source_id` to an entry in `evidence`. The planner uses up to seven short excerpts, normalises whitespace and repeats excerpts when needed. It keeps quotes in their original language. English and Russian are available for the surrounding copy.
 - `week.ics` contains seven private, tentative 15-minute slots. Defaults are tomorrow at 18:00 UTC and six successive days. Set an IANA timezone for local dates. Choose a different time if a clock change makes a slot ambiguous or impossible. These are proposed times for testing. Nothing is imported, scheduled or published.
+
+## Optional share link
+
+Only use a trusted static HTTPS host you control. The following command prepares files locally without uploading or checking the host.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/content_plan.py" --niche "Домашний кофе" --lang ru \
+  --viewer-url https://example.org/plans/viewer.html --out "marketing/draft 3"
+```
+
+Replace the example URL with your approved destination. Deploy **only** the generic `viewer.html` there once, without analytics or script injection. Keep the rest of the folder private. The link in `share-link.txt` works once that viewer is hosted. It contains the full display data compressed after `#`. Anyone with the link or control of the viewer can read it. There is no encryption, expiry or revocation. Check sharing permissions before passing it on.
+
+The viewer requires JavaScript and browser support for `DecompressionStream`. If a messaging app truncates the link or the browser cannot decode it, share the reviewed `plan.html` instead.
 
 ## Develop the draft with Codex
 
