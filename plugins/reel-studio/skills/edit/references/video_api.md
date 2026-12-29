@@ -138,6 +138,10 @@ Opt in at launch with `--webhook` and an independent `REEL_WEBHOOK_SECRET`. [Sig
 
 The default session ceiling is zero. Start with `--max-spend-cents` to allow [cost reservations](api_budget.md) for a trusted generator. Check `GET /v1/budget` and reserve a maximum price via `POST /v1/videos/{id}/budget`. Reservations are local ledger entries. The API makes no purchases and cannot enforce limits on external operations that bypass this check.
 
+## Verify the brief
+
+Check `job["report"]` for `checks`, `assumptions`, `unmet` and `unknown`. Poll again after rendering for file metadata checks. A successful export can still have unmet requirements. These offline checks compare all versions against the original prompt, including intentional changes made in later revisions. A new export size or format updates that expectation. Review creative choices manually. [Gap checks and optional stock search](brief_report.md) are available separately. The API never fetches stock automatically.
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.

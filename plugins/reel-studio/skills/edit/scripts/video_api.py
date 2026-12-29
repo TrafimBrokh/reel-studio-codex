@@ -13,6 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 import api_ops
+import brief_report
 import director
 import markup
 import multipart_upload
@@ -121,6 +122,7 @@ class VideoServer(ThreadingHTTPServer):
         self.media = {}
         self.jobs = {}
         self.projects = {}
+        self.briefs = {}
         self.lock = threading.Lock()
         self.ingest = threading.BoundedSemaphore(2)
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -249,13 +251,16 @@ class VideoServer(ThreadingHTTPServer):
             from revise_project import match_reference
             match_reference(edit, refs, allowed_sources=set(files + refs))
 
+        def plan(variant, extra=()):
+            return self.prepare(variant, files + extra, fmt, prompt=prompt, size=data.get("size"))
+
         specs = data.get("variants")
         plans = []
         if type(specs) is int:
             default = ["cut"] + ([] if refs else ["look"]) + ([] if "size" in data else ["size"])
             scope = data.get("scope", default)
             for variant in auto_versions(edit, specs, scope, data.get("seed", 0)):
-                plans.append(self.prepare(variant, files, fmt))
+                plans.append(plan(variant))
         elif "scope" in data or "seed" in data:
             raise ValueError()
         elif "variants" in data:
@@ -279,9 +284,9 @@ class VideoServer(ThreadingHTTPServer):
                 if variant["name"] in names:
                     raise ValueError()
                 names.add(variant["name"])
-                plans.append(self.prepare(variant, files + extra, fmt))
+                plans.append(plan(variant, extra))
         else:
-            return self.enqueue([self.prepare(edit, files, fmt)])[0]
+            return self.enqueue([plan(edit)])[0]
         return {"jobs": self.enqueue(plans)}
 
     def batch(self, data, export=False):
@@ -310,7 +315,7 @@ class VideoServer(ThreadingHTTPServer):
                 refs = self.references(data, files)
                 edit = revise(original, data["instruction"], media=additions, references=refs,
                               allowed_sources=set(files + refs))
-            plans.append(self.prepare(edit, files, fmt, key))
+            plans.append(self.prepare(edit, files, fmt, key, size=data.get("size")))
         return {"jobs": self.enqueue(plans)}
 
     def history(self, key):
@@ -325,7 +330,17 @@ class VideoServer(ThreadingHTTPServer):
                 key = job.get("parent")
         return {"jobs": chain[::-1]}
 
-    def prepare(self, edit, files, fmt, parent=None):
+    @staticmethod
+    def report(brief, edit, files, fmt, output=None):
+        prompt, size = brief
+        try:
+            return brief_report.build_report(prompt, edit, output, media=files, size=size, format=fmt)
+        except Exception:
+            # An optional audit failure must neither hide an export nor expose paths.
+            return dict(status="unknown", checks=[], assumptions=["Review the result manually."],
+                        unmet=[], unknown=["audit"])
+
+    def prepare(self, edit, files, fmt, parent=None, *, prompt=None, size=None):
         if fmt not in ("mp4", "webm"):
             raise ValueError()
         # Only selected, server-owned absolute media filenames may enter validation.
@@ -342,8 +357,11 @@ class VideoServer(ThreadingHTTPServer):
                    name=edit["name"])
         if parent:
             job["parent"] = parent
+            prompt, prior_size = self.briefs[parent]
+            size = size or prior_size
+        job["report"] = self.report((prompt, size), edit, files, fmt)
         saved = json.dumps(project.portable(edit, self.root), ensure_ascii=False, indent=2)
-        return job, edit, files, saved
+        return job, edit, files, saved, (prompt, size)
 
     def enqueue(self, plans):
         """Reserve an entire batch together. Never queue a partial set on bad input."""
@@ -355,7 +373,7 @@ class VideoServer(ThreadingHTTPServer):
                 raise ValueError()
             written = []
             try:
-                for job, _, _, saved in plans:
+                for job, _, _, saved, _ in plans:
                     path = self.root / (job["id"] + ".json")
                     with path.open("x", encoding="utf-8") as handle:
                         written.append(path)
@@ -364,8 +382,9 @@ class VideoServer(ThreadingHTTPServer):
                 for path in written:
                     path.unlink(missing_ok=True)
                 raise
-            for job, edit, files, _ in plans:
+            for job, edit, files, _, brief in plans:
                 key = job["id"]
+                self.briefs[key] = brief
                 self.projects[key] = edit, files
                 self.jobs[key] = job
                 self.worker.submit(self.render, key, job["format"])
@@ -395,7 +414,9 @@ class VideoServer(ThreadingHTTPServer):
                 pass
             self.update(key, state="error")
         else:
-            self.update(key, state="done", progress=1, result=f"/v1/videos/{key}/result")
+            output = self.root / key / ("export." + fmt)
+            report = self.report(self.briefs[key], edit, files, fmt, output)
+            self.update(key, state="done", progress=1, result=f"/v1/videos/{key}/result", report=report)
         self.ops.finished(self.jobs[key].copy())
 
 
