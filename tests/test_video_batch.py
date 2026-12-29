@@ -115,3 +115,19 @@ class VideoBatch(unittest.TestCase):
         self.assertEqual((child["parent"], child["format"]), (job["id"], "webm"))
         self.assertEqual(self.call(child["project"])[1]["height"], 320)
         self.assertEqual(self.call(job["project"])[1]["height"], 160)
+
+    def test_api_capacity(self):
+        prompt = "30 minutes " + "x" * 7989
+        inputs = [self.source] * 200
+        data = {"media": inputs, "prompt": prompt}
+        job = self.server.create(data)
+        edit = self.server.projects[job["id"]][0]
+        self.assertEqual(len(edit["clips"]), 200)
+        self.assertAlmostEqual(sum(c["duration"] for c in edit["clips"]), 1800)
+        for extra in ({"media": inputs + inputs[:1]}, {"prompt": "31 minutes"}, {"prompt": prompt + "x"}):
+            self.assertEqual(self.call("/v1/videos", dict(data, **extra))[0], 400)
+        with patch("project.media_info", return_value={"duration": 5400, "kind": "video"}):
+            files = (self.server.media[self.source],) * 2
+            self.server.limits(files)
+            with self.assertRaises(ValueError):
+                self.server.limits(files, files[:1])

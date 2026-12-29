@@ -21,6 +21,9 @@ from captions import read_srt
 from reel import dimensions
 
 MIB = 1024 * 1024
+MAX_UPLOADS = 512
+MAX_INPUTS = 200
+MAX_VIDEO = 3 * 3600
 TYPES = {
     "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
     "image/png": "png", "image/jpeg": "jpg", "audio/wav": "wav",
@@ -54,7 +57,7 @@ def inspect_upload(path):
     }[ext]:
         raise ValueError()
     info = project.media_info(path)  # ffprobe with file-only protocol and demuxer allowlists.
-    if info["duration"] > 3600 or max(info["width"], info["height"]) > 8192:
+    if info["duration"] > MAX_VIDEO or max(info["width"], info["height"]) > 8192:
         raise ValueError()
 
 
@@ -132,7 +135,7 @@ class VideoServer(ThreadingHTTPServer):
                 target.flush()
                 inspect_upload(path)
                 with self.lock:
-                    if len(self.media) >= 64:
+                    if len(self.media) >= MAX_UPLOADS:
                         raise Rejected(429, "Upload limit reached")
                     self.media[key] = path
             except Exception:
@@ -148,10 +151,19 @@ class VideoServer(ThreadingHTTPServer):
         self.check_media(files)
         return files
 
+    @staticmethod
+    def limits(files, refs=()):
+        if len(files) > MAX_INPUTS:
+            raise ValueError()
+        infos = (project.media_info(p) for p in files + refs if p.suffix != ".srt")
+        if sum(item["duration"] for item in infos if item["kind"] == "video") > MAX_VIDEO + 1e-9:
+            raise ValueError()
+
     def references(self, data, files):
         refs = self.select(data.get("references", []), 5)
         if set(refs) & set(files) or len(set(refs)) != len(refs):
             raise ValueError()
+        self.limits(files, refs)
         return refs
 
     def create(self, data, parent=None):
@@ -171,10 +183,10 @@ class VideoServer(ThreadingHTTPServer):
 
         if set(data) - {"media", "prompt", "size", "format", "references", "variants", "scope", "seed"}:
             raise ValueError()
-        files = self.select(data["media"], 16, 1)
+        files = self.select(data["media"], MAX_INPUTS, 1)
         refs = self.references(data, files)
         fmt = data.get("format", "mp4")
-        prompt = project.string(data["prompt"], 2000, "prompt")
+        prompt = project.string(data["prompt"], 8000, "prompt")
         edit = director.plan(prompt, list(files), model=self.model)
         if "size" in data:
             resize(edit, data["size"])
@@ -207,6 +219,7 @@ class VideoServer(ThreadingHTTPServer):
                             raise ValueError()
                         extra += (source,)
                         spec[role] = str(source)
+                self.limits(files + extra, refs)
                 variant = variations._variation(edit, spec, self.root, 2)
                 if variant["name"] in names:
                     raise ValueError()
@@ -228,7 +241,7 @@ class VideoServer(ThreadingHTTPServer):
             if any(key not in self.jobs for key in ids):
                 raise Rejected(404, "Unknown video")
             parents = [(key, *self.projects[key], self.jobs[key]["format"]) for key in ids]
-        additions = self.select(data.get("media", []), 16)
+        additions = self.select(data.get("media", []), MAX_INPUTS)
         plans = []
         for key, original, files, fmt in parents:
             self.check_media(files)
@@ -267,7 +280,7 @@ class VideoServer(ThreadingHTTPServer):
                 raise ValueError()
         edit = project.validate(edit, self.root)
         if (len(edit["clips"]) > 512 or
-                max(c["at"] + c["duration"] for c in edit["clips"]) > 600 + 1e-9):
+                max(c["at"] + c["duration"] for c in edit["clips"]) > 1800 + 1e-9):
             raise ValueError()
         key = secrets.token_hex(16)
         job = dict(id=key, state="queued", format=fmt, progress=0, project=f"/v1/videos/{key}/project",
