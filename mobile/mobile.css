@@ -78,6 +78,8 @@ progress {width:100%;accent-color:var(--mint)}
   .transport {gap:4px}
 }
 #references input {width:100%;margin-top:8px;padding:8px;font-size:16px}
-#referenceList article {display:grid;grid-template-columns:100%;gap:8px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#draftList article,#referenceList article {display:grid;grid-template-columns:100%;gap:8px;padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #referenceList video {max-height:30svh}
 #referenceList a {color:var(--mint);padding:10px 0;text-align:center}
+#draftList p {margin:0;text-align:center}
+#draftList button {overflow-wrap:anywhere}

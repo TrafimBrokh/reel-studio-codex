@@ -1,3 +1,4 @@
+import {draftRecord, drafts, resolveFiles} from './drafts.mjs';
 import {setupReferences} from './references.mjs';
 import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
 import {mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
@@ -331,6 +332,7 @@ async function add(files, sound = false) {
 }
 function replaceEdit(result) {
   stop();
+  draftKey = undefined;
   edit = result;
   dirty = false;
   undo.length = 0;
@@ -461,7 +463,13 @@ output.onclose = () => {
   }
 };
 
-$('options').onclick = () => { stop(); $('menu').showModal(); };
+$('options').onclick = () => {
+  stop();
+  $('saveCopy').hidden = !draftKey;
+  $('save').textContent = draftKey ? 'Обновить черновик' : 'Сохранить черновик';
+  drafts('count').then(saved).catch(() => saved(false));
+  $('menu').showModal();
+};
 $('close').onclick = () => $('menu').close();
 $('play').onclick = () => play();
 $('scrub').oninput = e => { stop(); seek(+e.target.value); };
@@ -545,57 +553,95 @@ gesture('volume', value => {
 gesture('gain', value => { edit.bed.volume = +value / 100; inspector(); pulse(); });
 gesture('offset', value => { edit.bed.start = +value; inspector(); });
 
-// Only an explicit save writes files to persistent browser storage.
-const db = new Promise((resolve, reject) => {
-  const req = indexedDB.open('reel-studio-mobile', 1);
-  req.onupgradeneeded = () => req.result.createObjectStore('drafts');
-  req.onsuccess = () => resolve(req.result);
-  req.onerror = () => reject(req.error);
-});
-async function draft(method, value) {
-  const connection = await db;
-  return new Promise((resolve, reject) => {
-    const tx = connection.transaction('drafts', ['put','delete'].includes(method) ? 'readwrite' : 'readonly');
-    const store = tx.objectStore('drafts');
-    const request = method === 'put' ? store.put(value, 'current') : store[method]('current');
-    tx.oncomplete = () => resolve(request.result);
-    tx.onabort = () => reject(tx.error);
-  });
-}
+// Saving an open draft and saving a new copy are separate actions.
+let draftKey;
 function saved(exists) {
-  for (const button of $$('[data-restore], #discard')) button.hidden = !exists;
+  for (const button of $$('[data-restore]')) button.hidden = !exists;
 }
-draft('count').then(saved).catch(() => { $('save').hidden = true; });
-$('save').onclick = async () => {
-  if (!$('discard').hidden && !confirm('Заменить сохранённый черновик?')) return;
+drafts('count').then(saved).catch(() => { $('save').hidden = true; });
+async function saveDraft(copy) {
+  if (draftKey && !copy && !confirm('Обновить этот черновик на устройстве?')) return;
   $('menu').close();
   document.body.inert = true;
   try {
-    const files = paths(edit).map(path => assets.get(path)?.file);
-    if (files.includes(undefined)) return notice('Сначала добавьте исходные файлы.');
-    await draft('put', {data: project(edit), files});
+    const record = draftRecord(edit, assets);
+    const key = draftKey && !copy ? draftKey : crypto.randomUUID();
+    await drafts('put', key, record);
+    draftKey = key;
     saved(true);
     dirty = false;
     notice('Черновик сохранён на устройстве.');
-  } catch { notice('Не удалось сохранить черновик. Проверьте свободное место и скачайте JSON.'); }
-  finally { document.body.inert = false; }
-};
-$('discard').onclick = async () => {
-  if (!confirm('Удалить сохранённый черновик с этого устройства?')) return;
-  try { await draft('delete'); saved(false); }
-  catch { notice('Не удалось удалить черновик.'); }
-  $('menu').close();
-};
-for (const button of $$('[data-restore]')) button.onclick = async () => {
-  if (!canReplace()) return;
-  $('menu').close();
+  } catch (error) {
+    notice(error.name === 'Error' ? error.message : 'Не удалось сохранить черновик. Проверьте свободное место и скачайте JSON.');
+  } finally { document.body.inert = false; }
+}
+$('save').onclick = () => saveDraft(false);
+$('saveCopy').onclick = () => saveDraft(true);
+
+async function restoreDraft(key, resolveOnly) {
+  if (!resolveOnly && !canReplace()) return;
+  $('drafts').close();
   document.body.inert = true;
   try {
-    const {data, files} = await draft('get');
-    replaceEdit(reopen(data));
-    await add(files);
+    const record = await drafts('get', key);
+    if (resolveOnly) {
+      const matches = resolveFiles(edit, assets, record);
+      if (!matches.length) return notice('Нет совпадений по именам и длительности.');
+      if (!confirm('Подставить файлы из этого черновика? Проверьте содержимое.\n' +
+          matches.map(file => file.name).join('\n'))) return;
+      await add(matches);
+    } else {
+      const restored = reopen(record.data);
+      const files = resolveFiles(restored, new Map(), record);
+      replaceEdit(restored);
+      draftKey = key;
+      await add(files);
+    }
   } catch { notice('Черновик недоступен.'); }
   finally { document.body.inert = false; }
+}
+
+async function listDrafts() {
+  const list = $('draftList');
+  list.replaceChildren();
+  const rows = await drafts('list');
+  saved(rows.length);
+  if (!rows.length) { $('drafts').close(); return; }
+  const missing = paths(edit).some(path => !assets.has(path));
+  for (const {key, name, count, updated} of rows) {
+    const row = document.createElement('article');
+    const open = document.createElement('button');
+    open.textContent = (key === draftKey ? '✓ ' : '') + name;
+    open.onclick = () => restoreDraft(key, false);
+    const info = document.createElement('p');
+    info.textContent = 'Файлов ' + count + (updated ? ' · ' + new Date(updated).toLocaleString('ru') : '');
+    row.append(open, info);
+    if (missing) {
+      const resolve = document.createElement('button');
+      resolve.textContent = 'Взять недостающие исходники';
+      resolve.onclick = () => restoreDraft(key, true);
+      row.append(resolve);
+    }
+    const remove = document.createElement('button');
+    remove.className = 'danger';
+    remove.textContent = 'Удалить';
+    remove.onclick = async () => {
+      if (!confirm('Удалить «' + name + '» с этого устройства?')) return;
+      try {
+        await drafts('delete', key);
+        if (key === draftKey) { draftKey = undefined; dirty = true; }
+        await listDrafts();
+      } catch { $('drafts').close(); notice('Не удалось удалить черновик.'); }
+    };
+    row.append(remove);
+    list.append(row);
+  }
+  $('drafts').showModal();
+}
+$('closeDrafts').onclick = () => $('drafts').close();
+for (const button of $$('[data-restore]')) button.onclick = () => {
+  $('menu').close();
+  listDrafts().catch(() => notice('Хранилище недоступно.'));
 };
 refresh();
 setupReferences(add);
