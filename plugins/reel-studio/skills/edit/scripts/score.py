@@ -9,6 +9,7 @@ from pathlib import Path
 from mix import HZ, mix
 from project import media_info, number, validate
 from reel import FF, local, run
+from tracks import bus
 
 
 def save(path, data):
@@ -67,7 +68,11 @@ def apply(raw, data, source, destination, work, duration, args):
             c["path"] = os.path.relpath(c["path"], destination)
     save(work/"project.json", raw)
     if args.preview:
-        mix(normalized, work/"mix.wav", duck=True)
+        preview = work/"mix.wav"
+        if not mix(bus(normalized), preview, duck=True):
+            # A muted or soloed session may have no audible tracks.
+            run(FF + ["-f", "lavfi", "-i", f"anullsrc=r={HZ}:cl=stereo",
+                      "-af", f"atrim=end_sample={samples}", "-c:a", "pcm_s16le", str(preview)])
 
 
 def main():

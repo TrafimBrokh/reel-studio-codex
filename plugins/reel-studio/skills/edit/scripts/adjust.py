@@ -11,6 +11,7 @@ from compositor import render_video
 from grade import grade_filter, normalize
 from project import integer, number, portable, validate
 from reel import FF, local
+from tracks import bus
 
 
 def plans(layers, project):
@@ -55,7 +56,7 @@ def cache_layer(project, layer, settings_dir, target):
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         scratch = Path(temp)
         chain = grade_filter(layer["grade"], scratch, settings_dir)
-        render_video(dict(project, clips=lower), scratch/"stack.mp4")
+        render_video(bus(dict(project, clips=lower)), scratch/"stack.mp4")
         filters = (f"trim=start_frame={first}:end_frame={stop},setpts=PTS-STARTPTS,"
                    f"{chain},scale=out_color_matrix=bt709,format=yuv420p")
         result = subprocess.run(FF + ["-xerror", "-filter_threads", "2", "-i", "stack.mp4",

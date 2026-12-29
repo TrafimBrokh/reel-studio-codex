@@ -23,7 +23,7 @@ python3 -B "$S/timeline.py" render warm/project.json -o exports/warm
 
 - Each entry affects visual layers from track 0 through `above` inclusive. Higher adjustments include earlier ones. For equal track numbers, list entries in application order.
 - Use seconds on the output timeline. Omit timing to affect the whole project. Opacity ranges from 0 to 1. Fade durations use seconds. See [grade controls](grade.md) for all settings. Local LUT paths resolve relative to the recipe.
-- This is a cached adjustment. Changing a lower clip, the canvas or the frame rate requires a refresh. After saving edits, close the editor, update `warm/layers.json` and run the following command. The new project preserves edits to source clips, removes any clips marked `adjustmentCache` and regenerates them from the recipe. Use an empty list to strip all adjustments.
+- Hidden tracks are excluded when the cache is built. Refresh the adjustment after changing track visibility, a lower clip, the canvas or the frame rate. After saving edits, close the editor, update `warm/layers.json` and run the following command. The new project preserves edits to source clips, removes any clips marked `adjustmentCache` and regenerates them from the recipe. Use an empty list to strip all adjustments.
 
 ```sh
 python3 -B "$S/adjust.py" warm/project.json --layers warm/layers.json -o warm-revised
