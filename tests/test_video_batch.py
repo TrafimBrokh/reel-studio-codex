@@ -218,3 +218,16 @@ class VideoBatch(unittest.TestCase):
                 self.assertFalse(self.call(endpoint, data)[1]["created"])
                 self.assertEqual(self.call(endpoint, dict(data, reservation="two"))[0], 409)
                 self.assertEqual(self.call("/v1/budget")[1]["remainingCents"], 48)
+
+    def test_api_report(self):
+        body = dict(self.data, prompt="Square, 1 second, ocean view", size="160x320")
+        status, job = self.call("/v1/videos", body)
+        self.assertEqual(status, 202)
+        self.assertIn("aspect", job["report"]["unmet"])
+        self.assertIn("manualReview", job["report"]["unknown"])
+        with patch("timeline.render"), patch("brief_report._probe", return_value={
+                "size": [160, 320], "seconds": 1, "fps": 30, "audio": False, "format": "mp4"}):
+            self.server.render(job["id"], "mp4")
+        report = self.call("/v1/videos/" + job["id"])[1]["report"]
+        self.assertIn("export.aspect", report["unmet"])
+        self.assertIn("export.size", [c["field"] for c in report["checks"]])
