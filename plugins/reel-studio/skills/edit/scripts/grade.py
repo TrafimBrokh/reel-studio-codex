@@ -24,6 +24,7 @@ LIMITS = {
     "shadows": (0, -1, 1), "highlights": (0, -1, 1),
     "temperature": (0, -1, 1), "tint": (0, -1, 1),
     "lut_mix": (1, 0, 1),
+    "grain": (0, 0, 1), "vignette": (0, 0, 1), "distortion": (0, -.5, .5),
 }
 CURVES = {"curve": "master", "red": "r", "green": "g", "blue": "b"}
 
@@ -148,6 +149,16 @@ def grade_filter(settings, scratch, root):
         elif mix:
             chain.append(f"split[base][table];[table]{lookup}[mapped];"
                          f"[mapped][base]blend=all_opacity={mix:.7f}")
+    if g["distortion"]:
+        chain.append(f"lenscorrection=k1={g['distortion']:.7f}:i=bilinear")
+    if g["vignette"]:
+        chain.append(f"vignette=angle={g['vignette'] * math.pi / 3:.7f}:dither=0")
+    if g["grain"]:
+        # Generate new noise on the luminance plane of each frame. Leave chroma alone.
+        amount = max(1, round(60 * g["grain"]))
+        chain.extend(["scale=out_color_matrix=bt709", "format=yuv444p",
+                      f"noise=c0s={amount}:c0_seed=29:c0f=t+u",
+                      "scale=in_color_matrix=bt709", "format=gbrp"])
     return ",".join(chain)
 
 

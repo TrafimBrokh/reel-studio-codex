@@ -1,8 +1,9 @@
 (() => {
+  const effects = {grain:"Зерно плёнки", vignette:"Виньетка", distortion:"Дисторсия объектива"};
   const names = {
     exposure:"Экспозиция", contrast:"Контраст", saturation:"Насыщенность",
     shadows:"Тени", highlights:"Света", temperature:"Температура", tint:"Оттенок",
-    lut_mix:"Сила LUT"
+    lut_mix:"Сила LUT", ...effects
   };
   const presets = {
     neutral:"Нейтральный", portrait:"Портрет", dusk:"Сумерки", amber:"Янтарь",
@@ -94,7 +95,9 @@
         if (preview) {
           image.src = result.image;
           image.hidden = apply.disabled = false;
-          status.textContent = "Показан кадр SDR без эффектов таймлайна. Применение создаст новую копию видео.";
+          status.textContent = "Показан кадр SDR без эффектов таймлайна. Применение создаст новую копию видео." +
+            (settings.grain ? " В видео зерно меняется каждый кадр." : "") +
+            (settings.distortion > 0 ? " Проверьте чёрные края кадра." : "");
         } else {
           await importResult(result.project);
           dialog.close();
@@ -108,7 +111,11 @@
       }
     }
     load(info.settings);
-    preset.onchange = () => load({preset:preset.value, lut_mix:field("lut_mix").valueAsNumber});
+    preset.onchange = () => {
+      const settings = {preset:preset.value, lut_mix:field("lut_mix").valueAsNumber};
+      for (const key of Object.keys(effects)) settings[key] = field(key).valueAsNumber;
+      load(settings);
+    };
     box.oninput = display;
     file.onchange = async () => {
       const selected = file.files[0];
