@@ -75,11 +75,17 @@ def _value(curve, t):
 def _text(clip, width):
     """Rasterise an independent title at double size for smooth animated edges."""
     size = int(round(2 * clip.get("fontSize", 64)))
-    font_file = next((p for p in FONTS if Path(p).is_file()), None)
+    style = clip.get("titleStyle")
+    if style:
+        from local_fonts import resolve
+        font_file = resolve(style)
+    else:
+        font_file = next((p for p in FONTS if Path(p).is_file()), None)
     if not font_file:
         raise ValueError("Install a supported bold font (e.g. Arial Bold)")
     font = ImageFont.truetype(font_file, size)
-    stroke = max(1, round(.075 * size))
+    stroke = round(style["outline"]*size) if style else max(1, round(.075*size))
+    shadow = round(style["shadow"]*size) if style else 0
     lines = []
     for para in clip["text"].split("\n"):
         line = ""
@@ -92,14 +98,17 @@ def _text(clip, width):
                 line = test
         lines.append(line)
     spacing = round(1.12 * size)
-    w = math.ceil(max(map(font.getlength, lines))) + 4*stroke + 4
-    h = spacing * len(lines) + 4*stroke + 4
+    w = math.ceil(max(map(font.getlength, lines))) + 4*stroke + 2*shadow + 4
+    h = spacing * len(lines) + 4*stroke + 2*shadow + 4
     if w * h > 32_000_000:
         raise ValueError("Split long titles into shorter text clips")
     card = Image.new("RGBA", (w, h))
     pen = ImageDraw.Draw(card)
     for i, line in enumerate(lines):
         y = h / 2 + (i-(len(lines)-1)/2) * spacing
+        if shadow:
+            pen.text((w/2 + shadow*.5, y + shadow), line, font=font, anchor="mm",
+                     fill="#000000AC", stroke_width=stroke, stroke_fill="#000000AC")
         pen.text((w/2, y), line, font=font, anchor="mm", fill=clip.get("color", "#FFFFFF"),
                  stroke_width=stroke, stroke_fill="#101118")
     return card.tobytes(), (w, h), (w/2, h/2)

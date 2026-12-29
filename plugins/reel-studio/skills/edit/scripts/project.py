@@ -118,6 +118,9 @@ def normalize_clip(raw, root, fps=FPS):
             raise ValueError(f"Invalid {field}. Expected one of {options}")
     if c["kind"] == "text":
         c["text"] = string(raw["text"], 2000, "text")
+        if "titleStyle" in raw:
+            from local_fonts import clean
+            c["titleStyle"] = clean(raw["titleStyle"])
         if raw.get("caption") is True:
             c["caption"] = True
     else:
