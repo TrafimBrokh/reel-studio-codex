@@ -1,4 +1,4 @@
-"""Small HTTPS transport for the YouTube Data API. Never follows redirects."""
+"""HTTPS transport for the YouTube Data and Analytics APIs. Never follows redirects."""
 import http.client
 import json
 import os
@@ -17,13 +17,15 @@ def video_id(value):
 
 
 def request(method, url, *, data=None, headers=None, session=False):
-    """Send only to the API or to its validated, short-lived upload endpoint."""
+    """Keep the read-only Analytics endpoint separate from uploads and the Data API."""
     try:
         parts = urlsplit(url)
-        if (parts.scheme != "https" or parts.fragment or
-                parts.netloc not in ("www.googleapis.com", "youtube.googleapis.com") or
-                not (parts.path == "/upload/youtube/v3/videos" or
-                     (method != "PUT" and parts.path.startswith("/youtube/v3/")))):
+        analytics = (parts.netloc == "youtubeanalytics.googleapis.com" and parts.path == "/v2/reports"
+                     and method == "GET" and data is None and not session)
+        regular = (parts.netloc in ("www.googleapis.com", "youtube.googleapis.com") and
+                   (parts.path == "/upload/youtube/v3/videos" or
+                    (method != "PUT" and parts.path.startswith("/youtube/v3/"))))
+        if parts.scheme != "https" or parts.fragment or not (regular or analytics):
             raise ValueError
         target = parts.path + ("?" + parts.query if parts.query else "")
         if any(ord(c) < 33 or ord(c) > 126 for c in target):
