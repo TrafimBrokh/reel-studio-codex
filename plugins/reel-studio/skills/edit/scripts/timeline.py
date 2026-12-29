@@ -7,38 +7,39 @@ from pathlib import Path
 from captions import FPS, timecode, write_srt
 from compositor import render_video
 from mix import mix
-from project import media_info, portable, validate
+from project import FRAME_RATES, portable, validate
 from reel import FF, dimensions, probe, run
 
 
 def outputs(project, work, destination, duck):
+    fps = project.get("fps", FPS)
     p = portable(project, destination)
     (work/"project.json").write_text(json.dumps(p, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
-    lines = ["# "+project["name"], "", f"{p['width']} × {p['height']} · {FPS} fps",
+    lines = ["# "+project["name"], "", f"{p['width']} × {p['height']} · {fps} fps",
              "", "| Track | Clip | Start | End | Rate | Gain |", "| --- | --- | --- | --- | --- | --- |"]
     cues = []
     for c in sorted(p["clips"], key=lambda item:(item["at"],item["track"])):
-        start = round(c["at"]*FPS)
-        end = start+round(c["duration"]*FPS)
+        start = round(c["at"]*fps)
+        end = start+round(c["duration"]*fps)
         name = c["id"].replace("|", r"\|").replace("\n", " ")
-        lines.append(f"| {c['track']} | {name} | {timecode(start)} | {timecode(end)} "
+        lines.append(f"| {c['track']} | {name} | {timecode(start, fps)} | {timecode(end, fps)} "
                      f"| {c['speed']}× | {c['volume']} |")
         if c.get("caption"):
             cues.append((start, end, c["text"]))
     if cues:
-        write_srt(cues, work/"captions.srt")
+        write_srt(cues, work/"captions.srt", fps)
     if duck:
         lines += ["", "Dialogue ducking enabled for separate audio tracks."]
     (work/"build.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
 
 
-def render(project, root, output, size=None, fmt="mp4", progress=None, duck=False):
+def render(project, root, output, size=None, fmt="mp4", progress=None, duck=False, fps=None):
     output = Path(output).expanduser().absolute()
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Choose a fresh output directory: {output}")
     if fmt not in ("mp4", "webm"):
         raise ValueError("Format must be mp4 or webm")
-    data = validate(project, root)
+    data = validate(project, root, fps=fps)
     if size:
         w,h = dimensions(data, size)
         if max(w,h)>4096:
@@ -90,6 +91,7 @@ def main():
     for mode in ("render", "check"):
         sub = modes.add_parser(mode)
         sub.add_argument("project", type=Path)
+        sub.add_argument("--fps", type=int, choices=FRAME_RATES, help="Override the project frame rate")
         if mode == "render":
             sub.add_argument("--out", "-o", required=True, type=Path)
             sub.add_argument("--size", help="Output resolution, e.g. 1080x1920")
@@ -100,10 +102,11 @@ def main():
         path = args.project.expanduser().resolve(strict=True)
         project = json.loads(path.read_text(encoding="utf-8"))
         if args.action == "check":
-            clips = validate(project, path.parent)["clips"]
-            print(json.dumps({"clips":len(clips), "seconds":max(c["at"]+c["duration"] for c in clips)}))
+            data = validate(project, path.parent, fps=args.fps)
+            clips = data["clips"]
+            print(json.dumps({"clips":len(clips), "fps": data["fps"], "seconds":max(c["at"]+c["duration"] for c in clips)}))
         else:
-            print(render(project, path.parent, args.out, args.size, args.format, duck=args.duck))
+            print(render(project, path.parent, args.out, args.size, args.format, duck=args.duck, fps=args.fps))
     except (OSError, ValueError, ImportError, KeyError, TypeError, RuntimeError) as error:
         parser.error(str(error))
 

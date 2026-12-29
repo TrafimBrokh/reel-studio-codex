@@ -6,20 +6,20 @@ FPS = 30
 STAMP = r"(\d+):([0-5]\d):([0-5]\d)[,.](\d{3})"
 
 
-def timecode(ticks):
-    ms = round(1000 * ticks / FPS)
+def timecode(ticks, fps=FPS):
+    ms = round(1000 * ticks / fps)
     sec, ms = divmod(ms, 1000)
     minutes, sec = divmod(sec, 60)
     hours, minutes = divmod(minutes, 60)
     return f"{hours:02}:{minutes:02}:{sec:02},{ms:03}"
 
 
-def to_frame(stamp):
+def to_frame(stamp, fps=FPS):
     h, m, s, ms = map(int, stamp)
-    return round((3600*h + 60*m + s + ms/1000) * FPS)
+    return round((3600*h + 60*m + s + ms/1000) * fps)
 
 
-def read_srt(path):
+def read_srt(path, fps=FPS):
     raw = Path(path).read_text(encoding="utf-8-sig").strip()
     for block in re.split(r"\n[ \t]*\n+", raw):
         lines = block.splitlines()
@@ -28,7 +28,7 @@ def read_srt(path):
         match = re.fullmatch(STAMP + r"\s*-->\s*" + STAMP, lines[0].strip()) if lines else None
         if not match or len(lines) < 2:
             raise ValueError(f"Invalid SRT cue in {path}: {block[:70]}")
-        start, end = to_frame(match.groups()[:4]), to_frame(match.groups()[4:])
+        start, end = to_frame(match.groups()[:4], fps), to_frame(match.groups()[4:], fps)
         if end <= start:
             raise ValueError("A subtitle must last at least one frame")
         yield start, end, " ".join(" ".join(lines[1:]).split())
@@ -51,10 +51,10 @@ def remap(cues, spans):
     return events
 
 
-def write_srt(events, path):
+def write_srt(events, path, fps=FPS):
     with path.open("x", encoding="utf-8") as file:
         for i, (start, stop, text) in enumerate(events, 1):
-            file.write(f"{i}\n{timecode(start)} --> {timecode(stop)}\n{text}\n\n")
+            file.write(f"{i}\n{timecode(start, fps)} --> {timecode(stop, fps)}\n{text}\n\n")
 
 
 def plate(text, width, height, output, font_path=None, cover=False):
