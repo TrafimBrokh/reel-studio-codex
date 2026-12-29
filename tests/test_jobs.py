@@ -20,7 +20,7 @@ class Queue(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = root = Path(folder.name)
         self.tool = root/"jobs.py"
-        for name in ("jobs.py", "project.py", "reel.py", "captions.py"):
+        for name in ("jobs.py", "project.py", "reel.py", "captions.py", "tracks.py"):
             shutil.copy(SCRIPTS/name, root/name)
         self.engine = root/"timeline.py"
         self.engine.write_text('''import json,sys,time
