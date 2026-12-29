@@ -33,6 +33,14 @@ class Director(unittest.TestCase):
             file.setparams((1, 2, 8000, 0, "NONE", ""))
             file.writeframes(bytes(16000 * 3))
 
+    def test_large_brief_and_source_list(self):
+        plan = director.plan("30 minutes " + "x"*7989, [self.image]*200, model="")
+        self.assertEqual(len(plan["clips"]), 200)
+        self.assertAlmostEqual(sum(c["duration"] for c in plan["clips"]), 1800)
+        for text, count in (("x"*8001, 1), ("31 minutes", 1), ("full edit", 201)):
+            with self.assertRaises(ValueError):
+                director.plan(text, [self.image]*count, model="")
+
     def test_russian_multitrack(self):
         prompt = ('Сделай горизонтальный ролик на 5 секунд, порядок 2,1. По 1 секунде, '
                   '25 к/с, без оригинального звука, музыка 15%, теплый тон, зум, затухание, '
