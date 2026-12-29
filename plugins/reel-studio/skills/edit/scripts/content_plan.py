@@ -15,6 +15,7 @@ import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from plan_niche import prompts
+from plan_references import assign, summary
 
 
 LIMIT = 2 * 1024 * 1024
@@ -169,36 +170,6 @@ def extract(text, product=None, plain=False):
     return product, evidence
 
 
-def inspirations(path):
-    report = json.loads(local_text(path))
-    if not isinstance(report, dict) or not isinstance(report.get("recommendations"), list):
-        raise ValueError("Expected a trends report with recommendations")
-    results = []
-    seen = set()
-    for item in report["recommendations"]:
-        if not isinstance(item, dict) or item.get("low_confidence") is not False:
-            continue
-        url = item.get("url")
-        if (not isinstance(url, str) or not re.fullmatch(r"https://www\.instagram\.com/reel/[\w-]{1,64}/", url, re.ASCII)
-                or url in seen or not isinstance(item.get("topics"), list)):
-            continue
-        topics = [t for t in item["topics"] if isinstance(t, str) and re.fullmatch(r"\w{3,48}", t)]
-        if topics:
-            results.append((url, topics))
-            seen.add(url)
-    return results
-
-
-def match_reference(references, text):
-    words = set(re.findall(r"\w+", text.casefold()))
-    for i, (url, topics) in enumerate(references):
-        for topic in topics:
-            if topic.casefold() in words:
-                references.pop(i)
-                return {"topic": topic, "url": url}
-    return None
-
-
 # Each row sets an angle, success metric, two openings, four shots and an action.
 ANGLES = {
     "en": [
@@ -278,7 +249,10 @@ def make_plan(args):
         raise ValueError("Use --time HH:MM")
     start = date.fromisoformat(args.start) if args.start else datetime.now(zone).date() + timedelta(days=1)
     dates = [slot(start + timedelta(days=i), hour, zone) for i in range(7)]
-    references = inspirations(args.trends) if args.trends else []
+    report = json.loads(local_text(args.trends)) if args.trends else None
+    peers = json.loads(local_text(args.peers)) if getattr(args, "peers", None) else None
+    if (args.trends and report is None) or (getattr(args, "peers", None) and peers is None):
+        raise ValueError("Expected a JSON report or peer dataset")
     niche = getattr(args, "niche", None)
     if niche is not None:
         product = clean(niche)
@@ -317,14 +291,12 @@ def make_plan(args):
         day = {"date": dt.date().isoformat(), "time": args.time, "angle": angle, "metric": metric,
                "hook": hook, "alternate_hook": alternate.format(p=product), "source_id": source["id"],
                "shots": shots, "duration": at, "cta": cta, "caption": f"{hook}\n{attribution}\n{cta}"}
-        match = match_reference(references, source["quote"] + " " + source["section"])
-        if match:
-            day["inspiration"] = match
         days.append(day)
     plan = {"product": product, "source": origin, "platform": "Instagram Reels",
             "language": args.lang, "timezone": args.tz, "evidence": evidence, "days": days}
     if niche is not None:
         plan["niche"] = product
+    assign(plan, report, peers, getattr(args, "followers", None))
     return plan
 
 
@@ -356,7 +328,8 @@ def brief(plan):
         lines += ["", f"**{caption}**", "", "  \n".join(md(s) for s in day["caption"].splitlines()), ""]
         if "inspiration" in day:
             item = day["inspiration"]
-            lines += [f"{ref} · {md(item['topic'])} · {item['url']}", ""]
+            lines += [f"{ref} · {md(item['topic'])} · {item['url']}", "", day["reference_prompt"], ""]
+        lines += [summary(day, ru), ""]
     lines += [f"## {sources}", "", md(plan["source"]), ""]
     for item in plan["evidence"]:
         lines.append(f"- {item['id']} ({item['selector']}) · {md(item['quote'])}")
@@ -411,6 +384,8 @@ def main(argv=None):
     parser.add_argument("--time", default="18:00", help="Proposed local time HH:MM")
     parser.add_argument("--tz", default="UTC", help="IANA timezone")
     parser.add_argument("--trends", type=Path, help="Optional local trends recommendations JSON")
+    parser.add_argument("--peers", type=Path, help="Authorised JSON video data with followers, topics and views")
+    parser.add_argument("--followers", type=int, help="Compare accounts within 0.5–2× this audience size")
     parser.add_argument("--out", type=Path, required=True, help="New folder for plan.json, plan.md and week.ics")
     args = parser.parse_args(argv)
     try:
@@ -425,7 +400,9 @@ def main(argv=None):
     except (OSError, ValueError, ZoneInfoNotFoundError, RecursionError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps({"folder": str(args.out), "briefs": 7, "passages": len(plan["evidence"]),
-                      "references": sum("inspiration" in day for day in plan["days"])}))
+                      "references": sum("inspiration" in day for day in plan["days"]),
+                      "above_median": sum("performance" in day for day in plan["days"]),
+                      "peer_comparisons": sum("peers" in day for day in plan["days"])}))
 
 
 if __name__ == "__main__":
