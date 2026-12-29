@@ -5,6 +5,7 @@ import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
+import wave
 
 from PIL import Image
 
@@ -37,6 +38,43 @@ class Karaoke(unittest.TestCase):
         self.assertEqual(len(mapped), 1)
         self.assertEqual(mapped[0]["start"], 1)
         self.assertAlmostEqual(mapped[0]["end"], 1.1)
+
+    def test_keyframed_volume_and_track_mute(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root/"speech.wav"
+            with wave.open(str(source), "wb") as stream:
+                stream.setparams((1, 2, 48000, 0, "NONE", ""))
+                stream.writeframes(b"\x00\x10"*48000)
+            clip = dict(id="speech", track=1, kind="audio", path=source.name, at=0,
+                        duration=1, volume=0, keyframes=[dict(t=.2, volume=1)])
+            project = root/"project.json"
+            data = dict(version=2, clips=[clip])
+            project.write_text(json.dumps(data))
+            words = [dict(start=.5, end=.7, text="Hello")]
+            out = root/"captions"
+            build(project, words, out, source=source)
+            self.assertEqual(json.loads((out/"words.json").read_text()), words)
+            self.assertIn("Hello", (out/"captions.srt").read_text())
+            for settings in ({"mute": True}, {"gain": 0}):
+                data["trackSettings"] = {"1": settings}
+                project.write_text(json.dumps(data))
+                with self.assertRaisesRegex(ValueError, "No matching words"):
+                    build(project, words, root/"silent", source=source)
+
+    def test_silent_intervals_and_ramps(self):
+        source = Path(__file__).resolve()
+        clip = dict(kind="audio", path=str(source), offset=1, speed=2, duration=1, at=.5,
+                    volume=1, keyframes=[dict(t=0, volume=0), dict(t=.2, volume=0),
+                    dict(t=.3, x=.1), dict(t=.4, volume=1), dict(t=.6, volume=0)])
+        words = [dict(start=1, end=1.2, text="silent"), dict(start=1.5, end=1.7, text="ramp"),
+                 dict(start=2, end=2.3, text="fade"), dict(start=2.4, end=2.8, text="silent")]
+        mapped = on_timeline(words, [clip], source)
+        self.assertEqual([w["text"] for w in mapped], ["ramp", "fade"])
+        self.assertAlmostEqual(mapped[0]["start"], .75)
+        self.assertAlmostEqual(mapped[1]["end"], 1.1)
+        clip["keyframes"] = [dict(t=0, volume=0)]
+        self.assertEqual(on_timeline(words, [clip], source), [])
 
     def test_active_color_and_relocation(self):
         with tempfile.TemporaryDirectory(prefix="timed words ") as folder:

@@ -9,7 +9,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from animate import FONTS
 from caption_emphasis import accents, normalize, poses, vocabulary
+from mix import HZ
 from project import color, integer, number, string, validate
+from tracks import bus
 from transcribe import srt_stamp
 
 DEFAULT = dict(color="#FFFFFF", highlight="#7BFFCC", stroke="#11141C",
@@ -56,13 +58,42 @@ def read_words(raw):
     return words
 
 
+def audible_spans(clip):
+    """Split only at sustained zero gain, using the mixer's clip-local sample clock."""
+    points = {0: clip["volume"]}
+    for key in clip.get("keyframes", ()):
+        if "volume" in key:
+            points[round(key["t"]*HZ)] = key["volume"]
+    if len(points) == 1:
+        if points[0]:
+            yield clip
+        return
+    last = round(clip["duration"]*HZ)
+    points.setdefault(last, points[max(points)])
+    ticks = sorted(points)
+    runs = []
+    for left, right in zip(ticks, ticks[1:]):
+        # A linear ramp is audible between endpoints if either endpoint is positive.
+        if not (points[left] or points[right]):
+            continue
+        if runs and runs[-1][1] == left:
+            runs[-1][1] = right
+        else:
+            runs.append([left, right])
+    for left, right in runs:
+        begin = left/HZ
+        end = clip["duration"] if right == last else right/HZ
+        yield dict(clip, at=clip["at"]+begin, duration=end-begin,
+                   offset=clip["offset"]+begin*clip["speed"])
+
+
 def on_timeline(words, clips, source):
     """Keep words intersecting audible spans, joining both sides of a split."""
     if source is None:
         return words
     source = str(source.expanduser().resolve(strict=True))
-    spans = [c for c in clips if c.get("path") == source
-             and c["kind"] in ("video", "audio") and c["volume"]]
+    spans = [span for c in clips if c.get("path") == source
+             and c["kind"] in ("video", "audio") for span in audible_spans(c)]
     spans.sort(key=lambda c: c["at"])
     mapped = []
     for word in words:
@@ -190,7 +221,7 @@ def build(project, raw_words, out, settings=None, source=None, font=None, replac
     validated = validate(data, project.parent)
     clips, fps = validated["clips"], validated["fps"]
     limit = max(round(c["at"]*fps)+round(c["duration"]*fps) for c in clips)
-    words = on_timeline(read_words(raw_words), clips, source)
+    words = on_timeline(read_words(raw_words), bus(validated)["clips"], source)
     for original, normalized in zip(retained, clips):
         if normalized.get("path"):
             original["path"] = os.path.relpath(normalized["path"], out)
