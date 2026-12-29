@@ -14,6 +14,9 @@
 </head>
 <body>
   <input hidden multiple id="media" type="file" accept="video/*,.mov,.webm">
+  <input hidden id="camera" type="file" accept="video/*" capture="environment">
+  <input hidden id="sound" type="file" accept="audio/*,.m4a,.mp3,.wav">
+  <audio id="background" preload="auto"></audio>
   <input hidden id="open" type="file" accept="application/json,.json">
   <header>
     <div class="brand"><svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M1 22.5 9.5 5h4L5 22.5zM9 22.5 17.5 5h4L13 22.5zM17 22.5 22.5 11 28 16.8z"/></svg>Reel Studio</div>
@@ -25,6 +28,7 @@
       <h1>Новый монтаж</h1>
       <p>Выберите видео с телефона.<br>Файлы останутся на устройстве.</p>
       <button class="primary" data-add><b>+</b> Добавить видео</button>
+      <button data-camera>Снять на камеру</button>
       <button data-open>Открыть проект JSON</button>
       <button data-restore hidden>Вернуться к черновику</button>
     </section>
@@ -32,7 +36,7 @@
       <div class="viewer">
         <div id="canvas">
           <video id="video" playsinline preload="auto"></video>
-          <div id="overlay"></div>
+          <canvas id="overlay" aria-hidden="true"></canvas>
           <button id="link" data-add hidden>Выбрать исходник</button>
         </div>
       </div>
@@ -52,6 +56,7 @@
       <nav aria-label="Изменить клип">
         <button data-panel="trim" class="active">Обрезка</button>
         <button data-panel="titles">Текст</button>
+        <button data-panel="mix">Звук</button>
         <button data-panel="order">Порядок</button>
         <button id="undo" aria-label="Отменить">
           <svg viewBox="0 0 24 24"><path d="M8 5L3 10 8 15 M3 10H15A6 6 0 0 1 21 16V19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -66,25 +71,56 @@
         <textarea id="caption" rows="2" maxlength="120" placeholder="Текст на весь клип" aria-label="Текст на весь клип"></textarea>
         <div class="row">
           <select id="position" aria-label="Позиция текста"><option value="0.2">Сверху</option><option value="0.5">По центру</option><option value="0.72">Снизу</option></select>
+          <select id="fontSize" aria-label="Размер текста"><option value="50">Мелкий</option><option value="74">Средний</option><option value="96">Крупный</option></select>
           <input type="color" id="color" aria-label="Цвет текста">
+        </div>
+      </div>
+      <div class="panel" id="mix" hidden>
+        <label>Клип <input id="volume" type="range" min="0" max="100"><output id="voiceLevel"></output></label>
+        <div class="row"><button id="pickSound">Добавить аудио</button><button id="dropSound" class="danger">Убрать фон</button></div>
+        <div id="bedDetails" hidden>
+          <label>Фон <input id="gain" type="range" min="0" max="100"><output id="bedLevel"></output></label>
+          <label>Начать звук с <input id="offset" type="range" min="0"><output id="bedTime"></output></label>
         </div>
       </div>
       <div class="panel" id="order" hidden>
         <div class="row"><button id="left">← Раньше</button><button id="right">Позже →</button></div>
         <div class="row"><button id="copy">Дублировать</button><button id="remove" class="danger">Удалить</button></div>
+        <div class="row"><button id="fade">Затемнение по краям клипа</button></div>
       </div>
-      <button class="primary" id="download">Скачать проект JSON</button>
+      <button class="primary" id="export">Экспорт видео</button>
     </section>
   </main>
   <dialog id="menu">
     <div class="row"><h2>Проект</h2><button id="close" aria-label="Закрыть">×</button></div>
     <input id="name" aria-label="Имя проекта" maxlength="120" placeholder="Мой ролик">
     <button id="save">Сохранить черновик</button>
+    <button id="download">Скачать проект JSON</button>
+    <button data-camera>Снять на камеру</button>
     <button data-restore hidden>Открыть черновик</button>
     <button data-open>Открыть проект JSON</button>
     <button id="reset">Новый монтаж</button>
     <button id="discard" class="danger" hidden>Стереть черновик</button>
-    <p>На устройстве можно сохранить один черновик вместе с видео. Для экспорта на Mac перенесите JSON и исходники в одну папку.</p>
+    <p>На устройстве можно сохранить один черновик вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="output" aria-labelledby="outHeading">
+    <h2 id="outHeading">Экспорт видео</h2>
+    <div id="quality">
+      <label>Разрешение <select id="resolution"><option value="720">720p</option><option value="1080">1080p</option></select></label>
+      <p>Запись займёт примерно столько, сколько длится ролик. Оставьте страницу открытой и не выключайте экран.</p>
+    </div>
+    <div id="recording" hidden>
+      <video id="sourceVideo" playsinline preload="auto" aria-hidden="true"></video>
+      <audio id="sourceAudio" preload="auto"></audio>
+      <canvas id="movie" aria-label="Экспортируемое видео"></canvas>
+      <progress id="progress" max="1" value="0"></progress>
+    </div>
+    <video id="result" playsinline controls hidden></video>
+    <p id="outStatus" role="status"></p>
+    <button id="startExport" class="primary">Начать экспорт</button>
+    <a id="saveMovie" class="primary" hidden>Скачать видео</a>
+    <button id="share" hidden>Поделиться</button>
+    <button id="dismiss">Закрыть</button>
   </dialog>
   <div id="notice" role="status" hidden></div>
 </body>

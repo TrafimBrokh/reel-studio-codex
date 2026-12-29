@@ -24,7 +24,19 @@ export function clip(path, seconds) {
     /\.(mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|mts|m2ts)$/i.test(path));
   valid(Number.isFinite(seconds) && seconds <= 86400 && Math.round(seconds * fps) > 0);
   const frames = Math.round(seconds * fps);
-  return {path, frames, start: 0, end: frames, fit: 'contain', muted: false, text: '', y: 0.72, color: '#ffffff'};
+  return {path, frames, start: 0, end: frames, fit: 'contain', muted: false, volume: 1,
+    fade: false, text: '', fontSize: 74, y: 0.72, color: '#ffffff'};
+}
+
+export const fadeTime = cut => cut.fade ? Math.min(0.3, length(cut) / fps / 2) : 0;
+export const level = cut => cut.muted ? 0 : cut.volume;
+export const paths = edit => [...new Set([...edit.cuts.map(c => c.path), ...(edit.bed ? [edit.bed.path] : [])])];
+
+export function soundtrack(path, seconds) {
+  valid(typeof path === 'string' && !/[\\/\x00-\x1f]/.test(path) &&
+    /\.(wav|m4a|aiff?|flac|ogg|opus|mp3|aac)$/i.test(path));
+  valid(Number.isFinite(seconds) && seconds <= 86400 && Math.round(seconds * fps) > 0);
+  return {path, frames: Math.round(seconds * fps), start: 0, volume: 0.3};
 }
 
 export function split(cuts, frame) {
@@ -35,7 +47,7 @@ export function split(cuts, frame) {
   return true;
 }
 
-export function project({name, format, cuts}) {
+export function project({name, format, cuts, bed}) {
   valid(typeof name === 'string' && name.trim() && name.length <= 120 && Object.hasOwn(formats, format));
   valid(cuts.length && total(cuts) <= fps * 86400);
   const [width, height] = formats[format];
@@ -48,15 +60,28 @@ export function project({name, format, cuts}) {
     valid(['cover', 'contain'].includes(cut.fit) && typeof cut.muted === 'boolean');
     valid(typeof cut.text === 'string' && cut.text.length <= 120 && !cut.text.includes('\0'));
     valid([0.2, 0.5, 0.72].includes(cut.y) && /^#[\da-f]{6}$/i.test(cut.color));
+    valid(typeof cut.fade === 'boolean' && Number.isFinite(cut.volume) && cut.volume > 0 && cut.volume <= 1);
+    valid([50, 74, 96].includes(cut.fontSize));
     const timing = {at: cursor / fps, duration: length(cut) / fps};
+    if (cut.fade) timing.fadeIn = timing.fadeOut = fadeTime(cut);
     clips.push({kind: 'video', id: 'v' + i, path: cut.path, offset: cut.start / fps,
-      ...timing, track: 0, volume: cut.muted ? 0 : 1, fit: cut.fit});
+      ...timing, track: 0, volume: level(cut), fit: cut.fit});
     if (cut.text.trim()) clips.push({kind: 'text', id: 't' + i, track: 1, ...timing,
-      text: cut.text, fontSize: 74, y: cut.y, color: cut.color});
+      text: cut.text, fontSize: cut.fontSize, y: cut.y, color: cut.color});
     cursor += length(cut);
   });
-  return {version: 2, name, width, height, fps, background: '#0A0B0F', clips,
-    mobile: {version: 1, lengths: cuts.map(cut => cut.frames)}};
+  const mobile = {version: 1, lengths: cuts.map(cut => cut.frames)};
+  // Keep the gain behind a muted clip for the next unmute, without changing old projects.
+  if (cuts.some(c => c.muted && c.volume !== 1)) mobile.levels = cuts.map(c => c.volume);
+  if (bed) {
+    soundtrack(bed.path, bed.frames / fps);
+    valid(Number.isInteger(bed.frames) && Number.isInteger(bed.start) && bed.start >= 0 && bed.start < bed.frames);
+    valid(Number.isFinite(bed.volume) && bed.volume >= 0 && bed.volume <= 1);
+    mobile.audioFrames = bed.frames;
+    clips.push({kind: 'audio', id: 'a0', track: 2, path: bed.path, at: 0, offset: bed.start / fps,
+      duration: Math.min(cursor, bed.frames - bed.start) / fps, volume: bed.volume});
+  }
+  return {version: 2, name, width, height, fps, background: '#0A0B0F', clips, mobile};
 }
 
 // Re-open only our subset. Reject desktop changes rather than silently discarding them.
@@ -77,11 +102,15 @@ export function reopen(data) {
     valid(video);
     const start = Math.round(video.offset * fps);
     const cut = clip(video.path, frames / fps);
-    Object.assign(cut, {start, end: start + Math.round(video.duration * fps), fit: video.fit, muted: !video.volume});
-    if (title) Object.assign(cut, {text: title.text, color: title.color, y: title.y});
+    Object.assign(cut, {start, end: start + Math.round(video.duration * fps), fit: video.fit, muted: !video.volume,
+      volume: data.mobile.levels?.[i] ?? (video.volume || 1), fade: !!video.fadeIn});
+    if (title) Object.assign(cut, {text: title.text, fontSize: title.fontSize, color: title.color, y: title.y});
     return cut;
   });
   const result = {name: data.name, format, cuts};
+  const audio = items.get('a0');
+  if (audio) result.bed = {...soundtrack(audio.path, data.mobile.audioFrames / fps),
+    volume: audio.volume, start: Math.round(audio.offset * fps)};
   if (!same(project(result), data)) throw new Error('Обнаружены правки настольной версии. Откройте проект на Mac.');
   return result;
 }

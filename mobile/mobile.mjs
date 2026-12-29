@@ -1,8 +1,11 @@
-import {clip, empty, formats, fps, length, locate, project, reopen, split, startOf, total} from './model.mjs';
+import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
+import {mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
 
 const $ = id => document.getElementById(id);
 const $$ = selector => document.querySelectorAll(selector);
 const video = $('video');
+const background = $('background');
+let context, monitor;
 let edit = empty(), frame = 0, selected = 0, playing = false, currentPath, dirty = false;
 let noticeTimer, animation, pendingSeek = null;
 const assets = new Map(), undo = [];
@@ -28,6 +31,7 @@ function stop() {
   playing = false;
   cancelAnimationFrame(animation);
   video.pause();
+  background.pause();
   $('playIcon').setAttribute('d', 'M7 4L20 12 7 20Z');
   $('play').setAttribute('aria-label', 'Воспроизвести');
 }
@@ -42,24 +46,38 @@ function tick() {
     } else {
       stop();
       select(selected + 1);
-      play();
+      play(true);
     }
     return;
   }
   if (!video.seeking && next >= cut.start) {
     frame = startOf(edit.cuts, selected) + next - cut.start;
+    pulse();
     transport();
   }
   animation = requestAnimationFrame(tick);
 }
-function play() {
+function play(continuing = false) {
   if (playing) return stop();
-  if (frame >= total(edit.cuts) - 1) seek(0);
+  if (!continuing && frame >= total(edit.cuts) - 1) seek(0);
   if (!assets.has(current().path)) return notice('Добавьте исходный файл ' + current().path);
+  if (edit.bed && !assets.has(edit.bed.path)) return notice('Выберите ' + edit.bed.path + ' во вкладке «Звук».');
+  const Context = globalThis.AudioContext || globalThis.webkitAudioContext;
+  if (!monitor && Context) {
+    try {
+      context = new Context();
+      monitor = mixer(context, video, background, context.destination);
+      video.volume = background.volume = 1;
+    } catch { return notice('Не удалось подключить звук. Попробуйте перезапустить браузер.'); }
+  }
+  pulse();
   playing = true;
   $('playIcon').setAttribute('d', 'M5 4H10V20H5Z M14 4H19V20H14Z');
   $('play').setAttribute('aria-label', 'Пауза');
-  video.play().catch(error => {
+  const bed = edit.bed;
+  const useBed = bed && bed.volume && frame + bed.start < bed.frames;
+  if (useBed) background.currentTime = (frame + bed.start) / fps;
+  Promise.all([context?.resume(), video.play(), useBed && background.play()]).catch(error => {
     if (error.name === 'AbortError') return;
     stop();
     notice('Нажмите ещё раз или проверьте формат видео.');
@@ -77,12 +95,24 @@ function size() {
 new ResizeObserver(size).observe($('canvas').parentElement);
 function overlay() {
   const cut = current();
-  $('overlay').textContent = cut.text;
-  $('overlay').style.top = cut.y * 100 + '%';
-  $('overlay').style.color = cut.color;
-  $('overlay').hidden = !assets.has(cut.path);
+  const layer = $('overlay');
+  [layer.width, layer.height] = outputSize(edit.format, 720);
+  title(layer.getContext('2d'), cut);
+  layer.hidden = !assets.has(cut.path);
   video.style.objectFit = cut.fit;
-  video.muted = cut.muted;
+  pulse();
+}
+function pulse() {
+  const cut = current();
+  const elapsed = (frame - startOf(edit.cuts, selected)) / fps;
+  const alpha = opacity(cut, elapsed);
+  video.style.opacity = $('overlay').style.opacity = alpha;
+  video.muted = !level(cut);
+  if (monitor) monitor(cut, elapsed, edit.bed);
+  else {
+    video.volume = level(cut) * alpha;
+    background.volume = edit.bed?.volume ?? 0;
+  }
 }
 function transport() {
   $('time').textContent = clock(frame) + ' / ' + clock(total(edit.cuts));
@@ -134,6 +164,7 @@ function inspector() {
   $('right').disabled = selected === edit.cuts.length - 1;
   $('caption').value = cut.text;
   $('position').value = cut.y;
+  $('fontSize').value = cut.fontSize;
   $('color').value = cut.color;
   $('start').max = cut.frames - 1;
   $('end').max = cut.frames;
@@ -143,6 +174,25 @@ function inspector() {
   $('outTime').textContent = seconds(cut.end) + ' с';
   $('fit').textContent = cut.fit === 'contain' ? 'Заполнить' : 'Вписать';
   $('mute').textContent = cut.muted ? 'Вкл. звук' : 'Выкл. звук';
+  $('fade').setAttribute('aria-pressed', String(cut.fade));
+  $('fade').textContent = (cut.fade ? '✓ ' : '') + 'Затемнение по краям клипа';
+  $('volume').value = Math.round(level(cut) * 100);
+  $('voiceLevel').textContent = $('volume').value + '%';
+  const bed = edit.bed, asset = bed && assets.get(bed.path);
+  $('bedDetails').hidden = $('dropSound').hidden = !bed;
+  $('pickSound').textContent = bed ? (asset ? '♫ ' : 'Выбрать ') + bed.path : 'Добавить аудио';
+  if (asset && asset.url !== background.src) background.src = asset.url;
+  else if (!asset && background.hasAttribute('src')) {
+    background.removeAttribute('src');
+    background.load();
+  }
+  if (bed) {
+    $('gain').value = Math.round(bed.volume * 100);
+    $('bedLevel').textContent = $('gain').value + '%';
+    $('offset').max = bed.frames - 1;
+    $('offset').value = bed.start;
+    $('bedTime').textContent = seconds(bed.start) + ' с';
+  }
 }
 function cards() {
   const strip = $('clips');
@@ -177,10 +227,12 @@ function refresh(to = frame) {
   $('welcome').hidden = any;
   $('edit').hidden = !any;
   $('undo').disabled = !undo.length;
-  $('save').disabled = !any;
+  $('download').disabled = $('save').disabled = !any;
   $('name').value = edit.name;
   $('format').value = edit.format;
   if (!any) {
+    background.removeAttribute('src');
+    background.load();
     video.removeAttribute('src');
     video.load();
     currentPath = undefined;
@@ -194,10 +246,10 @@ function refresh(to = frame) {
 }
 function select(index) { refresh(startOf(edit.cuts, index)); }
 
-function loadAsset(file) {
+function loadAsset(file, sound = false) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
-    const probe = document.createElement('video');
+    const probe = document.createElement(sound ? 'audio' : 'video');
     probe.muted = true;
     probe.playsInline = true;
     probe.preload = 'metadata';
@@ -205,17 +257,18 @@ function loadAsset(file) {
     function fail() {
       clearTimeout(timeout);
       URL.revokeObjectURL(url);
-      reject(Error('Не удалось открыть ' + file.name + '. Используйте короткое видео с поддерживаемым форматом.'));
+      reject(Error('Не удалось открыть ' + file.name + '. Проверьте формат и длительность файла.'));
     }
     probe.onerror = fail;
     probe.onloadedmetadata = () => {
       clearTimeout(timeout);
-      if (!probe.videoWidth) return fail();
+      if (!sound && !probe.videoWidth) return fail();
       let cut;
-      try { cut = clip(file.name, probe.duration); } catch { return fail(); }
+      try { cut = (sound ? soundtrack : clip)(file.name, probe.duration); } catch { return fail(); }
       probe.onerror = null;
       const asset = {file, url, cut};
       resolve(asset);
+      if (sound) return;
       // A thumbnail is optional. Playback uses the original file.
       probe.onloadeddata = () => {
         if (assets.get(file.name) !== asset) return;
@@ -233,7 +286,7 @@ function loadAsset(file) {
     probe.src = url;
   });
 }
-async function add(files) {
+async function add(files, sound = false) {
   let first = edit.cuts.length;
   const missing = new Set(edit.cuts.filter(c => !assets.has(c.path)).map(c => c.path));
   let changed = false;
@@ -244,14 +297,18 @@ async function add(files) {
       continue;
     }
     try {
-      const asset = await loadAsset(file);
-      if (missing.has(file.name)) {
-        const original = edit.cuts.find(c => c.path === file.name);
+      const relinkBed = edit.bed?.path === file.name;
+      const asset = await loadAsset(file, sound || relinkBed);
+      if (relinkBed || missing.has(file.name)) {
+        const original = relinkBed ? edit.bed : edit.cuts.find(c => c.path === file.name);
         if (original.frames !== asset.cut.frames) {
           URL.revokeObjectURL(asset.url);
           throw Error('Длительность не совпадает. Выберите исходный ' + file.name);
         }
         missing.delete(file.name);
+      } else if (sound) {
+        beforeEdit();
+        edit.bed = {...asset.cut};
       } else {
         if (!changed && edit.cuts.length) beforeEdit();
         dirty = true;
@@ -285,12 +342,15 @@ function canReplace() {
 }
 
 for (const button of $$('[data-add]')) button.onclick = () => { stop(); $('media').click(); };
-$('media').onchange = async () => {
-  const files = Array.from($('media').files);
-  $('media').value = '';
+for (const button of $$('[data-camera]')) button.onclick = () => { stop(); $('menu').close(); $('camera').click(); };
+$('pickSound').onclick = () => { stop(); $('sound').click(); };
+$('dropSound').onclick = () => { beforeEdit(); delete edit.bed; refresh(); };
+for (const id of ['media','camera','sound']) $(id).onchange = async () => {
+  const files = Array.from($(id).files);
+  $(id).value = '';
   if (files.length) {
     document.body.inert = true;
-    try { await add(files); } finally { document.body.inert = false; }
+    try { await add(files, id === 'sound'); } finally { document.body.inert = false; }
   }
 };
 for (const button of $$('[data-open]')) button.onclick = () => { $('menu').close(); $('open').click(); };
@@ -303,12 +363,13 @@ $('open').onchange = async () => {
     const result = reopen(JSON.parse(await file.text()));
     if (canReplace()) {
       replaceEdit(result);
-      notice('Выберите исходные видео с теми же именами.');
+      notice('Выберите исходные видео с теми же именами.' + (edit.bed ? ' Аудио добавьте во вкладке «Звук».' : ''));
     }
   } catch (error) { notice(error.message); }
 };
 $('download').onclick = () => {
   stop();
+  $('menu').close();
   try {
     const data = JSON.stringify(project(edit), null, 2);
     const url = URL.createObjectURL(new Blob([data], {type:'application/json'}));
@@ -321,9 +382,87 @@ $('download').onclick = () => {
   } catch (error) { notice(error.message); }
 };
 
+const output = $('output');
+let recording, movie;
+function freshPlayer(id) {
+  // A media element can only be bound to one MediaElementAudioSourceNode.
+  const previous = $(id);
+  const player = previous.cloneNode(false);
+  previous.replaceWith(player);
+  return player;
+}
+function exportInfo() {
+  const [w, h] = outputSize(edit.format, +$('resolution').value);
+  $('outStatus').textContent = w + ' × ' + h + ' · ' + seconds(total(edit.cuts)) + ' с · MP4 или WebM';
+}
+$('resolution').onchange = exportInfo;
+$('export').onclick = () => {
+  stop();
+  $('quality').hidden = $('startExport').hidden = false;
+  $('saveMovie').hidden = $('share').hidden = $('result').hidden = true;
+  exportInfo();
+  output.showModal();
+};
+$('startExport').onclick = async () => {
+  if (recording) return;
+  const controller = new AbortController();
+  recording = controller;
+  $('quality').hidden = $('startExport').hidden = true;
+  $('recording').hidden = false;
+  $('progress').value = 0;
+  $('dismiss').textContent = 'Отменить';
+  $('outStatus').textContent = 'Подготовка видео…';
+  try {
+    movie = await recordMovie(edit, assets, {
+      canvas: $('movie'), video: freshPlayer('sourceVideo'), audio: freshPlayer('sourceAudio'),
+      resolution: +$('resolution').value, signal: controller.signal,
+      progress: fraction => {
+        $('progress').value = fraction;
+        const status = 'Запись · ' + Math.floor(100 * fraction) + '%';
+        if ($('outStatus').textContent !== status) $('outStatus').textContent = status;
+      }
+    });
+    const link = $('saveMovie');
+    $('result').src = link.href = URL.createObjectURL(movie);
+    link.download = movie.name;
+    $('result').hidden = link.hidden = false;
+    $('outStatus').textContent = movie.name + ' · ' + (movie.size / 1048576).toFixed(1) + ' МБ';
+    if (navigator.share && navigator.canShare?.({files: [movie]})) $('share').hidden = false;
+  } catch (error) {
+    $('quality').hidden = $('startExport').hidden = false;
+    $('outStatus').textContent = controller.signal.aborted ? 'Экспорт остановлен.' :
+      (error.name === 'Error' ? error.message : 'Запись не удалась. Проверьте формат исходников и попробуйте 720p.');
+  } finally {
+    recording = null;
+    $('recording').hidden = true;
+    $('dismiss').textContent = 'Закрыть';
+  }
+};
+$('share').onclick = async () => {
+  try { await navigator.share({files: [movie]}); }
+  catch (error) {
+    if (error.name !== 'AbortError') $('outStatus').textContent = 'Не удалось поделиться. Скачайте видео на устройство.';
+  }
+};
+$('dismiss').onclick = () => { if (recording) recording.abort(); else output.close(); };
+output.oncancel = event => {
+  if (recording) { event.preventDefault(); recording.abort(); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) recording?.abort(); });
+output.onclose = () => {
+  if (movie) {
+    $('result').pause();
+    $('result').removeAttribute('src');
+    $('result').load();
+    URL.revokeObjectURL($('saveMovie').href);
+    $('saveMovie').removeAttribute('href');
+    movie = null;
+  }
+};
+
 $('options').onclick = () => { stop(); $('menu').showModal(); };
 $('close').onclick = () => $('menu').close();
-$('play').onclick = play;
+$('play').onclick = () => play();
 $('scrub').oninput = e => { stop(); seek(+e.target.value); };
 $('name').onchange = e => {
   beforeEdit();
@@ -331,7 +470,7 @@ $('name').onchange = e => {
   if (!edit.cuts.length) undo.length = 0;
   e.target.value = edit.name;
 };
-$('format').onchange = e => { beforeEdit(); edit.format = e.target.value; size(); };
+$('format').onchange = e => { beforeEdit(); edit.format = e.target.value; size(); overlay(); };
 $('reset').onclick = () => {
   if (canReplace()) { $('menu').close(); replaceEdit(empty()); }
 };
@@ -351,6 +490,7 @@ $('split').onclick = () => {
   if (split(edit.cuts, frame)) refresh();
 };
 $('mute').onclick = () => { beforeEdit(); current().muted = !current().muted; refresh(); };
+$('fade').onclick = () => { beforeEdit(); current().fade = !current().fade; refresh(); };
 $('fit').onclick = () => { beforeEdit(); current().fit = current().fit === 'cover' ? 'contain' : 'cover'; refresh(); };
 function move(delta) {
   beforeEdit();
@@ -394,6 +534,15 @@ for (const field of ['start','end']) gesture(field, value => {
 gesture('caption', value => { current().text = value; overlay(); });
 gesture('color', value => { current().color = value; overlay(); });
 gesture('position', value => { current().y = +value; overlay(); });
+gesture('fontSize', value => { current().fontSize = +value; overlay(); });
+gesture('volume', value => {
+  current().muted = +value === 0;
+  if (+value) current().volume = +value / 100;
+  inspector();
+  pulse();
+});
+gesture('gain', value => { edit.bed.volume = +value / 100; inspector(); pulse(); });
+gesture('offset', value => { edit.bed.start = +value; inspector(); });
 
 // Only an explicit save writes files to persistent browser storage.
 const db = new Promise((resolve, reject) => {
@@ -421,8 +570,8 @@ $('save').onclick = async () => {
   $('menu').close();
   document.body.inert = true;
   try {
-    const files = [...new Set(edit.cuts.map(c => c.path))].map(path => assets.get(path)?.file);
-    if (files.includes(undefined)) return notice('Сначала добавьте исходные видео.');
+    const files = paths(edit).map(path => assets.get(path)?.file);
+    if (files.includes(undefined)) return notice('Сначала добавьте исходные файлы.');
     await draft('put', {data: project(edit), files});
     saved(true);
     dirty = false;
