@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "1.0.0",
-  "description": "Local Codex adaptation of Aiden Johnston’s Reel Studio for short-form video editing, transcription and review.",
+  "version": "2.0.0",
+  "description": "Edit multitrack video with Codex on macOS. Find scenes, cut dialogue, animate layers and render MP4 or WebM locally.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -13,14 +13,19 @@
     "reels",
     "editing",
     "captions",
-    "shorts"
+    "shorts",
+    "timeline",
+    "ffmpeg",
+    "macos",
+    "scene-search",
+    "transcription"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Монтаж Reels, субтитры, обложки и экспорт MP4",
-        "longDescription": "Локальный монтаж в Codex. Собирает короткие ролики, вырезает паузы, синхронизирует субтитры и вставки, готовит план монтажа и кадры для проверки.",
+        "shortDescription": "Монтаж на таймлайне, поиск сцен, субтитры и экспорт",
+        "longDescription": "Собирает многодорожечный проект на Mac и открывает его в браузере для ручной правки. Находит сцены, убирает паузы и фон, анимирует слои, сводит звук и экспортирует MP4 или WebM.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -28,8 +33,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Смонтируй из моего видео вертикальный Reel, убери паузы и добавь субтитры.",
-          "Проверь монтаж видео и укажи проблемные места с таймкодами."
+          "Собери ролик из моих файлов и открой его на таймлайне для правок.",
+          "Найди сцены с телефоном и наложи их на интервью, сохранив голос и субтитры.",
+          "Убери фон за ведущим, добавь мою заставку и экспортируй MP4."
         ],
         "brandColor": "#027C67"
       }
