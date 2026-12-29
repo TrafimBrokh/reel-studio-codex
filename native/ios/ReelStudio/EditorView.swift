@@ -5,6 +5,7 @@ struct EditorView: View {
     @StateObject private var editor = Editor()
     @State private var reset = false
     @State private var trimming: Clip?
+    @State private var styling: Clip?
 
     var body: some View {
         NavigationStack {
@@ -62,6 +63,14 @@ struct EditorView: View {
                                                  set: { if !$0 { editor.message = nil } })) {
             Button("Закрыть") {}
         } message: { Text(editor.message ?? "") }
+        .sheet(item: $styling) { clip in
+            LookView(look: clip.look ?? Look(), size: editor.timeline.format.size) { look in
+                guard let i = editor.index else { return }
+                var value = editor.timeline
+                value.clips[i].look = look
+                editor.apply(value)
+            }
+        }
         .sheet(item: $trimming) { clip in
             TrimView(clip: clip) { changed in
                 guard let i = editor.index else { return }
@@ -93,7 +102,16 @@ struct EditorView: View {
                 Text(String(format: "%.2f с", editor.timeline.duration)).monospacedDigit()
             }
             strip
-            if let index = editor.index { operations(index) }
+            if let index = editor.index {
+                operations(index)
+                HStack(spacing: 20) {
+                    Button("Стиль", systemImage: "wand.and.stars") {
+                        editor.player.pause()
+                        styling = editor.timeline.clips[index]
+                    }
+                }
+                .font(.subheadline)
+            }
         }
     }
 

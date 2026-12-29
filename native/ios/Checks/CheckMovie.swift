@@ -16,6 +16,7 @@ struct CheckMovie {
         precondition(clip.split(at: 0.01) == [clip])
         timeline.clips.swapAt(0, 1)
         timeline.clips[0].end = 0.8
+        timeline.clips[0].look = Look(mask: .cover)
         timeline.clips[1].fill = false
         timeline.clips[1].gain = 0
         precondition(abs(timeline.position(of: 1) - 0.4) < 0.001)

@@ -25,3 +25,7 @@ One local draft and copies of imported files survive restarts. Clip removal keep
 the copy for undo. Новый проект clears the draft and its media after confirmation.
 The native draft format is private to the app. It does not import desktop projects.
 Output is SDR. No background export or automatic transfer to a Mac is included.
+
+Use Стиль for a per-clip photo effect, exposure and a fixed rectangle in canvas
+coordinates. Choose solid black, blur or mosaic. Apply and check the whole clip in
+the player. Masks do not follow motion and blur or mosaic may leave details visible.

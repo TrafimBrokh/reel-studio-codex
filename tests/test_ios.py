@@ -20,7 +20,7 @@ class NativeMovieTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             runner = root / 'check'
-            sources = [IOS / 'ReelStudio' / (name + '.swift') for name in ('Timeline', 'Frames', 'Movie')]
+            sources = [IOS / 'ReelStudio' / (name + '.swift') for name in ('Timeline', 'Frames', 'Movie', 'Look')]
             subprocess.run(['swiftc', '-j', '2', '-target', platform.machine() + '-apple-macos15.0',
                             *sources, IOS / 'Checks/CheckMovie.swift', '-o', runner], check=True)
             subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:r=30:d=1',
@@ -35,12 +35,13 @@ class NativeMovieTest(unittest.TestCase):
             self.assertEqual((video['width'], video['height']), (1080, 1080))
             self.assertAlmostEqual(float(video['duration']), 0.8, delta=0.04)
 
-            def pixel(second):
+            def pixel(second, origin="40:40"):
                 return subprocess.check_output(['ffmpeg', '-v', 'error', '-ss', second, '-i', output,
-                                                '-frames:v', '1', '-vf', 'crop=8:8:40:40,scale=1:1',
+                                                '-frames:v', '1', '-vf', f'crop=8:8:{origin},scale=1:1',
                                                 '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'])
 
             self.assertGreater(pixel('0.2')[0], 200)  # filled canvas
+            self.assertLess(pixel('0.2', '540:540')[0], 20)  # masked centre
             self.assertLess(pixel('0.6')[0], 20)  # letterboxed
 
 

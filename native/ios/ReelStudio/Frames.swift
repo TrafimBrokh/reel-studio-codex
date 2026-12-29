@@ -30,7 +30,8 @@ final class Cut: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sen
         let offset = CGAffineTransform(translationX: bounds.midX - scaled.extent.midX,
                                        y: bounds.midY - scaled.extent.midY)
         let black = CIImage(color: .black).cropped(to: bounds)
-        return scaled.transformed(by: offset).composited(over: black).cropped(to: bounds)
+        let fitted = scaled.transformed(by: offset).composited(over: black).cropped(to: bounds)
+        return clip.look?.render(fitted) ?? fitted
     }
 }
 
