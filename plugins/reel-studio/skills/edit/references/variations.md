@@ -1,4 +1,22 @@
-# Compare alternate openings and endings
+# Compare alternate edits
+
+## Generate up to 20 cuts from one timeline
+
+Use a saved v2 project with a visible image or video track. Choose a new directory and a count from 1 to 20. No list of ideas or extra media is required.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/variations.py" "Source edit.json" --auto 20 --seed 13 --out "alternate edits"
+python3 -B "$S/studio.py" "alternate edits/02.json" --open
+```
+
+The same seed repeats the choices. Each set of five tries a gradual build, the last section first, alternating highlights, a teaser and the opening plus closing sections. The generator varies playback speed, canvas ratio and the colour effect on the lowest visible picture track. Existing blur stays in place. Each project is editable and `manifest.json` lists its filename, edit description and duration.
+
+Cuts follow clip starts on that track. A single long shot uses evenly spaced sections. The generator groups long sequences into at most 16 sections and moves cuts past caption cues. Picture, voice, soundtrack, text, keyframes and markers follow the selected intervals together on the project frame grid. Playback stays at the original rate for a section when retiming would erase a clip or exceed speed limits.
+
+Review speech order, sound cuts, framing, masks and text before rendering. Section selection uses timing alone and can interrupt speech without captions or a continuous soundtrack. Very short or fully captioned takes may allow only framing, colour and speed changes. External subtitle files stay untouched. Export the chosen project to generate a matching SRT from caption clips.
+
+## Compare alternate openings and endings
 
 Save the base edit. Run this in the project directory to generate four independent, editable timelines. The command combines each opening title with each ending. Omit either option to vary only the other. Titles default to two seconds and shrink to avoid overlapping each other on a short timeline.
 
