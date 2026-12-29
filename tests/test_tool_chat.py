@@ -4,6 +4,8 @@ import copy
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -51,6 +53,24 @@ class Chat(unittest.TestCase):
                 self.assertEqual(self.ask(cmd)["actions"], [expected])
         self.assertEqual(self.data, before)
         self.connect.assert_not_called()
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is required for editor tests")
+    def test_split_only_fades_the_outer_edges(self):
+        editor = Path(tool_chat.__file__).resolve().parents[1] / "assets/editor"
+        trim = (editor / "editor.js").read_text().split("function trim(", 1)[1].split('$("split").onclick', 1)[0]
+        planner = (editor / "tools/chat.js").read_text().split("function planChanges(", 1)[1].split("function capture(", 1)[0]
+        self.clip.update(fadeIn=.3, fadeOut=.4)
+        program = """
+const {project, selected, position} = """ + json.dumps(self.data) + """;
+const getRange=()=>null,locked=new Set(),clipTime=c=>position-c.at,uid=()=>"r",isTimed=()=>true;
+function trim(""" + trim + """
+function planChanges(""" + planner + """
+console.log(JSON.stringify(planChanges([{op:"split"}])));
+"""
+        result = json.loads(subprocess.check_output(["node", "-e", program]))
+        left, right = result["data"]["clips"]
+        self.assertEqual((left["fadeIn"], left["fadeOut"], right["fadeIn"], right["fadeOut"]), (.3, 0, 0, .4))
+        self.assertEqual((left["duration"], right["offset"], right["duration"], result["active"]), (1, 1, 4, "r"))
 
     def test_scope_and_type(self):
         self.assertIn("1–3", self.ask("Что выделено?", range=dict(start=0, end=3))["message"])

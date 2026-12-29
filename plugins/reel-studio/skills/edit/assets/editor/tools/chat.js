@@ -19,8 +19,9 @@
       if(actions[0].op==="split"){
         const t=clipTime(target);
         if(t<=0||t>=target.duration)throw Error("Поместите курсор внутри клипа.");
-        const right=trim(target,t,target.duration);right.id=uid();
-        data.clips.splice(index,1,trim(target,0,t),right);active=right.id;
+        const left=trim(target,0,t),right=trim(target,t,target.duration);
+        left.fadeOut=0;right.fadeIn=0;right.id=uid();
+        data.clips.splice(index,1,left,right);active=right.id;
       }else if(span){
         const from=Math.max(0,snapTime(span.start-target.at));
         const to=Math.min(target.duration,snapTime(span.end-target.at));
