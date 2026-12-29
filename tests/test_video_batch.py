@@ -81,3 +81,24 @@ class VideoBatch(unittest.TestCase):
             current = schema
             for key in ref[2:].split("/"):
                 current = current[key]
+
+    def test_revision_and_history(self):
+        jobs = self.call("/v1/videos", dict(self.data, variants=3))[1]["jobs"]
+        ids = [job["id"] for job in jobs[:2]]
+        added = self.upload("pink")
+        body = {"ids": ids, "instruction": 'append media\ntitle "Hello"', "media": [added]}
+        endpoint = "/v1/videos/revisions"
+        for selection, expected in (([], 400), (ids * 2, 400), (ids + ["0"*32], 404)):
+            self.assertEqual(self.call(endpoint, dict(body, ids=selection))[0], expected)
+        self.assertEqual(self.submit.call_count, 3)
+        status, changes = self.call(endpoint, body)
+        self.assertEqual(status, 202, changes)
+        self.assertEqual([j["parent"] for j in changes["jobs"]], ids)
+        for job in changes["jobs"]:
+            clips = self.call(job["project"])[1]["clips"]
+            self.assertIn(added, clips[-2]["path"])
+            self.assertEqual(clips[-1]["text"], "Hello")
+            history = self.call("/v1/videos/" + job["id"] + "/history")[1]["jobs"]
+            self.assertEqual([e["media"] for e in history], [[self.source], [self.source, added]])
+        for job in jobs:
+            self.assertEqual(len(self.call(job["project"])[1]["clips"]), 1)

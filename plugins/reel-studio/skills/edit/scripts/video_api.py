@@ -26,7 +26,7 @@ TYPES = {
     "image/png": "png", "image/jpeg": "jpg", "audio/wav": "wav",
     "audio/mpeg": "mp3", "audio/mp4": "m4a", "application/x-subrip": "srt",
 }
-RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions)?")
+RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions|/history)?")
 
 
 class Rejected(Exception):
@@ -216,6 +216,40 @@ class VideoServer(ThreadingHTTPServer):
             return self.enqueue([self.prepare(edit, files, fmt)])[0]
         return {"jobs": self.enqueue(plans)}
 
+    def batch(self, data):
+        from revise_project import revise
+        if not isinstance(data, dict) or set(data) - {"ids", "instruction", "media", "references"}:
+            raise ValueError()
+        ids = data["ids"]
+        if not isinstance(ids, list) or not 1 <= len(ids) <= 20 or len(ids) != len(set(ids)):
+            raise ValueError()
+        with self.lock:
+            if any(key not in self.jobs for key in ids):
+                raise Rejected(404, "Unknown video")
+            parents = [(key, *self.projects[key], self.jobs[key]["format"]) for key in ids]
+        additions = self.select(data.get("media", []), 16)
+        plans = []
+        for key, original, files, fmt in parents:
+            self.check_media(files)
+            files = tuple(dict.fromkeys(files + additions))
+            refs = self.references(data, files)
+            edit = revise(original, data["instruction"], media=additions, references=refs,
+                          allowed_sources=set(files + refs))
+            plans.append(self.prepare(edit, files, fmt, key))
+        return {"jobs": self.enqueue(plans)}
+
+    def history(self, key):
+        chain = []
+        with self.lock:
+            while key:
+                if key not in self.jobs:
+                    raise Rejected(404, "Unknown video")
+                job = self.jobs[key]
+                sources = self.projects[key][1]
+                chain.append(dict(job, media=[p.stem for p in sources]))
+                key = job.get("parent")
+        return {"jobs": chain[::-1]}
+
     def prepare(self, edit, files, fmt, parent=None):
         if fmt not in ("mp4", "webm"):
             raise ValueError()
@@ -315,10 +349,14 @@ class VideoHandler(render_api.Handler):
         if len(raw) != length:
             raise ValueError()
         data = json.loads(raw.decode("utf-8"))
+        if self.path == "/v1/videos/revisions":
+            return self.reply(202, self.server.batch(data))
         self.reply(202, self.server.create(data, parent))
 
     def get(self, key, part):
         server = self.server
+        if part == "/history":
+            return self.reply(200, server.history(key))
         with server.lock:
             if key not in server.jobs:
                 raise Rejected(404, "Unknown video")
@@ -351,7 +389,8 @@ class VideoHandler(render_api.Handler):
         match = RESOURCE.fullmatch(self.path)
         key, part = match.groups() if match else (None, None)
         try:
-            if self.command == "POST" and (self.path in ("/v1/media", "/v1/videos") or part == "/revisions"):
+            posts = ("/v1/media", "/v1/videos", "/v1/videos/revisions")
+            if self.command == "POST" and (self.path in posts or part == "/revisions"):
                 if not server.ingest.acquire(blocking=False):
                     raise Rejected(429, "Ingestion busy")
                 try:
