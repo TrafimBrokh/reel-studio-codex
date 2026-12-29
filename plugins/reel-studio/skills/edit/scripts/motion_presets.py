@@ -12,7 +12,9 @@ from project import BOUNDS, color, frames, integer, normalize_clip, number, snap
 
 LIBRARY = Path.home() / ".local/share/reel-studio/motion-presets"
 NAME = re.compile(r"[\w-]{1,63}")
-FIELDS = (*BOUNDS, "fadeIn", "fadeOut", "keyframes")
+TRANSFORMS = ("x", "y", "scale", "rotation", "opacity")
+OTHER_CHANNELS = tuple(k for k in BOUNDS if k not in TRANSFORMS)
+FIELDS = (*TRANSFORMS, "fadeIn", "fadeOut", "keyframes")
 
 
 def path_for(library, name):
@@ -64,10 +66,18 @@ def visual(project, uid):
     return clip
 
 
+def _channels(clip, fields):
+    for point in clip.get("keyframes", []):
+        values = {k: point[k] for k in fields if k in point}
+        if values:
+            yield dict(t=point["t"], **values)
+
+
 def capture(normalized, uid):
     clip = visual(normalized, uid)
-    return dict(version=1, kind="native", fps=normalized["fps"],
-                motion={key: clip[key] for key in (*FIELDS, "duration")})
+    data = {key: clip[key] for key in (*FIELDS, "duration")}
+    data["keyframes"] = list(_channels(clip, TRANSFORMS))
+    return dict(version=1, kind="native", fps=normalized["fps"], motion=data)
 
 
 def apply_clip(project, uid, preset, *, text=None, tint=None, at=None, duration=None):
@@ -80,16 +90,25 @@ def apply_clip(project, uid, preset, *, text=None, tint=None, at=None, duration=
     motion_clip = normalize_clip(dict(raw, kind="text", text="-", id="-", at=0, track=0),
                                  Path("."), integer(preset["fps"], 1, 120, "fps"))
     clip = visual(project, uid)
+    fps = project.get("fps", 30)
+    _, original_length = snap_clip(clip, fps)
     if at is not None:
         clip["at"] = at
     if duration is not None:
         clip["duration"] = duration
-    _, length = snap_clip(clip, project.get("fps", 30))
+    _, length = snap_clip(clip, fps)
     factor = length / motion_clip["duration"]
     for field in ("fadeIn", "fadeOut"):
         motion_clip[field] *= factor
-    for point in motion_clip["keyframes"]:
-        point["t"] = min(length, point["t"] * factor)
+    # Older presets may contain audio and colour keys. Keep those channels from
+    # the destination and merge coincident keys for the editor.
+    points = {}
+    for source, fields, ratio in ((motion_clip, TRANSFORMS, factor),
+                                  (clip, OTHER_CHANNELS, length / original_length)):
+        for point in _channels(source, fields):
+            point["t"] = min(length, point["t"] * ratio)
+            points.setdefault(point["t"], {}).update(point)
+    motion_clip["keyframes"] = [points[t] for t in sorted(points)]
     clip.update({key: motion_clip[key] for key in FIELDS})
     if text is not None or tint is not None:
         if clip["kind"] != "text":

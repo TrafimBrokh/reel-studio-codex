@@ -73,6 +73,42 @@ class Presets(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             presets.save(self.library, "Наезд", preset)
 
+    def test_native_preserves_muted_video_and_effect_settings(self):
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=25:d=1",
+                        "-f", "lavfi", "-i", "anullsrc=d=1", "-c:v", "libx264", "-c:a", "aac",
+                        str(self.root / "muted shot.mp4")], check=True)
+        video = dict(id="v", track=0, kind="video", path="muted shot.mp4", at=0, duration=1,
+                     volume=0, effect="mono", strength=.3, brightness=.8, saturation=.5, contrast=1.2,
+                     keyframes=[dict(t=.5, brightness=1.2, x=.8), dict(t=.75, strength=.5)])
+        self.dest.write_text(json.dumps(dict(version=2, fps=25, clips=[video])))
+        self.command("save", "push", "--project", self.src, "--clip", "a")
+        self.command("apply", "push", self.dest, "--clip", "v", "--out", self.out)
+        clip = validate(presets.read(self.out / "project.json"), self.out)["clips"][0]
+        for field in ("volume", "effect", "strength", "brightness", "saturation", "contrast"):
+            self.assertEqual(clip[field], video[field])
+        self.assertEqual(clip["keyframes"], [dict(t=.5, x=.5, scale=1.2, brightness=1.2),
+                                             dict(t=.75, strength=.5), dict(t=1, x=.8, opacity=0)])
+
+    def test_native_filters_legacy_keys_and_retimes_destination_channels(self):
+        source = self.timeline["clips"][0]
+        source.update(volume=.7, brightness=1.5)
+        source["keyframes"].extend([dict(t=0, volume=0), dict(t=1, contrast=.2)])
+        preset = presets.capture(validate(self.timeline, self.root), "a")
+        motion_data = preset["motion"]
+        self.assertNotIn("volume", motion_data)
+        self.assertNotIn("brightness", motion_data)
+        self.assertEqual(motion_data["keyframes"], source["keyframes"][:2])
+        # Older library entries can still carry non-motion channels.
+        motion_data.update(volume=.7, brightness=1.5, keyframes=source["keyframes"])
+        clip = self.target["clips"][0]
+        clip.update(volume=.2, brightness=.4, keyframes=[dict(t=1, x=.3), dict(t=2, volume=1),
+                                                        dict(t=2, contrast=1.2), dict(t=4, volume=0)])
+        presets.apply_clip(self.target, "b", preset, duration=1)
+        self.assertEqual((clip["volume"], clip["brightness"]), (.2, .4))
+        self.assertEqual(clip["keyframes"], [dict(t=.5, x=.5, scale=1.2, volume=1, contrast=1.2),
+                                             dict(t=1, x=.8, opacity=0, volume=0)])
+        validate(self.target, self.root)
+
     def test_apply_layer_with_new_props_rate_and_timing(self):
         self.prepare_layer()
         self.command("save", "titles", "--motion", self.layer)
