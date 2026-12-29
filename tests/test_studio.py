@@ -89,6 +89,13 @@ class Editor(unittest.TestCase):
         self.call("api/save", self.project, expected=400)
         self.assertEqual(self.file.read_bytes(), original)
 
+    def test_add_sound(self):
+        sounds = self.call("api/sfx")
+        item = self.call("api/sfx", {"id":sounds[0]["id"]})["asset"]
+        self.assertEqual(item["kind"], "audio")
+        self.assertEqual(len(studio.Project(self.file, self.root).assets), 2)
+        self.call("api/sfx", {"id": "../unknown"}, expected=400)
+
     def test_history(self):
         item = self.call("api/snapshot", {"name": "First"})
         self.assertEqual(self.call("api/versions")[0]["id"], item["id"])
