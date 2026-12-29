@@ -1,0 +1,6 @@
+{
+  "lagoon": {"background":"#0C2232", "title":"#F9FAEC", "caption":"#FFFFFF", "accent":"#7EF6C8"},
+  "sandstone": {"background":"#2F2025", "title":"#FFEDD6", "caption":"#FFF9F2", "accent":"#FBA579"},
+  "ultraviolet": {"background":"#1E1540", "title":"#F5F0FF", "caption":"#FFFFFF", "accent":"#E5EC72"},
+  "mono": {"background":"#121212", "title":"#FFFFFF", "caption":"#F5F5F5", "accent":"#B4BDC8"}
+}
