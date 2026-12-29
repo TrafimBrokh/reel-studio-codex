@@ -38,9 +38,10 @@ struct Clip: Identifiable, Codable, Equatable {
 struct Timeline: Codable, Equatable {
     var format = Format.portrait
     var clips = [Clip]()
+    var audio: [AudioLayer]?
 
     var duration: Double { position(of: clips.count) }
-    var files: Set<String> { Set(clips.map(\.file)) }
+    var files: Set<String> { Set(clips.map(\.file) + (audio ?? []).map(\.file)) }
 
     func position(of index: Int) -> Double {
         clips.prefix(index).reduce(0) { $0 + $1.duration }
