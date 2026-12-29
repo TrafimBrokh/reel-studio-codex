@@ -124,6 +124,8 @@ class Page(HTMLParser):
 def extract(text, product=None, plain=False):
     if plain:
         records = [("line " + str(i), clean(s)) for i, s in enumerate(text.splitlines(), 1) if s.strip()]
+        # A text header stays separate from the copy even with a display-name override.
+        detected = records.pop(0)[1] if records else ""
     else:
         page = Page()
         try:
@@ -133,18 +135,14 @@ def extract(text, product=None, plain=False):
             raise ValueError("Malformed HTML. Supply plain text instead.") from None
         page.flush()
         records = page.records
-    if product:
-        product = clean(product)
-    elif plain and records:
-        product = records[0][1]
-    else:
-        product = next((s for key in ("og:site_name", "h1", "og:title", "title")
-                        for tag, s in records if key == tag and 0 < len(s) <= 64), None)
+        detected = next((s for key in ("h1", "og:title", "title", "og:site_name")
+                         for tag, s in records if key == tag and 0 < len(s) <= 64), "")
+    product = clean(product) if product else detected
     if not product or len(product) > 64:
         raise ValueError("Supply the product label with --product (1–64 characters)")
     passages, headings = [], []
     section = ""
-    seen = {product.casefold()}
+    seen = {product.casefold(), detected.casefold()}
     for tag, quote in records:
         heading = tag in {"h1", "h2", "h3"}
         if heading:
