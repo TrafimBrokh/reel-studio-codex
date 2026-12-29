@@ -21,7 +21,9 @@ python3 -B "$S/stylematch.py" A.mp4 intro.mov details.mp4 product.png \
 
 Weights default to equal shares. Set a common mix with `--weights 2,1,1,1,1` and override individual attributes as needed. Each list must include one nonnegative number per reference, starting with the first positional video. At least one number in each list must be positive.
 
-The **first video** sets duration and default dimensions even if its weight is zero. Other references are aligned by percentage of running time. Use `--size 1080x1920`, `--fit contain` or `--fps 24` to change the defaults. The output folder contains an editable v2 project at 30 fps by default and a `style.json` report with reference lengths, shot counts, normalized weights and combined measurements. No reference footage, words or audio samples are included.
+For a selected moment, a different output duration, local font matching or transitions, see [Match a selected moment](reference_moment.md).
+
+By default the **first video** sets duration and default dimensions even if its weight is zero. Other references are aligned by percentage of running time. Use `--size 1080x1920`, `--fit contain` or `--fps 24` to change the defaults. The output folder contains an editable v2 project at 30 fps by default and a `style.json` report with reference lengths, shot counts, normalized weights and combined measurements. No reference footage, words or audio samples are included.
 
 - Pacing blends the shot count and interpolates cut times at corresponding fractions of the shot sequence. Cuts snap to frames. Lower `--threshold` from 7 to detect subtler hard cuts. Flashes can add cuts and dissolves can be missed. Source files rotate in order, favoring a take long enough to finish the shot. Used footage is skipped on subsequent turns. Short takes can require extra cuts. Supply enough footage for the first video's duration or include a still.
 - Color uses the reference shots active at each output shot's midpoint. Blended warmth and saturation select one approximate filter per clip. Check skin tones, especially under colored light.
