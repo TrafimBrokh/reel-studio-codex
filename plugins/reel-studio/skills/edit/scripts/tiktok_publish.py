@@ -10,7 +10,7 @@ from threading import Lock
 from urllib.parse import parse_qs
 
 import tiktok
-from studio import bounds, copy_bytes
+from media_ranges import bounds, copy_bytes
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "tiktok"
 AUDIENCES = {"SELF_ONLY": "Only me", "PUBLIC_TO_EVERYONE": "Everyone",
