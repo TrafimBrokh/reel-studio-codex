@@ -9,6 +9,7 @@ from statistics import median
 from captions import FPS, read_srt
 from project import media_info, portable, validate
 from reel import dimensions, local
+from speaker_angles import speaker_schedule
 
 
 def anchors(cues):
@@ -89,7 +90,10 @@ def assemble(args):
         cameras[number] = (path, shift, start, stop)
         report.append(dict(angle=number, offsetSeconds=shift/FPS, matchingCues=matches,
                            agreeingCues=count, overlap=[start/FPS, stop/FPS]))
-    if args.switch:
+    speaker_report = None
+    if args.speakers or args.auto_speakers:
+        schedule, speaker_report = speaker_schedule(args, source, meta, total, cameras)
+    elif args.switch:
         schedule = sorted((round(float(a)*FPS), round(float(b)*FPS), int(n))
                           for n, a, b in args.switch)
     else:
@@ -115,10 +119,12 @@ def assemble(args):
                           at=first/FPS, duration=(after-first)/FPS, offset=(first+shift)/FPS,
                           fit="cover", volume=0))
         previous = after
-    if len(clips) == 1:
+    if len(clips) == 1 and speaker_report is None:
         raise ValueError("No angle changes fit. Use a smaller --every interval or explicit --switch.")
     project = dict(version=2, name="Multicamera", fps=FPS, width=width, height=height,
                    clips=clips, cameraSync=report)
+    if speaker_report is not None:
+        project["speakerSwitch"] = speaker_report
     validate(project, args.out.parent)
     return portable(project, args.out.parent)
 
@@ -133,11 +139,23 @@ def main():
     mode.add_argument("--every", type=float, default=4, help="Seconds per angle, default 4")
     mode.add_argument("--switch", nargs=3, action="append", metavar=("ANGLE", "START", "END"),
                       help="Use angle 1, 2, ... at these primary times in seconds. Repeat as needed.")
+    mode.add_argument("--speakers", type=Path, metavar="JSON",
+                      help="Follow speaker turns timed to the primary recording")
+    mode.add_argument("--auto-speakers", type=int, choices=range(1, 9), metavar="N",
+                      help="Estimate N voices (1 to 8) locally from primary audio and SRT")
+    parser.add_argument("--speaker-angle", nargs=2, action="append", metavar=("SPEAKER", "ANGLE"),
+                        help="Repeat to map speaker labels to angles. Primary is 0.")
+    parser.add_argument("--fallback-angle", type=int, help="Camera for gaps and unmapped voices, default 0")
+    parser.add_argument("--min-shot", type=float, help="Suppress shots shorter than this many seconds, default 0.6")
+    parser.add_argument("--hold-gap", type=float, help="Hold the camera across gaps up to this many seconds, default 0.4")
     parser.add_argument("--nudge", nargs=2, action="append", default=[], metavar=("ANGLE", "SECONDS"),
                         help="Fine tune an angle. Positive reads later in its source.")
     parser.add_argument("--size", default="source")
     parser.add_argument("-o", "--out", type=Path, required=True)
     args = parser.parse_args()
+    speaker_options = (args.speaker_angle, args.fallback_angle, args.min_shot, args.hold_gap)
+    if not (args.speakers or args.auto_speakers) and any(x is not None for x in speaker_options):
+        parser.error("Speaker options require --speakers or --auto-speakers")
     try:
         if args.out.suffix.lower() != ".json":
             raise ValueError("Use a new .json path")
@@ -146,7 +164,10 @@ def main():
         with args.out.open("x", encoding="utf-8") as file:
             json.dump(project, file, ensure_ascii=False, indent=2)
             file.write("\n")
-        print(json.dumps({"project": str(args.out), "cameraSync": project["cameraSync"]}))
+        result = {"project": str(args.out), "cameraSync": project["cameraSync"]}
+        if "speakerSwitch" in project:
+            result["speakerSwitch"] = project["speakerSwitch"]
+        print(json.dumps(result))
     except (ValueError, OSError, OverflowError) as error:
         parser.error(str(error))
 
