@@ -42,7 +42,11 @@ def bus(project):
         c = dict(src)
         row = states.get(str(c["track"]), {})
         silent = row.get("mute") or (solo and not row.get("solo"))
-        c["volume"] = 0 if silent else c.get("volume", 1) * row.get("gain", 1)
+        gain = 0 if silent else row.get("gain", 1)
+        c["volume"] = c.get("volume", 1) * gain
+        if gain != 1 and c.get("keyframes"):
+            c["keyframes"] = [dict(k, volume=k["volume"] * gain) if "volume" in k else k
+                              for k in c["keyframes"]]
         if row.get("hidden"):
             c["opacity"] = 0
             c["keyframes"] = [dict(k,opacity=0) for k in c.get("keyframes", [])]

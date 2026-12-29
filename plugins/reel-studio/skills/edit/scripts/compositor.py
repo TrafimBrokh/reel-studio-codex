@@ -16,8 +16,8 @@ from PIL import Image, ImageDraw, ImageFont
 from animate import FONTS
 
 FF = ["ffmpeg", "-v", "error", "-nostdin", "-xerror", "-filter_threads", "2"]
-PROPERTIES = ("x", "y", "scale", "rotation", "opacity")
-DEFAULTS = (.5, .5, 1, 0, 1)
+PROPERTIES = ("x", "y", "scale", "rotation", "opacity", "strength", "saturation", "contrast", "brightness")
+DEFAULTS = (.5, .5, 1, 0, 1, 1, 1, 1, 1)
 EFFECTS = ("none", "mono", "warm", "cool", "vivid", "blur")
 
 
@@ -42,7 +42,7 @@ def _load():
     ptr, integer, real = ctypes.c_void_p, ctypes.c_ssize_t, ctypes.c_double
     engine.rs_create.argtypes = [integer] * 3
     engine.rs_create.restype = ptr
-    engine.rs_layer.argtypes = [ptr] * 3 + [integer] * 3 + [real] * 7
+    engine.rs_layer.argtypes = [ptr] * 3 + [integer] * 3 + [real] * 11
     engine.rs_layer.restype = None
     engine.rs_draw.argtypes = [ptr, ptr]
     engine.rs_draw.restype = None
@@ -219,7 +219,8 @@ class _Layer:
                 self.pixels = self.decoder.stdout.read(nbytes)
                 if len(self.pixels) != nbytes:
                     raise ValueError(f"Short frame at {t:.3f}s in {self.clip['path']}. {_error(self.log)}")
-        x, y, scale, angle, opacity = (_value(c, t) for c in self.curves)
+        x, y, scale, angle, opacity, strength, saturation, contrast, brightness = (
+            _value(c, t) for c in self.curves)
         fade_in, fade_out = self.clip.get("fadeIn", 0), self.clip.get("fadeOut", 0)
         opacity *= min(1, t/fade_in if fade_in else 1,
                        (self.clip["duration"]-t)/fade_out if fade_out else 1)
@@ -229,7 +230,8 @@ class _Layer:
         sx, sy = self.display[0]/w * scale, self.display[1]/h * scale
         blur = min(self.canvas) * .012 * w/self.display[0]
         engine.rs_layer(session, self.pixels, self.mask, w, h, self.effect, blur,
-                        x*self.canvas[0], y*self.canvas[1], sx, sy, angle, opacity)
+                        x*self.canvas[0], y*self.canvas[1], sx, sy, angle, opacity,
+                        strength, saturation, contrast, brightness)
 
 
 def render_video(project: dict, output: Path, progress=None) -> None:
