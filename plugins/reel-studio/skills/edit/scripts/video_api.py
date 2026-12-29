@@ -28,6 +28,8 @@ MIB = 1024 * 1024
 MAX_UPLOADS = 512
 MAX_INPUTS = 200
 MAX_VIDEO = 3 * 3600
+MAX_OUTPUT = 30 * 60
+MAX_CLIPS = 512
 TYPES = {
     "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
     "image/png": "png", "image/jpeg": "jpg", "audio/wav": "wav",
@@ -77,6 +79,25 @@ def resize(edit, size):
     edit.update(width=w, height=h)
 
 
+def bounded_recut(edit, base):
+    """Fit a generated edit to the API envelope without dropping its final shots."""
+    fps = edit.get("fps", 30)
+    limit = MAX_OUTPUT * fps
+    end = variations._end_frame(edit["clips"], fps)
+    if len(edit["clips"]) <= MAX_CLIPS:
+        if end <= limit:
+            return edit
+        # Apply the same frame mapping to pictures, titles, cues, audio and markers.
+        spans = [(c, round(c["at"] * fps), round((c["at"] + c["duration"]) * fps))
+                 for c in edit["clips"]]
+        fitted = variations._recut(edit, spans, [(0, end, end / limit)], fps)
+        if variations._end_frame(fitted["clips"], fps) <= limit:
+            return fitted
+    # The recutter refuses to erase one-frame cues or exceed source speed limits.
+    # Retain this variant's look and size below, with the original timing.
+    return copy.deepcopy(base)
+
+
 def auto_versions(base, count, scope, seed):
     """Apply just the requested dimensions of the automatic recut."""
     if (not isinstance(scope, list) or not scope or len(set(scope)) != len(scope)
@@ -84,7 +105,7 @@ def auto_versions(base, count, scope, seed):
         raise ValueError()
     originals = {c["id"]: c for c in base["clips"]}
     for index, auto in enumerate(variations.automatic(base, count, seed), 1):
-        edit = auto if "cut" in scope else copy.deepcopy(base)
+        edit = bounded_recut(auto, base) if "cut" in scope else copy.deepcopy(base)
         look = next((c["effect"] for c in auto["clips"]
                      if c["kind"] in ("video", "image") and c.get("effect") != "blur"), None)
         for clip in edit["clips"]:
@@ -349,8 +370,8 @@ class VideoServer(ThreadingHTTPServer):
             if clip["kind"] != "text" and clip["path"] not in allowed:
                 raise ValueError()
         edit = project.validate(edit, self.root)
-        if (len(edit["clips"]) > 512 or
-                max(c["at"] + c["duration"] for c in edit["clips"]) > 1800 + 1e-9):
+        if (len(edit["clips"]) > MAX_CLIPS or
+                max(c["at"] + c["duration"] for c in edit["clips"]) > MAX_OUTPUT + 1e-9):
             raise ValueError()
         key = secrets.token_hex(16)
         job = dict(id=key, state="queued", format=fmt, progress=0, project=f"/v1/videos/{key}/project",
