@@ -5,6 +5,7 @@ Adapted from Aiden Johnston's Reel Studio transcribe.py (MIT). Run
 """
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -77,6 +78,13 @@ def render_srt(segments, duration):
     )
 
 
+def word_timings(segments):
+    """Keep source times in seconds before grouping words into SRT cues."""
+    return [dict(start=round(float(word.start), 6), end=round(float(word.end), 6),
+                 text=word.word.strip())
+            for segment in segments for word in segment.words or [] if word.word.strip()]
+
+
 def render_script(segments, source, language, duration):
     lines = [
         f"# Transcript of {source.name}",
@@ -117,14 +125,15 @@ def main():
     parser.add_argument("video", type=local_path)
     parser.add_argument("--out", type=local_path, help="Markdown transcript path (also printed to stdout)")
     parser.add_argument("--srt", type=local_path, help="UTF-8 subtitle output in the input clip's timebase")
+    parser.add_argument("--words", type=local_path, help="Word timing JSON in source seconds for karaoke")
     parser.add_argument("--model", default="base", help="Installed model name or local CTranslate2 model directory")
     parser.add_argument("--language", help="Language code (e.g. ru or en). Omit to detect automatically.")
     args = parser.parse_args()
     if not args.video.is_file():
         parser.error(f"file not found: {args.video}")
-    outputs = [p for p in (args.out, args.srt) if p]
+    outputs = [p for p in (args.out, args.srt, args.words) if p]
     if len({p.resolve() for p in outputs + [args.video]}) != len(outputs) + 1:
-        parser.error("use distinct input, Markdown and SRT paths")
+        parser.error("use distinct input, Markdown, SRT and word timing paths")
     for path in outputs:
         if path.exists() or path.is_symlink():
             parser.error(f"choose a new path, output already exists: {path}")
@@ -155,11 +164,13 @@ def main():
         parser.error(f"transcription failed: {exc}")
     script = render_script(segments, args.video, info.language, info.duration)
     subtitles = render_srt(segments, info.duration)
-    if args.srt and not subtitles:
+    words = word_timings(segments) if args.words else []
+    if (args.srt and not subtitles) or (args.words and not words):
         parser.error("no timed speech detected. Check the audio track and language.")
     written = []
     try:
-        for path, content in ((args.out, script), (args.srt, subtitles)):
+        for path, content in ((args.out, script), (args.srt, subtitles),
+                              (args.words, json.dumps(words, ensure_ascii=False, indent=2) + "\n")):
             if path:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("x", encoding="utf-8") as file:
