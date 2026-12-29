@@ -13,6 +13,7 @@ from pathlib import Path
 
 import director
 import markup
+import multipart_upload
 import project
 import render_api
 import timeline
@@ -29,6 +30,7 @@ TYPES = {
     "image/png": "png", "image/jpeg": "jpg", "audio/wav": "wav",
     "audio/mpeg": "mp3", "audio/mp4": "m4a", "application/x-subrip": "srt",
 }
+UPLOAD = re.compile(r"/v1/uploads/([0-9a-f]{32})(?:/(complete|abort|parts/([1-9][0-9]{0,3})))?")
 RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions|/history)?")
 
 
@@ -107,6 +109,7 @@ class VideoServer(ThreadingHTTPServer):
         root.mkdir(mode=0o700, parents=True, exist_ok=False)
         self.root = root.resolve()
         (self.root / "media").mkdir()
+        self.uploads = multipart_upload.UploadStore(self.root / "parts")
         self.media = {}
         self.jobs = {}
         self.projects = {}
@@ -142,6 +145,33 @@ class VideoServer(ThreadingHTTPServer):
                 path.unlink(missing_ok=True)
                 raise
         return {"id": key}
+
+    def register(self, staged):
+        """Link verified, private staged files into media. Caller removes staging."""
+        target = self.root / "media"
+        self.check_media(staged)
+        if not staged or target.is_symlink():
+            raise ValueError()
+        for path in staged:
+            if path.suffix[1:] not in TYPES.values():
+                raise ValueError()
+            inspect_upload(path)
+        added = {}
+        with self.lock:
+            if len(self.media) + len(staged) > MAX_UPLOADS:
+                raise Rejected(429, "Upload limit reached")
+            try:
+                for path in staged:
+                    key = secrets.token_hex(16)
+                    dest = target / (key + path.suffix)
+                    os.link(path, dest)
+                    added[key] = dest
+            except Exception:
+                for path in added.values():
+                    path.unlink(missing_ok=True)
+                raise
+            self.media.update(added)
+        return list(added)
 
     def select(self, ids, maximum, minimum=0):
         if not isinstance(ids, list) or not minimum <= len(ids) <= maximum:
@@ -353,7 +383,7 @@ class VideoHandler(render_api.Handler):
             raise Rejected(413, "Request too large")
         return int(lengths[0])
 
-    def post(self, parent):
+    def post(self, parent, upload):
         kind = self.headers.get_content_type()
         if len(self.headers.get_all("Content-Type", [])) != 1:
             raise Rejected(415, "Expected one Content-Type")
@@ -362,6 +392,16 @@ class VideoHandler(render_api.Handler):
                 raise Rejected(415, "Unsupported media type")
             length = self.length(MIB if TYPES[kind] == "srt" else 512 * MIB)
             return self.reply(201, self.server.upload(self.rfile, length, TYPES[kind]))
+        store = self.server.uploads
+        if upload and upload[3]:
+            if kind != "application/octet-stream":
+                raise Rejected(415, "Expected binary part")
+            hashes = self.headers.get_all("X-Part-SHA256", [])
+            if len(hashes) > 1:
+                raise ValueError()
+            length = self.length(multipart_upload.PART_SIZE)
+            return self.reply(200, store.put(upload[1], int(upload[3]), self.rfile, length,
+                                             hashes[0] if hashes else None))
         if kind != "application/json":
             raise Rejected(415, "Expected JSON")
         length = self.length(9 * MIB if parent else 256 * 1024)
@@ -369,6 +409,21 @@ class VideoHandler(render_api.Handler):
         if len(raw) != length:
             raise ValueError()
         data = json.loads(raw.decode("utf-8"))
+        if self.path == "/v1/uploads":
+            if not isinstance(data, dict) or set(data) - {"filename", "size", "sha256"}:
+                raise ValueError()
+            return self.reply(201, store.create(data["filename"], data["size"], data.get("sha256")))
+        if upload:
+            if data != {}:
+                raise ValueError()
+            if upload[2] == "abort":
+                return self.reply(200, store.abort(upload[1]))
+            path = store.complete(upload[1])
+            try:
+                media, = self.server.register([path])
+            finally:
+                path.unlink(missing_ok=True)
+            return self.reply(201, {"id": media})
         if self.path in ("/v1/videos/revisions", "/v1/videos/exports"):
             return self.reply(202, self.server.batch(data, export=self.path.endswith("/exports")))
         self.reply(202, self.server.create(data, parent))
@@ -409,18 +464,22 @@ class VideoHandler(render_api.Handler):
         match = RESOURCE.fullmatch(self.path)
         key, part = match.groups() if match else (None, None)
         try:
-            posts = ("/v1/media", "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
-            if self.command == "POST" and (self.path in posts or part == "/revisions"):
+            upload = UPLOAD.fullmatch(self.path)
+            if self.command == "GET" and upload and not upload[2]:
+                return self.reply(200, server.uploads.status(upload[1]))
+            posts = ("/v1/uploads", "/v1/media", "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
+            if self.command == "POST" and (self.path in posts or part == "/revisions"
+                                           or upload and upload[2]):
                 if not server.ingest.acquire(blocking=False):
                     raise Rejected(429, "Ingestion busy")
                 try:
-                    return self.post(key)
+                    return self.post(key, upload)
                 finally:
                     server.ingest.release()
             if self.command == "GET" and key and part != "/revisions":
                 return self.get(key, part)
             raise Rejected(404, "Unknown resource")
-        except Rejected as error:
+        except (Rejected, multipart_upload.UploadError) as error:
             self.reply(error.status, {"error": str(error)})
         except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
             message = ("Invalid media or subtitle file" if self.path == "/v1/media" else

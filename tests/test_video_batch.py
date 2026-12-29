@@ -131,3 +131,26 @@ class VideoBatch(unittest.TestCase):
             self.server.limits(files)
             with self.assertRaises(ValueError):
                 self.server.limits(files, files[:1])
+
+    def test_multipart(self):
+        import multipart_upload
+        import os
+        source = self.root / "new image.png"
+        source.write_bytes(api.frame())
+        with patch.dict(os.environ, REEL_API_TOKEN=self.token):
+            result = multipart_upload.send(source, self.server.server_port)
+        self.assertEqual(self.server.media[result["id"]].read_bytes(), source.read_bytes())
+        endpoint = "/v1/uploads"
+        body = {"filename": "file.mov", "size": 10 * 1024**3}
+        self.assertEqual(self.call(endpoint, dict(body, size=body["size"] + 1))[0], 413)
+        start = self.call(endpoint, body)[1]
+        path = endpoint + "/" + start["upload_id"]
+        self.assertEqual(self.call(path)[1], start)
+        self.assertEqual(self.call(path + "/complete", {})[0], 409)
+        self.assertTrue(self.call(path + "/abort", {})[1]["aborted"])
+        self.assertEqual(self.call(path)[0], 404)
+        path = endpoint + "/" + self.call(endpoint, dict(body, size=3))[1]["upload_id"]
+        for chunk, code in ((b"abc", 200), (b"abc", 200), (b"bad", 409)):
+            self.assertEqual(self.call(path + "/parts/1", chunk, "application/octet-stream")[0], code)
+        self.assertEqual(self.call(path + "/complete", {})[0], 400)
+        self.assertFalse(list((self.root / "parts").iterdir()))
