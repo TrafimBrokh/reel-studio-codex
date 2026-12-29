@@ -53,3 +53,9 @@ class AudioTests(unittest.TestCase):
                     samples = array("h", f.readframes(24000))[::2]
                 return abs(sum(n*math.sin(2*math.pi*i*820/48000) for i,n in enumerate(samples)))
             self.assertLess(power(True), .7*power(False))
+            subprocess.run(["ffmpeg","-v","error","-i",str(path/"speech.mp4"),"-vn",
+                            str(path/"voice.wav")],check=True)
+            clips[0].update(kind="audio",path="voice.wav",role="voice")
+            p = validate(dict(version=2,clips=clips),path)
+            self.assertEqual(p["clips"][0]["role"],"voice")
+            self.assertLess(power(True), .7*power(False))

@@ -14,4 +14,14 @@ Choose a new output directory. With no voice or language option the default loca
 
 A text file creates one take. SRT times follow the output timeline. Use non-overlapping cues within one hour. Gaps remain silent and short lines are padded. Long lines may be accelerated up to 1.6× with pitch preservation. If a cue does not fit, shorten it, increase the rate or extend its slot.
 
-With `--project`, the tool also creates a new `project.json` with one movable audio clip per cue on a free track. `--at` shifts these clips in seconds. Existing audio stays active and narration can extend the edit. Keep the WAV next to the new JSON. The video dialogue ducking option lowers separate audio tracks, including narration.
+With `--project`, the tool also creates a new `project.json` with one movable audio clip per cue on a free track. `--at` shifts these clips in seconds. Existing audio stays active and narration can extend the edit. Keep the WAV next to the new JSON. The generated clips use the voice role for dialogue ducking.
+## Generated narration in Codex
+
+For requested AI speech, follow the Sound skill `audiogen:generate-audio` and its speech guide. Respect the user's existing voice or provider selection. For a new open role, audition the available catalog voices before casting. Get approval before saving a voice. Use `extend_audio` with the selected voice ID and the exact spoken words. Keep dry narration separate from music, and save the WAV and continuation file privately. For a supplied voiceover, skip generation.
+
+```sh
+python3 -B "$S/sound_cue.py" edit/project.json narration.wav --role voice --at 0.5 --gain 0 -o narrated/project.json
+python3 -B "$S/timeline.py" render narrated/project.json --duck --out narrated/export-01
+```
+
+Choose **Диктор** under **Сведение** in the editor to treat a recorded audio clip as narration. The role affects command-line exports with `--duck`. Verify timing and pronunciation, especially names and product terms.

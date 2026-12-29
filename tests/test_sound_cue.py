@@ -28,6 +28,7 @@ class Cue(unittest.TestCase):
                 place(project,wav,out)
             with self.assertRaises(ValueError):
                 place(project,wav,root/"bad.json",marker="Not here")
-            two = place(out,wav,root/"second.json",at=.4)
+            two = place(out,wav,root/"second.json",at=.4,role="voice")
+            self.assertEqual(two["role"],"voice")
             self.assertEqual(two["track"],2)
             self.assertEqual(json.loads(project.read_text())["clips"],[])

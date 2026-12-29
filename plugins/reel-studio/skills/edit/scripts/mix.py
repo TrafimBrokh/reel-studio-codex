@@ -31,7 +31,7 @@ def mix(project, output, duck=False):
         if not media_info(Path(c["path"]))["audio"]:
             continue
         i = sum(map(len, buses.values()))
-        buses["voice" if c["kind"] == "video" else "bed"].append(f"[clip{i}]")
+        buses["voice" if c["kind"] == "video" or c.get("role") == "voice" else "bed"].append(f"[clip{i}]")
         args += ["-ss", str(c["offset"]), "-t", str(c["duration"]*c["speed"]),
                  "-protocol_whitelist", "file", "-i", c["path"]]
         samples = round(c["duration"]*HZ)

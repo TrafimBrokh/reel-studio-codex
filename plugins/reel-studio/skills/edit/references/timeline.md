@@ -65,6 +65,6 @@ python3 -B "$S/timeline.py" render "$D/project.json" --out "$D/v2"
 python3 -B "$S/reel.py" review "$D/v2/export.mp4" --plan "$D/v2/project.json" -o "$D/v2/check"
 ```
 
-Check validates source files, durations and layer parameters. The renderer compiles the Core Image helper on first use and caches it locally. MP4 uses H.264 and AAC, WebM uses VP9 and Opus (`--format webm`). Audio is included if any active clip has sound. `--duck` lowers standalone audio in response to sound from video clips. It also responds to non-speech sounds. Mute unnecessary tracks. `--size 720x1280` overrides the canvas. Inspect any change in framing.
+Check validates source files, durations and layer parameters. The renderer compiles the Core Image helper on first use and caches it locally. MP4 uses H.264 and AAC, WebM uses VP9 and Opus (`--format webm`). Audio is included if any active clip has sound. `--duck` lowers standalone audio in response to sound from video clips and audio clips marked `"role":"voice"`. It also responds to non-speech sounds. Mute unnecessary tracks. `--size 720x1280` overrides the canvas. Inspect any change in framing.
 
 An export folder includes the video, `project.json`, `build.md` and `captions.srt` when caption clips exist. Verify the decode, look at sampled frames around edits and keyframes, and check sound and movement during playback. Review the SDR output carefully with HDR sources. For multiple exports or detached work see [jobs](jobs.md).

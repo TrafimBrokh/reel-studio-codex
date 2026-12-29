@@ -42,6 +42,8 @@ def place(source, audio, output, at=None, marker=None, gain=-6, role="effect"):
             c["path"] = os.path.relpath(normalized["path"],output.parent.resolve())
     cue = dict(id=ident,kind="audio",path=os.path.relpath(file,output.parent.resolve()),
                at=at,duration=duration,track=track,volume=math.pow(10,gain/20))
+    if role == "voice":
+        cue["role"] = "voice"
     raw["clips"].append(cue)
     output.parent.mkdir(exist_ok=True,parents=True)
     validate(raw,output.parent.resolve())
@@ -58,6 +60,7 @@ def main():
     when = parser.add_mutually_exclusive_group()
     when.add_argument("--at",type=float)
     when.add_argument("--marker")
+    parser.add_argument("--role",choices=("effect","voice"),default="effect")
     parser.add_argument("--gain",type=float,default=-6,help="Gain in dB")
     parser.add_argument("--out","-o",type=Path,required=True,dest="output")
     args = parser.parse_args()
