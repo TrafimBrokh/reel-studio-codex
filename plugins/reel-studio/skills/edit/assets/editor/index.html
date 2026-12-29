@@ -75,6 +75,7 @@
       <button id="duplicate" data-icon="copy" title="Дублировать (⌘D)"></button>
       <button id="delete" data-icon="trash" title="Удалить (Backspace)"></button>
       <span class="space"></span>
+      <button id="markers" title="Маркеры (M)" data-icon="flag">Маркеры</button>
       <button id="snap" data-icon="magnet" class="active" title="Привязка клипов"></button>
       <i class="sep"></i>
       <button id="zoomOut" data-icon="minus" title="Уменьшить"></button>
@@ -91,6 +92,11 @@
   <dialog id="sounds" class="toolsPanel">
     <div class="panelTitle"><strong>Звуковые эффекты</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
     <div class="hint">Добавить в позиции курсора</div><div id="effectsList"></div>
+  </dialog>
+  <dialog id="markPanel" class="toolsPanel">
+    <div class="panelTitle"><strong>Маркеры</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
+    <form id="markForm"><input aria-label="Подпись маркера" maxlength="100" placeholder="Например, показать продукт" required><button class="primary">Добавить</button></form>
+    <div id="markList"></div>
   </dialog>
   <dialog id="historyPanel" class="toolsPanel">
     <div class="panelTitle"><strong>История версий</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>

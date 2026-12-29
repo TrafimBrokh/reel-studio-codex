@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const paths={
+  flag:"M5 22V3h14l-3 5 3 5H5",
   history:"M3 12a9 9 0 1 1 3 6M3 5v7h7M12 7v5l3 2",
   undo:"M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2",redo:"M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2",
   save:"M4 3h12l5 5v13H3V3zM8 3v6h8V3M7 21v-8h10v8",export:"M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7",
@@ -455,6 +456,13 @@ function timeline(){
     marks+=`<span class="${i%5?"minor":""}" style="left:${rail+t*pps}px">${i%5?"":step<1?clock(t):short(t)}</span>`;
   }
   $("ruler").innerHTML=marks;
+  for(const marker of project.markers||[]){
+    if(marker.at>duration)continue;
+    const pin=document.createElement("button");pin.className="cue";
+    pin.style.left=(rail+marker.at*pps-5)+"px";pin.title=clock(marker.at)+" · "+marker.label;
+    pin.onpointerdown=e=>e.stopPropagation();pin.onclick=()=>seek(marker.at);
+    $("ruler").append(pin);
+  }
   $("lanes").replaceChildren();
   for(let j=Math.max(extraTrack,topTrack());j>=0;j--){
     const lane=document.createElement("div"),items=project.clips.filter(c=>c.track===j);
@@ -605,7 +613,7 @@ document.onkeydown=e=>{
   if(!project||document.querySelector("dialog[open]")||e.target.matches("input:not([type=range]),select,textarea"))return;
   const cmd=e.metaKey||e.ctrlKey;
   const action=cmd?{KeyZ:e.shiftKey?"redo":"undo",KeyY:"redo",KeyD:"duplicate",KeyS:"save"}[e.code]:
-    {Space:"play",KeyS:"split",KeyT:"addText",Backspace:"delete",Delete:"delete"}[e.code];
+    {Space:"play",KeyM:"markers",KeyS:"split",KeyT:"addText",Backspace:"delete",Delete:"delete"}[e.code];
   if(action){e.preventDefault();$(action).click();}
   if(!cmd&&["ArrowRight","ArrowLeft"].includes(e.code)){
     e.preventDefault();seek(position+(e.code==="ArrowRight"?1:-1)*(e.shiftKey?1:1/project.fps));
@@ -667,4 +675,30 @@ $("sound").onclick=async()=>{
       list.append(btn);
     }
   }catch(e){list.textContent=e.message;}
+};
+const markPanel=$("markPanel");
+markPanel.querySelector("button").onclick=()=>markPanel.close();
+function showMarkers(){
+  const list=$("markList"),rows=project.markers||[];
+  list.textContent=rows.length?"":"Поставьте курсор на нужный кадр и нажмите M";
+  for(const marker of [...rows].sort((a,b)=>a.at-b.at)){
+    const row=document.createElement("div");
+    const jump=document.createElement("button"),remove=document.createElement("button");
+    jump.textContent=clock(marker.at)+" · "+marker.label;
+    jump.onclick=()=>{markPanel.close();seek(marker.at);};
+    remove.innerHTML=icon("delete");remove.title="Удалить маркер";
+    remove.onclick=()=>{edit(()=>rows.splice(rows.indexOf(marker),1));showMarkers();};
+    row.append(jump,remove);list.append(row);
+  }
+}
+$("markers").onclick=()=>{
+  pause();markPanel.showModal();showMarkers();
+  $("markForm").querySelector("button").textContent="Добавить · "+clock(position);
+};
+$("markForm").onsubmit=e=>{
+  e.preventDefault();
+  const field=e.target.querySelector("input");
+  if(!field.value.trim())return;
+  edit(()=>{(project.markers??=[]).push({at:snapTime(position),label:field.value.trim()});});
+  field.value="";markPanel.close();
 };

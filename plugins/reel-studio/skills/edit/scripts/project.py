@@ -159,6 +159,14 @@ def validate(project, root, allow_empty=False, fps=None):
         out[field] = integer(project.get(field, default),64,4096,field)
         if out[field]%2:
             raise ValueError(f"{field} must be even")
+    if "markers" in project:
+        markers = project["markers"]
+        if not isinstance(markers, list) or len(markers) > 5000:
+            raise ValueError("Choose at most 5000 markers")
+        out["markers"] = [
+            {"at": frames(number(m["at"], 0, 172800, "marker time"), fps),
+             "label": string(m["label"], 100, "marker label")}
+            for m in markers]
     clips = project["clips"]
     if not isinstance(clips, list) or not (allow_empty or clips):
         raise ValueError("Add at least one clip to render")

@@ -31,6 +31,7 @@ def bundle(project):
     """Use the strict timeline allowlist, then remove local paths, title and IDs."""
     data = validate(project, Path.cwd())
     data["name"] = "Render"
+    data.pop("markers", None)  # Keep private editorial notes local.
     files = {}
     for i, clip in enumerate(data["clips"]):
         clip["id"] = f"clip{i}"
