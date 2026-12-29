@@ -52,6 +52,25 @@ class Editor(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_readonly_chat_does_not_block_project_access(self):
+        def read_only(session, data):
+            finished = threading.Event()
+
+            def inspect():
+                with session.lock:
+                    finished.set()
+
+            reader = threading.Thread(target=inspect, daemon=True)
+            reader.start()
+            return {"unlocked": finished.wait(timeout=2)}
+
+        with patch.dict(studio.TOOLS, {"chat": "tool_chat", "voice_chat": "tool_voice_chat"}), \
+                patch.object(studio.importlib, "import_module") as loader:
+            loader.return_value.handle.side_effect = read_only
+            for tool in ("chat", "voice_chat"):
+                result = self.call("api/tool/" + tool, {"project": self.project})
+                self.assertTrue(result["unlocked"])
+
     def test_workbench(self):
         for file in ["workbench.js"] + self.call("api/tools")["scripts"]:
             self.assertIn("javascript", self.call(file, raw=True)[1]["Content-Type"])
