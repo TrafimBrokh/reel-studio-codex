@@ -157,6 +157,37 @@ class Variations(unittest.TestCase):
         with self.assertRaises(ValueError):
             automatic(dict(self.base, clips=self.base["clips"][1:]))
 
+    def test_auto_volume_only_keys_survive_reordering_and_retiming(self):
+        with wave.open(str(self.root/"gain test.wav"), "wb") as stream:
+            stream.setparams((1, 2, 8000, 0, "NONE", ""))
+            stream.writeframes(bytes(6 * 8000 * 2))
+        shots = [dict(self.base["clips"][0], id=f"shot-{i}", at=i*2, duration=2)
+                 for i in range(3)]
+        shots.append(dict(id="voice", kind="audio", track=1, at=0, duration=6, volume=0,
+                          path="gain test.wav", keyframes=[dict(t=3, volume=1.5)]))
+        self.src.write_text(json.dumps(dict(self.base, clips=shots, fps=25)))
+        build_auto(self.src, self.out, count=2)
+        edit = validate(json.loads((self.out/"02.json").read_bytes()), self.out)
+        tail, head = [c for c in edit["clips"] if c["kind"] == "audio"]
+        self.assertEqual(tail["offset"], 4)
+        self.assertEqual(tail["keyframes"], [dict(t=0, volume=1.5), dict(t=tail["duration"], volume=1.5)])
+        self.assertEqual([k["volume"] for k in head["keyframes"]], [0, 1.5, 1.5])
+        self.assertAlmostEqual(head["keyframes"][1]["t"], .75 * head["duration"])
+        self.assertEqual(head["keyframes"][-1]["t"], head["duration"])
+
+    def test_auto_interpolates_volume_alongside_visual_keys(self):
+        take = dict(id="a", kind="video", path="test.mp4", at=0, duration=6, track=0,
+                    volume=.3, keyframes=[dict(t=6, volume=0, x=.8), dict(t=0, volume=1.5)])
+        first = automatic(dict(version=2, fps=25, clips=[take]), count=1)[0]
+        self.assertEqual(len(first["clips"]), 3)
+        for i, clip in enumerate(first["clips"]):
+            start, end = clip["keyframes"]
+            self.assertAlmostEqual(start["volume"], 1.5 - i * .5)
+            self.assertAlmostEqual(end["volume"], 1 - i * .5)
+            self.assertAlmostEqual(start["x"], .5 + i * .1)
+            self.assertAlmostEqual(end["x"], .6 + i * .1)
+            self.assertEqual(end["t"], clip["duration"])
+
     def test_auto_leading_gap_and_cut_solo_track(self):
         image = self.base["clips"][0]
         with_gap = dict(self.base, clips=[dict(image, at=3, duration=1)])
