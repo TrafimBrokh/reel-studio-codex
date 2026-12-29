@@ -7,6 +7,7 @@ from pathlib import Path
 from captions import FPS, timecode, write_srt
 from compositor import render_video
 from mix import mix
+from tracks import bus
 from project import FRAME_RATES, portable, validate
 from reel import FF, dimensions, probe, run
 
@@ -18,7 +19,7 @@ def outputs(project, work, destination, duck):
     lines = ["# "+project["name"], "", f"{p['width']} × {p['height']} · {fps} fps",
              "", "| Track | Clip | Start | End | Rate | Gain |", "| --- | --- | --- | --- | --- | --- |"]
     cues = []
-    for c in sorted(p["clips"], key=lambda item:(item["at"],item["track"])):
+    for c in sorted(bus(p)["clips"], key=lambda item:(item["at"],item["track"])):
         start = round(c["at"]*fps)
         end = start+round(c["duration"]*fps)
         name = c["id"].replace("|", r"\|").replace("\n", " ")
@@ -62,9 +63,10 @@ def render(project, root, output, size=None, fmt="mp4", progress=None, duck=Fals
         silent, sound = work/"layers.mp4", work/"audio.wav"
         final = work/("export."+fmt)
         notify(.01)
-        audio = mix(data, sound, duck)
+        playback = bus(data)
+        audio = mix(playback, sound, duck)
         notify(.08)
-        render_video(data, silent, lambda v: notify(.08+.78*v))
+        render_video(playback, silent, lambda v: notify(.08+.78*v))
         cmd = FF + ["-i", str(silent)]
         if audio:
             cmd += ["-i", str(sound), "-map", "0:v:0", "-map", "1:a:0", "-c:a",

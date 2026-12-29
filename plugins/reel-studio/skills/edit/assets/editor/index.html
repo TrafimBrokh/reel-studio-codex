@@ -75,6 +75,7 @@
       <button id="duplicate" data-icon="copy" title="Дублировать (⌘D)"></button>
       <button id="delete" data-icon="trash" title="Удалить (Backspace)"></button>
       <span class="space"></span>
+      <button id="mixer" data-icon="settings" title="Микшер дорожек и групп">Микшер</button>
       <button id="markers" title="Маркеры (M)" data-icon="flag">Маркеры</button>
       <button id="snap" data-icon="magnet" class="active" title="Привязка клипов"></button>
       <i class="sep"></i>
@@ -92,6 +93,11 @@
   <dialog id="sounds" class="toolsPanel">
     <div class="panelTitle"><strong>Звуковые эффекты</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
     <div class="hint">Добавить в позиции курсора</div><div id="effectsList"></div>
+  </dialog>
+  <dialog id="mixPanel" class="toolsPanel">
+    <div class="panelTitle"><strong>Микшер дорожек</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
+    <div class="hint">Одинаковое имя группы объединяет дорожки. M выключает звук, S оставляет только выбранный звук. Скрытие влияет на изображение.</div>
+    <div id="mixList"></div>
   </dialog>
   <dialog id="markPanel" class="toolsPanel">
     <div class="panelTitle"><strong>Маркеры</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>

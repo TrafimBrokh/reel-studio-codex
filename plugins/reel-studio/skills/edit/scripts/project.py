@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 
+from tracks import clean_states
 from captions import FPS, read_srt, remap
 from reel import dimensions, local, probe, run, spans_for
 
@@ -159,6 +160,8 @@ def validate(project, root, allow_empty=False, fps=None):
         out[field] = integer(project.get(field, default),64,4096,field)
         if out[field]%2:
             raise ValueError(f"{field} must be even")
+    if "trackSettings" in project:
+        out["trackSettings"] = clean_states(project)
     if "markers" in project:
         markers = project["markers"]
         if not isinstance(markers, list) or len(markers) > 5000:

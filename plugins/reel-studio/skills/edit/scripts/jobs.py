@@ -32,6 +32,9 @@ def bundle(project):
     data = validate(project, Path.cwd())
     data["name"] = "Render"
     data.pop("markers", None)  # Keep private editorial notes local.
+    for row in data.get("trackSettings", {}).values():
+        row.pop("name", None)
+        row.pop("group", None)
     files = {}
     for i, clip in enumerate(data["clips"]):
         clip["id"] = f"clip{i}"
