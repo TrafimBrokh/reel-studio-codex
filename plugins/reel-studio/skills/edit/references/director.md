@@ -23,7 +23,7 @@ python3 -B "$S/director.py" --offline "первая сцена.mov" "финал.
 | --- | --- |
 | Aspect and cadence | `16:9`, `4:5`, `1:1`, `25 fps`, `fast`, `по 2 секунды` |
 | Selection | `order 3,1`, `reverse order`, `последние 5 секунд`, `0.5x speed`, `loop` |
-| Picture | `no crop`, `ч/б`, `cool`, `vivid`, `blur`, `zoom`, `fade` |
+| Picture | `no crop`, `ч/б`, `cool`, `vivid`, `blur`, `zoom`, `fade` for both edges, `fade in` or `плавное появление` for the opening, `fade out` or `плавное затухание` for the ending |
 | Audio | `source 80%`, `mute original`, `музыка 20%`, `без музыки`, `mute` |
 | Text | `title "Intro"`, `CTA "Close"`, `captions "First line\|Next line"`, `без субтитров` |
 

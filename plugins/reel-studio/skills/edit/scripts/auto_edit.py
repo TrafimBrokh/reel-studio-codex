@@ -167,9 +167,7 @@ def dialogue(sources, edit, fields, out, report):
             for a, b, text in records[line.cues[0][0]][1]:
                 captions.append((cursor+a-start, cursor+b-start, text))
         cursor += length
-    if edit.get("fade"):
-        clips[0]["fadeIn"] = min(.35, clips[0]["duration"]/2)
-        clips[-1]["fadeOut"] = min(.35, clips[-1]["duration"]/2)
+    director.apply_fades(clips, edit)
     span = min(round(2.5*fps), cursor//(2 if "title" in edit and "cta" in edit else 1))
     for key in ("title", "cta"):
         if key in edit:

@@ -60,6 +60,19 @@ class Director(unittest.TestCase):
                          ["Без звука за 60 секунд", "Конец", "Первый", "Второй"])
         self.assertEqual([x["duration"] for x in clips if x.get("caption")], [62/25, 63/25])
 
+    def test_separate_fade_edges(self):
+        import brief_report
+        for prompt, start, end in (("плавное появление", True, False), ("fade-out", False, True),
+                                   ("fade, no fade in", False, True), ("без плавного затухания", False, False),
+                                   ("плавное появление, плавное исчезновение", True, True)):
+            raw = director.plan(prompt, [self.image, self.video], model="")
+            self.assertEqual(bool(raw["clips"][0].get("fadeIn")), start)
+            self.assertEqual(bool(raw["clips"][-1].get("fadeOut")), end)
+            self.assertEqual(brief_report.build_report(prompt, raw)["status"], "met")
+        self.assertEqual(director.parse('title "fade in"', 1), {"title": "fade in"})
+        raw = director.plan("fade in", [self.image], model="")
+        self.assertIn("fadeOut", brief_report.build_report("плавное затухание", raw)["unmet"])
+
     def test_tail_retime_and_explicit_repetition(self):
         project = director.plan("Last 1.5s, square, 24 fps, 2x speed, mute, no crop, black and white",
                                 [self.video, self.audio], model="")
