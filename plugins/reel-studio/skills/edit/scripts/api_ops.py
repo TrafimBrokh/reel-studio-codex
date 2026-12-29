@@ -3,8 +3,12 @@ import copy
 import hashlib
 import json
 import re
+import sqlite3
+import sys
 import threading
 import time
+
+from api_notifications import Outbox, Receiver
 
 DAY = 24 * 60 * 60
 
@@ -14,11 +18,35 @@ class Conflict(ValueError):
 
 
 class ApiOps:
-    def __init__(self, root):
+    def __init__(self, root, *, webhook_url=None, webhook_secret=None):
         self.root = root
         self._changed = threading.Condition()
         self._pending = {}
         self._accepted = {}
+        self._delivery_errors = set()
+        self.outbox = None
+        if webhook_url is not None:
+            self.outbox = Outbox(root, Receiver(webhook_url, webhook_secret))
+            self.outbox.worker.start()
+
+    def finished(self, job):
+        if self.outbox:
+            try:
+                self.outbox.enqueue(job)
+            except (OSError, sqlite3.Error, ValueError):
+                self._delivery_errors.add(job["id"])
+                print("Could not save video notification", file=sys.stderr)
+
+    def describe(self, job):
+        if not self.outbox:
+            return dict(job)
+        if job["id"] in self._delivery_errors:
+            return dict(job, notification="failed", notificationAttempts=0)
+        return self.outbox.describe(job)
+
+    def close(self):
+        if self.outbox:
+            self.outbox.close()
 
     def submit(self, key, route, data, create):
         """Return the original acceptance receipt on a retry, even during rendering."""
