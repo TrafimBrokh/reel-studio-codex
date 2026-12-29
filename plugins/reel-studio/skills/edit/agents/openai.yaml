@@ -1,0 +1,4 @@
+interface:
+  display_name: "Reel Studio"
+  short_description: "Монтаж коротких видео с субтитрами и обложкой"
+  default_prompt: "Используй $reel-studio:edit, чтобы смонтировать мой ролик, убрать паузы и добавить субтитры на языке записи."

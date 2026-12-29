@@ -1,0 +1,39 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "reel-studio",
+  "version": "1.0.0",
+  "description": "Local Codex adaptation of Aiden Johnston’s Reel Studio for short-form video editing, transcription and review.",
+  "author": {
+    "name": "TrafimBrokh",
+    "url": "https://github.com/TrafimBrokh"
+  },
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "reels",
+    "editing",
+    "captions",
+    "shorts"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Reel Studio",
+        "shortDescription": "Монтаж Reels, субтитры, обложки и экспорт MP4",
+        "longDescription": "Локальный монтаж в Codex. Собирает короткие ролики, вырезает паузы, синхронизирует субтитры и вставки, готовит план монтажа и кадры для проверки.",
+        "developerName": "TrafimBrokh",
+        "category": "Creative",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "Смонтируй из моего видео вертикальный Reel, убери паузы и добавь субтитры.",
+          "Проверь монтаж видео и укажи проблемные места с таймкодами."
+        ],
+        "brandColor": "#027C67"
+      }
+    }
+  },
+  "repository": "https://github.com/TrafimBrokh/reel-studio-codex"
+}
