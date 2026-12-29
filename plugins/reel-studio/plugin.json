@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "4.0.0",
-  "description": "Edit local videos with Codex on macOS. Turn a brief into a timeline, choose takes and cutaways, animate layers, mix dialogue, caption speech and export multiple cuts. Includes a browser editor and an optional local HTTP API.",
+  "version": "5.0.0",
+  "description": "Edit local videos with Codex on macOS. Turn speech and a brief into a first cut, search footage, direct multiple cameras, edit words and animate titles. Includes a browser editor with voice commands, a task queue and an optional Video API.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -26,14 +26,18 @@
     "voiceover",
     "b-roll",
     "video-api",
-    "keyframes"
+    "keyframes",
+    "voice-commands",
+    "multicam",
+    "speed-ramps",
+    "mobile-editing"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Видеомонтаж по описанию, правки в чате и экспорт",
-        "longDescription": "Собирает ролик из твоих файлов, подбирает дубли и перебивки, выделяет важные слова в субтитрах. Открой проект в браузере, чтобы поправить монтаж в чате, записать голос и настроить эффекты. Экспортируй весь ролик или выделенный отрезок в MP4 или WebM.",
+        "shortDescription": "Монтаж по речи и референсам, голосовые правки и экспорт",
+        "longDescription": "Собирает черновик из твоих записей, ищет нужные слова и действия, переключает камеры по голосу. В редакторе можно диктовать правки, менять отдельные слова, анимировать титры и задавать кривую скорости. Сравни варианты, проверь отчёт по заданию и поставь экспорт в очередь.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -41,9 +45,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Сократи интервью до минуты, сохрани смысл ответов и подбери перебивки из моей папки по тексту речи.",
-          "Возьми темп из первого референса, цвет из второго. Сделай три варианта начала и открой первый в редакторе.",
-          "Выдели ключевые слова в субтитрах, расположи их подальше от лиц и экспортируй первые 15 секунд для проверки."
+          "Собери минутное интервью, сохрани порядок аргументов и переключай камеры по говорящему. Проверь склейки.",
+          "Возьми оформление титра на третьей секунде референса. Оставь длину моего ролика и открой редактор для правок.",
+          "Сделай три версии начала из моей папки. Проверь каждую по заданию, экспортируй MP4 и покажи, чем версии отличаются."
         ],
         "brandColor": "#027C67"
       }
