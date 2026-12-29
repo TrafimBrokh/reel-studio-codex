@@ -204,3 +204,14 @@ dd{text-align:right}
 #markList{padding:0 12px 12px;max-height:40vh;overflow:auto;color:var(--muted)}
 #markList>div{display:flex;justify-content:space-between}
 #markList button:first-child{max-width:84%;overflow-wrap:anywhere;justify-content:start;text-align:left}
+#mixPanel{width:min(720px,95vw)}
+#mixPanel>.hint{padding:10px 16px}
+#mixList{max-height:53vh;overflow:auto;padding:0 12px 12px}
+.mixRow{display:grid;grid-template-columns:1.5fr 1fr 32px 32px 64px 1.1fr 40px;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 4px;min-width:500px}
+.mixRow strong{grid-column:span 2;color:var(--accent);overflow:hidden;text-overflow:ellipsis}
+.mixRow button{background:#24252c}
+.mixRow button.active{background:#335145;color:var(--accent)}
+.trackName{overflow:hidden;text-overflow:ellipsis;cursor:pointer;white-space:nowrap}
+.lane.quiet .clip{opacity:.52}
+.lane.solo .rail{color:var(--accent)}
+@media(max-width:1050px){#markers,#mixer,#sound{font-size:0;gap:0}}

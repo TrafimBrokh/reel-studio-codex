@@ -229,22 +229,25 @@ function paint(){
   ctx.setTransform($("canvas").width/w,0,0,$("canvas").height/h,0,0);
   ctx.fillStyle=project.background||"#10141c";ctx.fillRect(0,0,w,h);
   const now=Math.min(position,Math.max(0,length()-.5/project.fps));
-  const live=new Set();
+  const live=new Set(), states=project.trackSettings||{};
+  const solo=project.clips.some(c=>states[c.track]?.solo);
   for(const c of [...project.clips].sort((a,b)=>a.track-b.track)){
     const t=now-c.at;
     if(t<-.00001||t>=c.duration-.00001)continue;
+    const row=states[c.track]||{};
     const fade=Math.min(1,c.fadeIn?t/c.fadeIn:1,c.fadeOut?(c.duration-t)/c.fadeOut:1);
-    if(c.kind==="text"){layer(c,null,t,fade);continue;}
+    if(c.kind==="text"){if(!row.hidden)layer(c,null,t,fade);continue;}
     const n=media(c);if(!n)continue;live.add(c.id);
     if(isTimed(c)){
       const speed=c.speed??1, target=Math.max(0,(c.offset||0)+t*speed);
-      n.volume=clamp((c.volume??1)*fade,0,1);n.muted=muted||n.volume===0;
+      n.volume=clamp((c.volume??1)*(row.gain??1)*fade,0,1);
+      n.muted=muted||n.volume===0||row.mute||(solo&&!row.solo);
       n.playbackRate=speed;
       if(n.readyState>=1&&Math.abs(n.currentTime-target)>(playing?.115:.45/project.fps)&&(!playing||!n.seeking))n.currentTime=target;
       if(playing&&n.paused&&!n.ended)n.play().catch(()=>{});
       if(!playing&&!n.paused)n.pause();
     }
-    if(c.kind!=="audio")layer(c,n,t,fade);
+    if(c.kind!=="audio"&&!row.hidden)layer(c,n,t,fade);
   }
   for(const [id,n] of nodes)if(!live.has(id)&&n.pause&&!n.paused)n.pause();
 }
@@ -468,6 +471,12 @@ function timeline(){
     const lane=document.createElement("div"),items=project.clips.filter(c=>c.track===j);
     lane.className="lane";lane.dataset.track=j;
     lane.innerHTML=`<div class="rail">${icon(items[0]?.kind||"layers")}<span>${pad(j+1)}</span><span class="space"></span><button class="${locked.has(j)?"active":""}" title="Блокировка дорожки">${icon(locked.has(j)?"lock":"open")}</button></div>`;
+    const state=project.trackSettings?.[j]||{},tag=lane.querySelector("span");
+    tag.className="trackName";tag.textContent=state.name||pad(j+1);
+    tag.title=(state.name||"Дорожка "+(j+1))+" · Микшер";
+    tag.onclick=()=>$("mixer").click();
+    lane.classList.toggle("quiet",!!(state.mute||state.hidden));
+    lane.classList.toggle("solo",!!state.solo);
     lane.querySelector("button").onclick=()=>{if(locked.has(j))locked.delete(j);else locked.add(j);refresh();};
     lane.onpointerdown=e=>{if(e.target===lane){choose(null);scrub(e);}};
     lane.ondragover=e=>{if(dragAsset){e.preventDefault();lane.classList.add("target");}};
@@ -702,3 +711,50 @@ $("markForm").onsubmit=e=>{
   edit(()=>{(project.markers??=[]).push({at:snapTime(position),label:field.value.trim()});});
   field.value="";markPanel.close();
 };
+const mixPanel=$("mixPanel");
+mixPanel.querySelector("button").onclick=()=>mixPanel.close();
+$("mixer").onclick=()=>{showMixer();mixPanel.showModal();};
+function showMixer(){
+  const target=$("mixList"),states=project.trackSettings||{},groups=new Map();
+  const top=Math.max(extraTrack,topTrack()),scroll=target.scrollTop;
+  target.replaceChildren();
+  function controls(indices,name){
+    const row=document.createElement("div"),first=states[indices[0]]||{};
+    row.className="mixRow";
+    const change=(prop,value)=>edit(()=>{
+      project.trackSettings??={};
+      for(const i of indices)(project.trackSettings[i]??={})[prop]=value;
+      showMixer();
+    });
+    if(name){
+      const label=document.createElement("strong");
+      label.textContent=name;row.append(label);row.classList.add("groupBus");
+    }else{
+      const no=indices[0]+1;
+      for(const [prop,placeholder] of [["name","Дорожка "+no],["group","Группа"]]){
+        const field=document.createElement("input");field.value=first[prop]||"";
+        field.maxLength=64;field.placeholder=placeholder;field.setAttribute("aria-label",placeholder+" · "+no);
+        field.onchange=()=>change(prop,field.value.trim());row.append(field);
+      }
+    }
+    for(const [prop,label,title] of [["mute","M","Выключить звук"],["solo","S","Соло"],["hidden","Скрыть","Скрыть изображение"]]){
+      const btn=document.createElement("button"),active=indices.every(i=>states[i]?.[prop]);
+      btn.textContent=label;btn.title=title;btn.classList.toggle("active",active);
+      btn.setAttribute("aria-pressed",String(active));btn.onclick=()=>change(prop,!active);row.append(btn);
+    }
+    const gain=document.createElement("input");gain.type="range";gain.min=0;gain.max=200;
+    gain.value=Math.round((first.gain??1)*100);gain.setAttribute("aria-label","Громкость "+(name||indices[0]+1));
+    const pct=document.createElement("small");
+    gain.oninput=()=>pct.textContent=gain.value+"%";gain.oninput();
+    if(indices.some(i=>(states[i]?.gain??1)!==(first.gain??1)))pct.textContent="Разн.";
+    gain.onchange=()=>change("gain",gain.value/100);
+    row.append(gain,pct);target.append(row);
+  }
+  for(let i=top;i>=0;i--){
+    const group=states[i]?.group;
+    if(group){if(!groups.has(group))groups.set(group,[]);groups.get(group).push(i);}
+  }
+  for(const [name,indices] of groups)controls(indices,name);
+  for(let i=top;i>=0;i--)controls([i]);
+  target.scrollTop=scroll;
+}
