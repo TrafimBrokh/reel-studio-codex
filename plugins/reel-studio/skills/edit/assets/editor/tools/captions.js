@@ -44,7 +44,7 @@
   async function openCaptions() {
     const before = snapshot(), old = project.clips.some(c => c.karaoke);
     const call = (action, data = {}) => request("tool/captions", {project, action, ...data});
-    const {words:initial, style, limit, warning} = await call("load");
+    const {words:initial, style, limit, warning, font} = await call("load");
     if (before !== snapshot()) throw Error("Монтаж изменился. Откройте субтитры заново.");
     const fps = project.fps, focus = current();
     const d = toolDialog("Субтитры по словам", `
@@ -82,7 +82,13 @@
           <button data-add class="secondary">+ Слово</button>
         </div>
         <details style="margin-top:14px">
-          <summary>Оформление всех слов</summary>
+          <summary>Оформление и шрифт</summary>
+          <div class="tool-fields" style="align-items:end;margin-top:12px">
+            <label>Шрифт<select data-font><option value="">Стандартный</option></select></label>
+            <input data-font-file type="file" accept=".ttf,.otf" hidden>
+            <button data-upload class="secondary">Загрузить шрифт</button>
+          </div>
+          <p class="tool-note">TTF или OTF до 8 МБ. Выбранный файл скопируется в папку проекта.</p>
           <div class="tool-fields" style="margin-top:12px">
             <label>Цвет текста<input data-style="color" type="color"></label>
             <label>Подсветка<input data-style="highlight" type="color"></label>
@@ -101,14 +107,38 @@
         </details>
         ${old ? '<p class="tool-note">Обновление заменит все клипы пословной подсветки, включая ручные изменения этих изображений. Остальные клипы сохранятся.</p>' : ''}
         <div class="tool-actions">
+          <button data-preview>Пример фразы</button>
           <button data-apply class="primary">${old ? "Обновить подсветку" : "Добавить субтитры"}</button>
         </div>
+        <img hidden data-sample alt="Образец подсветки выбранного слова" style="display:block;width:100%;margin-top:12px;background:#101114;border-radius:8px">
       </fieldset>
       <p class="tool-note" role="status" aria-live="polite"></p>`);
     const get = name => d.querySelector("[data-" + name + "]");
     const status = d.querySelector("[role=status]"), list = get("list"), text = get("text");
     const tell = msg => {status.textContent = msg; if (msg) status.scrollIntoView({block:"nearest"});};
     let words = initial, index = -1;
+    const fonts = get("font"), sample = get("sample");
+    function useFont(face) {
+      if (![...fonts.options].some(o => o.value === face.key)) fonts.add(new Option(face.label, face.key));
+      fonts.value = face.key;
+      sample.hidden = true;
+    }
+    if (font) useFont(font);
+    d.addEventListener("input", () => {sample.hidden = true;});
+    get("upload").onclick = () => get("font-file").click();
+    get("font-file").onchange = () => run("Проверяем шрифт…", async () => {
+      const file = get("font-file").files[0];
+      if (!file) return;
+      get("font-file").value = "";
+      if (file.size > 8 * 1024**2) throw Error("Выберите шрифт до 8 МБ.");
+      const encoded = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = () => reject(Error("Не удалось прочитать файл."));
+        reader.readAsDataURL(file);
+      });
+      if (d.open) useFont(await call("font", {name:file.name, encoded}));
+    });
     const nearest = () => {
       const t = focus?.karaoke ? focus.at : position;
       const i = words.findIndex(w => w.end > t);
@@ -139,11 +169,12 @@
       b.title = pretty(w.start) + " – " + pretty(w.end) + " с";
     }
     function select(i, focusText = false) {
+      sample.hidden = true;
       list.children[index]?.classList.remove("active");
       index = i;
       const w = words[i];
       get("controls").hidden = !w;
-      for (const key of ["delete","split","apply"]) get(key).disabled = !w;
+      for (const key of ["delete","split","apply","preview"]) get(key).disabled = !w;
       get("join").disabled = !w || !words[i+1];
       get("hint").textContent = w ? `Слово ${i+1} из ${words.length} · ${fps} кадр/с · до ${pretty(limit/fps)} с`
         : "Распознайте речь или добавьте первое слово у курсора.";
@@ -223,6 +254,12 @@
       if (file.size > 12 * 1024**2) throw Error("Выберите JSON до 12 МБ.");
       load(await call("import", {words:JSON.parse(await file.text())}));
     });
+    get("preview").onclick = () => run("Готовим пример…", async () => {
+      const result = await call("preview", {words, style, index, font:fonts.value});
+      sample.src = "data:image/png;base64," + result.png;
+      sample.hidden = false;
+      sample.scrollIntoView({block:"nearest"});
+    });
     get("apply").onclick = () => {
       const invalid = check(words, fps, limit);
       if (invalid >= 0) {
@@ -232,7 +269,7 @@
       }
       if (!d.querySelector("fieldset input:invalid")) {
         return run("Готовим подсветку…", async () => {
-          const result = await call("apply", {words, style, replace:old, locked:[...locked]});
+          const result = await call("apply", {words, style, font:fonts.value, replace:old, locked:[...locked]});
           if (!d.open) return;
           if (snapshot() !== before) throw Error("Монтаж изменился. Повторите правку.");
           await importResult(result.project);

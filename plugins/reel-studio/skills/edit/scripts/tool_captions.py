@@ -1,4 +1,7 @@
 """Edit word highlights on the unsaved timeline of the local Studio session."""
+import base64
+import hashlib
+import io
 import json
 from pathlib import Path
 import re
@@ -7,10 +10,74 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import ImageFont
+
 import karaoke
 from mix import mix
 from project import frames, integer, media_info
 from tracks import bus
+
+
+MAX_FONT = 8 * 1024**2
+
+
+def face_name(raw):
+    if not 0 < len(raw) <= MAX_FONT or raw[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+        raise ValueError("Нужен файл TTF или OTF до 8 МБ")
+    try:
+        face = ImageFont.truetype(io.BytesIO(raw), 24)
+        face.getmask("A")
+        return " ".join(face.getname())[:100]
+    except (OSError, ValueError, UnicodeError) as error:
+        raise ValueError("Не удалось открыть этот шрифт") from error
+
+
+def resolve_font(session, key):
+    if not isinstance(key, str) or not re.fullmatch(r"[a-f0-9]{64}[.](?:ttf|otf)", key):
+        raise ValueError("Загрузите файл шрифта в этот проект")
+    path = session.storage/("caption-font-" + key)
+    if (path.is_symlink() or not path.is_file() or path.resolve().parent != session.storage
+            or path.stat().st_size > MAX_FONT or hashlib.sha256(path.read_bytes()).hexdigest() != key[:64]):
+        raise ValueError("Шрифт не найден или изменён. Выберите шрифт заново.")
+    return path
+
+
+def upload_font(session, name, encoded):
+    if (not isinstance(name, str) or not re.fullmatch(r"[^./\\\x00-\x1f][^/\\\x00-\x1f]{0,250}[.](?:ttf|otf)",
+                                                     name, re.I)
+            or not isinstance(encoded, str) or len(encoded) > 4*((MAX_FONT+2)//3)):
+        raise ValueError("Выберите локальный файл TTF или OTF до 8 МБ")
+    raw = base64.b64decode(encoded, validate=True)
+    label = face_name(raw)
+    key = hashlib.sha256(raw).hexdigest()+Path(name).suffix.lower()
+    # Do not use the submitted name as a path or register the font for serving.
+    path = session.storage/("caption-font-" + key)
+    if not path.exists():
+        with path.open("xb") as file:
+            file.write(raw)
+    resolve_font(session, key)
+    return dict(key=key, label=label)
+
+
+def preview(canvas, settings, words, index, limit, font):
+    fps = canvas["fps"]
+    target = round(words[integer(index, 0, len(words)-1, "word")]["start"]*fps)
+    if font is None:
+        font = next((p for p in karaoke.FONTS if Path(p).is_file()), None)
+        if not font:
+            raise ValueError("Загрузите файл шрифта")
+    for group in karaoke.phrases(words, fps, limit, settings["group"]):
+        if not group[0]["start"] <= target < group[-1]["end"]:
+            continue
+        selected = karaoke.accents(group, settings, karaoke.vocabulary(words), fps)
+        selected.update({i:"manual" for i,w in enumerate(group) if w.get("accent")})
+        for img, a, b in karaoke.plates(group, settings, font, canvas["width"], canvas["height"], selected, fps):
+            if a <= target < b:
+                buf = io.BytesIO()
+                img.thumbnail((900, 400))
+                img.save(buf, format="PNG")
+                return dict(png=base64.b64encode(buf.getvalue()).decode("ascii"))
+    raise ValueError("Выберите слово для просмотра")
 
 
 def read_sidecar(path):
@@ -125,22 +192,34 @@ def handle(session, data):
         except (ValueError, KeyError, TypeError, OSError):
             pass
         warning = "Старые метки недоступны. Загрузите слова или распознайте речь заново." if old and not words else ""
-        return dict(words=words, style=settings, limit=limit, warning=warning)
+        font = None
+        if saved.get("font"):
+            try:
+                path = resolve_font(session, saved["font"])
+                font = dict(key=saved["font"], label=face_name(path.read_bytes()))
+            except (ValueError, OSError):
+                warning += " Шрифт проекта недоступен. Выберите шрифт заново или используйте стандартный."
+        return dict(words=words, style=settings, limit=limit, warning=warning, font=font)
+    if action == "font":
+        return upload_font(session, data["name"], data["encoded"])
     if action == "transcribe":
         words = transcribe(session, canvas, data.get("track"), data.get("language", ""))
         return dict(words=timed(words, fps, limit))
     if action == "import":
         return dict(words=timed(data["words"], fps, limit))
-    if action != "apply":
+    if action not in ("apply", "preview"):
         raise ValueError("Неизвестная команда субтитров")
+    words = timed(data["words"], fps, limit, strict=True)
+    settings = karaoke.style(data["style"])
+    font = resolve_font(session, data["font"]) if data.get("font") else None
+    if action == "preview":
+        return preview(canvas, settings, words, data["index"], limit, font)
     if old and data.get("replace") is not True:
         raise ValueError("Подтвердите замену существующей подсветки")
     track = destination(canvas, old, {integer(t, 0, 31, "track") for t in data["locked"]})
-    words = timed(data["words"], fps, limit, strict=True)
-    settings = karaoke.style(data["style"])
     folder = session.storage/("captions-" + secrets.token_hex(12))
     path = karaoke.compose(project, session.root, words, folder, settings=settings,
-                           replace=True, preserve_text=True, track=track)
+                           replace=True, preserve_text=True, track=track, font=font)
     generated = json.loads(path.read_text(encoding="utf-8"))
     # Reuse the exact registered paths (including any original aliases) for all
     # source media. Only allow the newly generated PNGs into the asset library.
@@ -155,5 +234,7 @@ def handle(session, data):
         session.add(c["path"])
         clips.append(c)
     updated = dict(project, clips=clips, karaokeEdit=generated["karaokeEdit"])
+    if font:
+        updated["karaokeEdit"]["font"] = data["font"]
     session.check(updated)
     return dict(project=updated)
