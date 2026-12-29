@@ -54,9 +54,29 @@ class ExportSettings(unittest.TestCase):
         self.assertEqual(muted["estimated_bytes"], 225000)
         self.assertEqual(muted["width"], 128)
 
+    def test_estimate_follows_mixer_volume_automation(self):
+        self.add_audio()
+        clip = self.project["clips"][-1]
+        clip.update(volume=0, keyframes=[dict(t=.2, volume=1), dict(t=.5, x=.7)])
+
+        def bitrate():
+            return estimate(self.project, self.root, video_kbps=4000, audio_kbps=160,
+                            start=.4, end=.6)["audio_kbps"]
+
+        self.assertEqual(bitrate(), 160)
+        for settings in ({"0": {"mute": True}}, {"0": {"gain": 0}}, {"1": {"solo": True}}):
+            self.project["trackSettings"] = settings
+            self.assertEqual(bitrate(), 0)
+        self.project["trackSettings"] = {}
+        clip["keyframes"].append(dict(t=.2, volume=0))
+        self.assertEqual(bitrate(), 0)
+        clip.update(volume=1, keyframes=[dict(t=0, volume=0)])
+        self.assertEqual(bitrate(), 0)
+
     @unittest.skipUnless(sys.platform == "darwin" and shutil.which("swiftc"), "Requires Core Image")
     def test_real_encoders(self):
         self.add_audio()
+        self.project["clips"][-1].update(volume=0, keyframes=[dict(t=.2, volume=1)])
         for fmt, codec, audio in [("webm", "vp9", "opus"), ("mp4", "h264", "aac")]:
             result = render(self.project, self.root, self.root/fmt, preset="tiktok", fmt=fmt,
                             size="96x96", video_kbps=350, audio_kbps=64, start=.2, end=.6)
@@ -95,7 +115,24 @@ Object.assign(globalThis, {
 });
 require(process.argv[1]);
 (async () => {
+  const clip = project.clips[0];
+  Object.assign(clip, {at:0, duration:5, volume:1, keyframes:[{t:0, volume:0}]});
   await tool.run();
+  assert.equal(fields.audio_kbps.disabled, true);
+  assert.match(status.textContent, /Без звука/);
+  clip.volume = 0;
+  clip.keyframes = [{t:.2, volume:1}, {t:.5, x:.7}];
+  project.trackSettings = {0:{mute:true}};
+  await tool.run();
+  assert.equal(fields.audio_kbps.disabled, true);
+  project.trackSettings = {};
+  clip.keyframes.push({t:.2, volume:0});
+  await tool.run();
+  assert.equal(fields.audio_kbps.disabled, true);
+  clip.keyframes.pop();
+  await tool.run();
+  assert.equal(fields.audio_kbps.disabled, false);
+  assert.doesNotMatch(status.textContent, /Без звука/);
   fields.preset = {name:"preset", value:"reels"};
   update({target:fields.preset});
   assert.match(status.textContent, /2\.5 МБ/);

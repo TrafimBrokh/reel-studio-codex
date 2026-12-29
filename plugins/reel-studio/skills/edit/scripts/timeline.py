@@ -6,7 +6,7 @@ from pathlib import Path
 
 from captions import FPS, timecode, write_srt
 from compositor import render_video
-from mix import HZ, mix
+from mix import HZ, mix, volume_filter
 from tracks import bus
 from project import FRAME_RATES, frames, integer, media_info, number, portable, validate
 from reel import FF, dimensions, probe, run
@@ -76,7 +76,8 @@ def estimate(project, root, **options):
     data = validate(project, root, fps=settings.get("fps"))
     first, stop = export_window(data, settings.get("start"), settings.get("end"))
     seconds = (stop - first) / data["fps"]
-    audio = any(c["kind"] in ("audio", "video") and c["volume"] and media_info(Path(c["path"]))["audio"]
+    audio = any(c["kind"] in ("audio", "video") and volume_filter(c) is not None
+                and media_info(Path(c["path"]))["audio"]
                 for c in bus(data)["clips"])
     sound = settings.get("audio_kbps", 192) if audio else 0
     video = settings["video_kbps"]
