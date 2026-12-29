@@ -6,6 +6,12 @@ Select an unlocked SDR video clip and open **Инструменты → Граф
 
 **Применить** renders the full source as a separate MP4 and updates only the selected clip. Save the project normally. Reopen this tool to change the settings from the original or use **Вернуть исходник**. Keep the original media and the project's .reel-studio folder together. That folder holds the render, its JSON recipe and any applied LUT. Each application needs space for another render.
 
+## Film grain and lens effects
+
+The same editor panel includes **Зерно плёнки**, **Виньетка** and **Дисторсия объектива**. The frame comparison shows a single sample. Play the applied clip to see the moving grain. Try a low grain setting first and check it at full resolution. Downscaling and export compression can hide fine grain.
+
+The effects run after the LUT. Distortion applies a radial lens warp from −0.5 to 0.5. Positive values can reveal black borders. Vignette darkens the edges from 0 to 1. Grain adds fresh luminance noise to each frame from 0 to 1. All three default to 0 and keep the original frame size.
+
 ## Command line
 
 Choose an SDR video and a new filename. Preview a full-size frame, then apply the same options to the whole file. Import the MP4 as a new asset or point a copy of the timeline at it.
@@ -16,6 +22,7 @@ python3 -B "$S/grade.py" preview "take 1.mov" --at 1.3 --preset portrait --expos
 python3 -B "$S/grade.py" apply "take 1.mov" --preset portrait --exposure 0.3 -o corrected.mp4
 python3 -B "$S/grade.py" preview "take 1.mov" --settings look.json --at 2 -o proof.png
 python3 -B "$S/grade.py" apply "take 1.mov" --lut "Film stock.cube" --lut-mix 0.65 -o look.mp4
+python3 -B "$S/grade.py" apply "take 1.mov" --grain 0.24 --vignette 0.35 --distortion -0.08 -o print.mp4
 ```
 
 Reusable `look.json` example
