@@ -15,11 +15,14 @@
             productRefGroup = D00000000000000000000004;
             projectDirPath = "";
             projectRoot = "";
-            targets = (D00000000000000000000006);
+            targets = (D00000000000000000000006, E00000000000000000000006);
         };
         D00000000000000000000002 = {
             isa = PBXGroup;
-            children = (D00000000000000000000003, D00000000000000000000004);
+            children = (
+                D00000000000000000000003, E00000000000000000000001, E00000000000000000000002,
+                E00000000000000000000003, E00000000000000000000004, D00000000000000000000004
+            );
             sourceTree = "<group>";
         };
         D00000000000000000000003 = {
@@ -29,7 +32,7 @@
         };
         D00000000000000000000004 = {
             isa = PBXGroup;
-            children = (D00000000000000000000005);
+            children = (D00000000000000000000005, E00000000000000000000005);
             name = Products;
             sourceTree = "<group>";
         };
@@ -43,10 +46,10 @@
         D00000000000000000000006 = {
             isa = PBXNativeTarget;
             buildConfigurationList = D00000000000000000000020;
-            buildPhases = (D00000000000000000000007, D00000000000000000000008, D00000000000000000000009);
+            buildPhases = (D00000000000000000000007, D00000000000000000000008, D00000000000000000000009, E00000000000000000000014);
             buildRules = ();
-            dependencies = ();
-            fileSystemSynchronizedGroups = (D00000000000000000000003);
+            dependencies = (E00000000000000000000012);
+            fileSystemSynchronizedGroups = (D00000000000000000000003, E00000000000000000000001);
             name = ReelStudio;
             productName = ReelStudio;
             productReference = D00000000000000000000005;
@@ -64,6 +67,7 @@
         D00000000000000000000011 = {
             isa = XCBuildConfiguration;
             buildSettings = {
+                REEL_BASE_ID = org.reelstudio.editor;
                 DEBUG_INFORMATION_FORMAT = dwarf;
                 ENABLE_TESTABILITY = YES;
                 SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -74,6 +78,7 @@
         D00000000000000000000012 = {
             isa = XCBuildConfiguration;
             buildSettings = {
+                REEL_BASE_ID = org.reelstudio.editor;
                 DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
                 SWIFT_COMPILATION_MODE = wholemodule;
                 VALIDATE_PRODUCT = YES;
@@ -90,6 +95,7 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 CODE_SIGN_STYLE = Automatic;
+                CODE_SIGN_ENTITLEMENTS = Share.entitlements;
                 ALWAYS_SEARCH_USER_PATHS = NO;
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
@@ -103,7 +109,7 @@
                 INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 IPHONEOS_DEPLOYMENT_TARGET = 18.0;
                 MARKETING_VERSION = 5.0;
-                PRODUCT_BUNDLE_IDENTIFIER = org.reelstudio.editor;
+                PRODUCT_BUNDLE_IDENTIFIER = "$(REEL_BASE_ID)";
                 PRODUCT_NAME = ReelStudio;
                 SDKROOT = iphoneos;
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -116,6 +122,7 @@
             isa = XCBuildConfiguration;
             buildSettings = {
                 CODE_SIGN_STYLE = Automatic;
+                CODE_SIGN_ENTITLEMENTS = Share.entitlements;
                 ALWAYS_SEARCH_USER_PATHS = NO;
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
@@ -129,9 +136,131 @@
                 INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
                 IPHONEOS_DEPLOYMENT_TARGET = 18.0;
                 MARKETING_VERSION = 5.0;
-                PRODUCT_BUNDLE_IDENTIFIER = org.reelstudio.editor;
+                PRODUCT_BUNDLE_IDENTIFIER = "$(REEL_BASE_ID)";
                 PRODUCT_NAME = ReelStudio;
                 SDKROOT = iphoneos;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Release;
+        };
+        E00000000000000000000001 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = ReferenceKit;
+            sourceTree = "<group>";
+        };
+        E00000000000000000000002 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = ShareExtension;
+            sourceTree = "<group>";
+        };
+        E00000000000000000000003 = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.plist.xml;
+            path = ShareInfo.plist;
+            sourceTree = "<group>";
+        };
+        E00000000000000000000004 = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.plist.entitlements;
+            path = Share.entitlements;
+            sourceTree = "<group>";
+        };
+        E00000000000000000000005 = {
+            isa = PBXFileReference;
+            explicitFileType = "wrapper.app-extension";
+            includeInIndex = 0;
+            path = ReelShare.appex;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        E00000000000000000000006 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = E00000000000000000000020;
+            buildPhases = (E00000000000000000000007, E00000000000000000000008, E00000000000000000000009);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (E00000000000000000000001, E00000000000000000000002);
+            name = ReelShare;
+            productName = ReelShare;
+            productReference = E00000000000000000000005;
+            productType = "com.apple.product-type.app-extension";
+        };
+        E00000000000000000000007 = { isa = PBXSourcesBuildPhase; files = (); };
+        E00000000000000000000008 = { isa = PBXFrameworksBuildPhase; files = (); };
+        E00000000000000000000009 = { isa = PBXResourcesBuildPhase; files = (); };
+        E00000000000000000000011 = {
+            isa = PBXContainerItemProxy;
+            containerPortal = D00000000000000000000001;
+            proxyType = 1;
+            remoteGlobalIDString = E00000000000000000000006;
+            remoteInfo = ReelShare;
+        };
+        E00000000000000000000012 = {
+            isa = PBXTargetDependency;
+            target = E00000000000000000000006;
+            targetProxy = E00000000000000000000011;
+        };
+        E00000000000000000000013 = {
+            isa = PBXBuildFile;
+            fileRef = E00000000000000000000005;
+            settings = { ATTRIBUTES = (RemoveHeadersOnCopy); };
+        };
+        E00000000000000000000014 = {
+            isa = PBXCopyFilesBuildPhase;
+            buildActionMask = 2147483647;
+            dstPath = "";
+            dstSubfolderSpec = 13;
+            files = (E00000000000000000000013);
+            name = "Embed App Extensions";
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        E00000000000000000000020 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (E00000000000000000000021, E00000000000000000000022);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        E00000000000000000000021 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                CODE_SIGN_ENTITLEMENTS = Share.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = ShareInfo.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Reel Studio";
+                IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+                MARKETING_VERSION = 5.0;
+                PRODUCT_BUNDLE_IDENTIFIER = "$(REEL_BASE_ID).share";
+                PRODUCT_NAME = ReelShare;
+                SDKROOT = iphoneos;
+                SKIP_INSTALL = YES;
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SWIFT_VERSION = 5.0;
+                TARGETED_DEVICE_FAMILY = 1;
+            };
+            name = Debug;
+        };
+        E00000000000000000000022 = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                APPLICATION_EXTENSION_API_ONLY = YES;
+                ALWAYS_SEARCH_USER_PATHS = NO;
+                CODE_SIGN_ENTITLEMENTS = Share.entitlements;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = ShareInfo.plist;
+                INFOPLIST_KEY_CFBundleDisplayName = "Reel Studio";
+                IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+                MARKETING_VERSION = 5.0;
+                PRODUCT_BUNDLE_IDENTIFIER = "$(REEL_BASE_ID).share";
+                PRODUCT_NAME = ReelShare;
+                SDKROOT = iphoneos;
+                SKIP_INSTALL = YES;
                 SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
                 SWIFT_VERSION = 5.0;
                 TARGETED_DEVICE_FAMILY = 1;
