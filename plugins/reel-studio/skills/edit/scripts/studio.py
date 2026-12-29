@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import timeline
+import tool_tasks
 import versions
 import sfx
 from project import MEDIA, media_info, validate
@@ -581,6 +582,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(STATIC / PAGES[key])
         elif key == "api/export-presets" and hasattr(timeline, "EXPORT_PRESETS"):
             return self.reply(timeline.EXPORT_PRESETS)
+        elif key == "api/tasks":
+            return self.reply(tool_tasks.status(session))
         elif key == "api/tools":
             return self.reply({"scripts": FRONTENDS})
         elif key == "api/project":
@@ -635,7 +638,7 @@ def main():
     try:
         with tempfile.TemporaryDirectory(prefix="reel-preview-") as temp:
             project = Project(args.project, Path(temp), args.asset, args.index)
-            with Server(project, args.port) as httpd:
+            with Server(project, args.port) as httpd, tool_tasks.scheduler(project):
                 print(httpd.url, flush=True)
                 if args.open:
                     webbrowser.open(httpd.url)

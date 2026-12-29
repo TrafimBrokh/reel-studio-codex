@@ -106,6 +106,13 @@ class Editor(unittest.TestCase):
             self.assertEqual(data["path"], name)
             self.assertEqual([data["width"], data["height"]], list(map(int, size.split("x"))))
 
+    def test_queue_lifetime_and_poll(self):
+        session = self.server.session
+        with studio.tool_tasks.scheduler(session):
+            self.assertIsNotNone(session.task_queue)
+            self.assertEqual(self.call("api/tasks"), studio.tool_tasks.status(session))
+        self.assertIsNone(session.task_queue)
+
     def test_isolation(self):
         self.call("/api/project", expected=403, prefix=False)
         self.call("api/project", headers={"Host": "invalid.local"}, expected=403)
