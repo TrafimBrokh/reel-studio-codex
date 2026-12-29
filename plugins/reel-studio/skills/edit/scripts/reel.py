@@ -280,14 +280,23 @@ def review(args):
         last = max(0, round(duration*FPS)-1)
         indices = {round(t*FPS) for t in times}
         indices.add(last)
-        cursor = 0
-        for start, end in data["keep"][:-1]:
-            cursor += round(end*FPS)-round(start*FPS)
-            indices.update((cursor-1, cursor, cursor+1))
-        for clip in data.get("inserts", []):
+        if data.get("version") == 2:
+            if data.get("fps", FPS) != FPS:
+                raise ValueError(f"Expected a {FPS} fps project")
+            # Review uses only output times. Original media can be offline.
+            overlays = data["clips"]
+        else:
+            cursor = 0
+            for start, end in data["keep"][:-1]:
+                cursor += round(end*FPS)-round(start*FPS)
+                indices.update((cursor-1, cursor, cursor+1))
+            overlays = data.get("inserts", [])
+        for clip in overlays:
             first = round(clip["at"]*FPS)
             after = first + round(clip["duration"]*FPS)
             indices.update((first-1, first, after-1, after))
+            for key in clip.get("keyframes", []):
+                indices.add(min(after-1, first+round(key["t"]*FPS)))
         times = {max(0, min(index, last))/FPS for index in indices}
     else:
         last_time = max(0, duration-1/FPS)
@@ -299,7 +308,9 @@ def review(args):
         target = out/f"{i:03}.jpg"
         # FFmpeg seeks to the first frame at or after -ss. Rounding up by
         # even one microsecond can skip the frame just before a cut.
-        seek = f"{math.floor(t*1_000_000)}us"
+        # WebM can quantize presentation timestamps down to a millisecond.
+        margin = .001 if args.plan and src.suffix.lower() == ".webm" else 0
+        seek = f"{max(0, math.floor((t-margin)*1_000_000))}us"
         run(FF + ["-ss", seek, "-i", str(src), "-frames:v", "1",
                   "-vf", "scale=360:-2", "-q:v", "2", str(target)])
         if target.is_file():
@@ -343,7 +354,7 @@ def main():
         mode.add_argument("--font", type=Path)
     v = modes.add_parser("review", help="Decode, measure audio, inspect black frames and sample cut points")
     v.add_argument("video", type=Path)
-    v.add_argument("--plan", type=Path, help="Sample both sides of each cut")
+    v.add_argument("--plan", type=Path, help="Sample edits using plan.json or a v2 project.json")
     v.set_defaults(func=review)
     for mode in (p, r, c, v):
         mode.add_argument("--out", "-o", type=Path, required=True)
