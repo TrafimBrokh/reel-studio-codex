@@ -16,7 +16,7 @@ Instructions use a local grammar, up to 2,000 characters and 16 commands. Separa
 
 | Examples | Result |
 | --- | --- |
-| `title "Sale"` · `замени заголовок на «Распродажа»` · `финал «Узнать больше»` | Edit the standard `title` or `cta` text layer, or add one for up to 2.5 seconds. |
+| `title "Sale"` · `замени заголовок на «Распродажа»` · `финал «Узнать больше»` | Update the opening or closing text in place, or add a layer for up to 2.5 seconds if missing. |
 | `replace "old" with "new"` · `замени «А» на «Б»` | Replace literal, case-sensitive text in all editable text layers. |
 | `remove captions` · `убери субтитры` | Remove text clips marked as captions. |
 | `trim to 4.5s` · `сократи до 4,5 сек` | Keep the beginning through the chosen frame, adjusting markers and animation. |
@@ -25,6 +25,8 @@ Instructions use a local grammar, up to 2,000 characters and 16 commands. Separa
 | `replace clip 2` · `замени клип 2` | Replace the second non-blurred picture ordered by time then track. Use one image or a video long enough at the existing speed. |
 | `warm` · `сделай теплее` · `cool` · `mono` · `vivid` · `effect none` | Change the effect on all pictures except blurred layers. |
 | `match reference` · `цвет как в референсе` | Pick an effect per source using mean warmth and saturation from one middle frame per reference. Blur stays intact. Reference timing and audio stay out of the edit. |
+
+For [alternate edits](variations.md), `title` and `CTA` prefer the base layers. `hook` and `outro` prefer the top numbered opening and ending overlays. Either command works when only one layer exists. A recut may split a title into several pieces. Revisions update numbered fragments starting at `-2` that still share the same track and original text.
 
 Use up to 200 repeated `--media` inputs and five distinct `--reference` images or videos separate from timeline media. Supply one command to consume each group. Review track visibility and mixing before export. Image-based captions and baked-in words cannot be edited as text.
 

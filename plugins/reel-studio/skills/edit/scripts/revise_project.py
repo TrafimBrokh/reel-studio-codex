@@ -102,15 +102,28 @@ def _commands(text):
     return parts
 
 
-def _title(edit, role, text):
+def _title(edit, role, text, *, prefer_variant=False):
     text = project.string(text.strip(), 200, "title")
     clips = edit["clips"]
-    for clip in clips:
-        if clip["id"] == role:
-            if clip["kind"] != "text" or clip.get("caption"):
-                raise ValueError("This title ID belongs to another layer")
-            clip["text"] = text
-            return
+    alias = "hook" if role == "title" else "ending"
+    target = next((c for c in clips if c["id"] == role), None)
+    if prefer_variant or target is None:
+        # Manual variants add a numbered overlay above the base edit.
+        candidates = [c for c in clips if c["kind"] == "text" and not c.get("caption")
+                      and re.fullmatch(alias + r"-[1-9][0-9]*", c["id"])]
+        if candidates:
+            target = max(candidates, key=lambda c: c["track"])
+    if target is not None:
+        if target["kind"] != "text" or target.get("caption"):
+            raise ValueError("This title ID belongs to another layer")
+        # A recut reuses the first ID and numbers further pieces from 2.
+        original = target["text"]
+        pieces = re.compile(re.escape(target["id"]) + r"(?:-(?:[2-9]|[1-9][0-9]+))*")
+        for clip in clips:
+            if (clip["kind"] == "text" and not clip.get("caption") and clip["track"] == target["track"]
+                    and clip["text"] == original and pieces.fullmatch(clip["id"])):
+                clip["text"] = text
+        return
     fps = edit.get("fps", 30)
     total = variations._end_frame(clips, fps)
     span = min(total, round(2.5 * fps))
@@ -197,8 +210,10 @@ def revise(edit, instruction, *, media=(), references=(), allowed_sources):
                       rf"(?: to| на)?\s*[:=]?\s*({QUOTED})")
         change = match(rf"(?:replace|замени)(?: text| текст)? +({QUOTED}) +(?:with|на) +({QUOTED})")
         if title:
-            ending = title[1].lower() in ("cta", "outro", "финал", "призыв")
-            _title(edit, "cta" if ending else "title", title[2][1:-1])
+            label = title[1].lower()
+            ending = label in ("cta", "outro", "финал", "призыв")
+            _title(edit, "cta" if ending else "title", title[2][1:-1],
+                   prefer_variant=label in ("hook", "хук", "outro", "финал"))
         elif change:
             old, new = (project.string(s[1:-1], 2000, "text") for s in change.groups())
             hits = [c for c in edit["clips"] if c["kind"] == "text" and old in c["text"]]

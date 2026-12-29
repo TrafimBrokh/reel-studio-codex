@@ -13,8 +13,10 @@ from PIL import Image
 
 S = Path(__file__).resolve().parents[1] / "plugins/reel-studio/skills/edit/scripts"
 sys.path.insert(0, str(S))
+import director
 import project
 import revise_project as revision
+import variations
 
 
 class Revisions(unittest.TestCase):
@@ -78,6 +80,43 @@ class Revisions(unittest.TestCase):
         self.assertEqual(self.base["clips"][0]["duration"], 2)
         with self.assertRaises(ValueError):
             self.edit("trim to 3s")
+
+    def test_title_and_cta_follow_recut_fragments(self):
+        base = director.plan('6 seconds, title "Opening", CTA "Closing"', [self.source], model="")
+        for index, variant in enumerate(variations.automatic(base, count=2)):
+            titles = {c["id"] for c in variant["clips"] if c["kind"] == "text"}
+            self.assertTrue({"title", "cta", "cta-2"} <= titles)
+            if index == 0:
+                self.assertIn("title-2", titles)
+            revised = revision.revise(variant, 'заголовок «Сначала»; CTA "New ending"',
+                                      allowed_sources=self.files)
+            self.assertEqual(len(revised["clips"]), len(variant["clips"]))
+            for old, new in zip(variant["clips"], revised["clips"]):
+                if old["id"] in titles:
+                    replacement = "Сначала" if old["text"] == "Opening" else "New ending"
+                    self.assertEqual(new, dict(old, text=replacement))
+
+    def test_revise_manual_variant_titles_in_place(self):
+        base = director.plan("1 second", [self.source], model="")
+        spec = dict(name="A", hook="First", ending="Last")
+        variant = variations._variation(base, spec, self.root, 2)
+        revised = revision.revise(variant, 'hook "Next"; финал «Конец»', allowed_sources=self.files)
+        picture, hook, ending = variant["clips"]
+        self.assertEqual(revised["clips"], [picture, dict(hook, text="Next"), dict(ending, text="Конец")])
+        revised = revision.revise(variant, 'title "Next"; CTA "End"', allowed_sources=self.files)
+        self.assertEqual(revised["clips"], [picture, dict(hook, text="Next"), dict(ending, text="End")])
+
+    def test_distinct_titles_and_captions_are_preserved(self):
+        self.base["fps"] = 30  # All fixture boundaries land on whole frames here.
+        title = self.base["clips"][1]
+        self.base["clips"].extend([dict(title, id="title-1"), dict(title, id="title-2", text="Other"),
+                                   dict(title, id="title-3", track=4), dict(title, id="title-4", caption=True)])
+        variant = variations._variation(self.base, dict(name="B", hook="First"), self.root, 2)
+        revised = revision.revise(variant, 'title "Base"; хук «Хук»', allowed_sources=self.files)
+        expected = copy.deepcopy(variant["clips"])
+        expected[1]["text"] = "Base"
+        expected[-1]["text"] = "Хук"
+        self.assertEqual(revised["clips"], expected)
 
     def test_append_mix_and_replace(self):
         audio = self.root / "tone.wav"
