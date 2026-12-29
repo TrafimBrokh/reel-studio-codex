@@ -202,7 +202,10 @@ function media(c){
 const ctx=$("canvas").getContext("2d",{alpha:false});
 function lettering(c,w){
   const size=c.fontSize||64;
-  ctx.font="bold "+size+"px Arial, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  const style=c.titleStyle, family=JSON.stringify(style?.family||"Arial");
+  const stroke=style?.outline??.075, shadow=(style?.shadow||0)*size;
+  ctx.font=(style?.bold===false?"":"bold ")+size+"px "+family+", Arial, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
   const lines=[];
   for(const para of c.text.split("\n")){
     let line="";
@@ -212,8 +215,18 @@ function lettering(c,w){
     }
     lines.push(line);
   }
-  ctx.fillStyle=c.color||"#fff";ctx.strokeStyle="#101118";ctx.lineWidth=size*.15;ctx.lineJoin="round";
-  lines.forEach((s,i)=>{const y=(i-(lines.length-1)/2)*size*1.12;ctx.strokeText(s,0,y);ctx.fillText(s,0,y);});
+  ctx.lineWidth=size*stroke*2;ctx.lineJoin="round";
+  lines.forEach((s,i)=>{
+    const y=(i-(lines.length-1)/2)*size*1.12;
+    if(shadow){
+      ctx.fillStyle=ctx.strokeStyle="#000000ac";
+      if(stroke)ctx.strokeText(s,shadow*.5,y+shadow);
+      ctx.fillText(s,shadow*.5,y+shadow);
+    }
+    ctx.fillStyle=c.color||"#fff";ctx.strokeStyle="#101118";
+    if(stroke)ctx.strokeText(s,0,y);
+    ctx.fillText(s,0,y);
+  });
 }
 function layer(c,n,t,gain){
   const {width:w,height:h}=project,tf=transform(c,t);
