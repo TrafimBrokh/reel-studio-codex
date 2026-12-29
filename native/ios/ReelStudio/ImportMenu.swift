@@ -21,6 +21,7 @@ struct ImportMenu: View {
     @State private var selection = [PhotosPickerItem]()
     @State private var files = false
     @State private var search = false
+    @State private var references = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -62,6 +63,13 @@ struct ImportMenu: View {
             editor.perform("Импорт видео") {
                 for url in try result.get() { try await editor.addMovie(url) }
             }
+        }
+        Button("Референсы", systemImage: "tray.and.arrow.down") {
+            editor.player.pause()
+            references = true
+        }
+        .sheet(isPresented: $references) {
+            ReferenceInbox(editor: editor)
         }
     }
 }
