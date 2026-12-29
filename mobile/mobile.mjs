@@ -1,7 +1,7 @@
 import {draftRecord, drafts, resolveFiles} from './drafts.mjs';
 import {setupReferences} from './references.mjs';
 import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
-import {mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
+import {previewStyle, mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
 
 const $ = id => document.getElementById(id);
 const $$ = selector => document.querySelectorAll(selector);
@@ -93,6 +93,7 @@ function size() {
   const factor = Math.min(stage.clientWidth / w, stage.clientHeight / h);
   $('canvas').style.width = w * factor + 'px';
   $('canvas').style.height = h * factor + 'px';
+  previewStyle(video, current());
 }
 new ResizeObserver(size).observe($('canvas').parentElement);
 function overlay() {
@@ -102,6 +103,7 @@ function overlay() {
   title(layer.getContext('2d'), cut);
   layer.hidden = !assets.has(cut.path);
   video.style.objectFit = cut.fit;
+  previewStyle(video, cut);
   pulse();
 }
 function pulse() {
@@ -129,6 +131,7 @@ function applySeek() {
   }
 }
 video.addEventListener('loadedmetadata', applySeek);
+video.addEventListener('resize', () => previewStyle(video, current()));
 video.addEventListener('error', () => {
   if (!video.hasAttribute('src')) return;
   stop();
@@ -165,6 +168,8 @@ function inspector() {
   $('left').disabled = selected === 0;
   $('right').disabled = selected === edit.cuts.length - 1;
   $('caption').value = cut.text;
+  $('mask').value = cut.mask || '';
+  $('effect').value = cut.effect || '';
   $('position').value = cut.y;
   $('fontSize').value = cut.fontSize;
   $('color').value = cut.color;
@@ -540,6 +545,13 @@ for (const field of ['start','end']) gesture(field, value => {
   $('clips').children[selected].querySelector('span').textContent = seconds(length(cut)) + ' с';
   seek(startOf(edit.cuts, selected) + local);
 });
+for (const field of ['mask','effect']) $(field).onchange = e => {
+  stop();
+  beforeEdit();
+  if (e.target.value) current()[field] = e.target.value;
+  else delete current()[field];
+  overlay();
+};
 gesture('caption', value => { current().text = value; overlay(); });
 gesture('color', value => { current().color = value; overlay(); });
 gesture('position', value => { current().y = +value; overlay(); });

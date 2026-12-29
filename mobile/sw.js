@@ -1,7 +1,7 @@
 importScripts('./reference-store.js');
 // Cache only this version of the application shell. Never cache user media or unrelated pages.
 const prefix = 'reel-mobile:' + self.registration.scope + ':';
-const cache = prefix + '4';
+const cache = prefix + '5';
 const shell = ['./','index.html','mobile.css','mobile.mjs','drafts.mjs','references.mjs','reference-store.js','model.mjs','movie.mjs','app.webmanifest',
   'coast.svg','icon-192.png','icon-512.png'].map(file => new URL(file, self.registration.scope).href);
 

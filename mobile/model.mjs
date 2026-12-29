@@ -62,10 +62,19 @@ export function project({name, format, cuts, bed}) {
     valid([0.2, 0.5, 0.72].includes(cut.y) && /^#[\da-f]{6}$/i.test(cut.color));
     valid(typeof cut.fade === 'boolean' && Number.isFinite(cut.volume) && cut.volume > 0 && cut.volume <= 1);
     valid([50, 74, 96].includes(cut.fontSize));
+    const style = {};
+    if (cut.mask !== undefined) {
+      valid(['circle', 'ellipse', 'rounded'].includes(cut.mask));
+      style.mask = cut.mask;
+    }
+    if (cut.effect !== undefined) {
+      valid(['mono', 'warm', 'cool', 'vivid', 'blur'].includes(cut.effect));
+      style.effect = cut.effect;
+    }
     const timing = {at: cursor / fps, duration: length(cut) / fps};
     if (cut.fade) timing.fadeIn = timing.fadeOut = fadeTime(cut);
     clips.push({kind: 'video', id: 'v' + i, path: cut.path, offset: cut.start / fps,
-      ...timing, track: 0, volume: level(cut), fit: cut.fit});
+      ...timing, ...style, track: 0, volume: level(cut), fit: cut.fit});
     if (cut.text.trim()) clips.push({kind: 'text', id: 't' + i, track: 1, ...timing,
       text: cut.text, fontSize: cut.fontSize, y: cut.y, color: cut.color});
     cursor += length(cut);
@@ -104,6 +113,8 @@ export function reopen(data) {
     const cut = clip(video.path, frames / fps);
     Object.assign(cut, {start, end: start + Math.round(video.duration * fps), fit: video.fit, muted: !video.volume,
       volume: data.mobile.levels?.[i] ?? (video.volume || 1), fade: !!video.fadeIn});
+    if (video.mask) cut.mask = video.mask;
+    if (video.effect) cut.effect = video.effect;
     if (title) Object.assign(cut, {text: title.text, fontSize: title.fontSize, color: title.color, y: title.y});
     return cut;
   });
