@@ -25,7 +25,22 @@ python3 -B "$S/content_plan.py" --url "$PUBLIC_PRODUCT_URL" --lang en \
   --trends work/trends.json --out marketing/week-02
 ```
 
-Omit `--trends` unless a local recommendations report is available. The planner matches topic words from the passage or section to hashtags in that report, skips low-confidence entries and uses each reference link at most once. It never opens links or copies post captions.
+## Add video examples and compare similar accounts
+
+Use authorised, local data for either type of plan. Both inputs are optional. Without data the brief marks missing references. No video or account is looked up, no caption is copied and no link is checked for live availability.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/content_plan.py" --niche "Home espresso" --trends work/trends.json \
+  --peers "research/peer videos.json" --followers 12000 --out "marketing/coffee review"
+```
+
+- `--trends` reads [recommendations](trends.md). It checks for a value above the reported account median with at least three baseline posts. Low confidence rows are dropped. Older topical links with no measurement fields can fill gaps with an explicit unverified label.
+- `--peers` accepts a JSON array or `items` or `posts` array. Each row needs `handle`, a direct Instagram Reel or TikTok video `url`, integer `followers` and `views`, and `topics` as a list of words or hashtags in `caption`. Supply one current audience size per account and platform. Use a consistent snapshot window and comparable video ages. Repeated links count once. A video qualifies on its own when views exceed the median of at least three other same-topic videos by its creator.
+- Topic matching uses complete words from the supplied topic, product, passage or section. Each link appears at most once. Compare the opening and pacing of the linked example with your own proposed hook before shooting. Verify the match and rights manually.
+- For views, the peer baseline is the median of per-account medians for three or more **other** accounts with at least three same-topic videos each on that platform. Each account counts once. Eligible audiences range from half to twice the reference creator's size. To target your own size, set `--followers` with `--peers`. This also requires the reference account to fit that range. Sparse or zero baselines leave a gap. Historical ratios describe this sample only and do not predict future results.
+
+## Outputs
 
 - `plan.md` gives seven daily concepts, including two hooks, a timed shot list with lines to say or display, a caption, one call to action and a metric. A blank line in a shot leaves room for the demo.
 - `plan.json` maps each day’s `source_id` to an entry in `evidence`. The planner uses up to seven short excerpts, normalises whitespace and repeats excerpts when needed. It keeps quotes in their original language. English and Russian are available for the surrounding copy.
