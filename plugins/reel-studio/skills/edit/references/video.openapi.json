@@ -103,6 +103,39 @@
         }
       }
     },
+    "/v1/budget": {
+      "get": {
+        "operationId": "getBudget",
+        "responses": {
+          "200": {"description": "Session balance in USD cents", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Budget"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos/{id}/budget": {
+      "post": {
+        "operationId": "reserveBudget", "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["reservation", "cents"], "additionalProperties": false,
+          "properties": {
+            "reservation": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
+            "cents": {"type": "integer", "minimum": 1, "maximum": 1000000}
+          }
+        }}}},
+        "responses": {
+          "200": {"description": "Reservation receipt. A repeat has created=false.", "content": {"application/json": {"schema": {
+            "allOf": [{"$ref": "#/components/schemas/Budget"}, {
+              "type": "object", "properties": {
+                "created": {"type": "boolean"}, "id": {"$ref": "#/components/schemas/Id"},
+                "reservation": {"type": "string"}, "cents": {"type": "integer"}
+              }
+            }]
+          }}}},
+          "409": {"$ref": "#/components/responses/Error", "description": "Disabled, price conflict or insufficient balance"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/videos": {
       "post": {
         "parameters": [{"$ref": "#/components/parameters/Idempotency"}],
@@ -278,6 +311,12 @@
       "Id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
       "Selection": {"type": "array", "minItems": 1, "maxItems": 20, "uniqueItems": true,
         "items": {"$ref": "#/components/schemas/Id"}},
+      "Budget": {
+        "type": "object", "properties": {
+          "maxSpendCents": {"type": "integer"}, "reservedCents": {"type": "integer"},
+          "remainingCents": {"type": "integer"}
+        }
+      },
       "Batch": {
         "type": "object", "required": ["jobs"],
         "properties": {"jobs": {"type": "array", "minItems": 1, "maxItems": 20,

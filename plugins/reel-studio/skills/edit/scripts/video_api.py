@@ -33,7 +33,7 @@ TYPES = {
     "audio/mpeg": "mp3", "audio/mp4": "m4a", "application/x-subrip": "srt",
 }
 UPLOAD = re.compile(r"/v1/uploads/([0-9a-f]{32})(?:/(complete|abort|parts/([1-9][0-9]{0,3})))?")
-RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions|/history)?")
+RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions|/history|/budget)?")
 
 
 class Rejected(Exception):
@@ -103,7 +103,7 @@ def auto_versions(base, count, scope, seed):
 
 class VideoServer(ThreadingHTTPServer):
     def __init__(self, output, token, port=0, *, model="", import_hosts=(),
-                 webhook_url=None, webhook_secret=None):
+                 webhook_url=None, webhook_secret=None, max_spend_cents=0):
         if not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", token):
             raise ValueError("Set REEL_API_TOKEN to a random URL-safe token of 32 to 128 characters")
         self.authorization = ("Bearer " + token).encode()
@@ -116,7 +116,8 @@ class VideoServer(ThreadingHTTPServer):
         self.uploads = multipart_upload.UploadStore(self.root / "parts")
         if webhook_url is not None and webhook_secret == token:
             raise ValueError("Use an independent webhook signing secret")
-        self.ops = api_ops.ApiOps(self.root, webhook_url=webhook_url, webhook_secret=webhook_secret)
+        self.ops = api_ops.ApiOps(self.root, webhook_url=webhook_url, webhook_secret=webhook_secret,
+                                  max_spend_cents=max_spend_cents)
         self.media = {}
         self.jobs = {}
         self.projects = {}
@@ -451,6 +452,11 @@ class VideoHandler(render_api.Handler):
             finally:
                 path.unlink(missing_ok=True)
             return self.reply(201, {"id": media})
+        if parent and self.path.endswith("/budget"):
+            with self.server.lock:
+                if parent not in self.server.jobs:
+                    raise Rejected(404, "Unknown video")
+            return self.reply(200, self.server.ops.budget.reserve(parent, data))
         keys = self.headers.get_all("Idempotency-Key", [])
         if len(keys) > 1:
             raise ValueError()
@@ -499,12 +505,14 @@ class VideoHandler(render_api.Handler):
         match = RESOURCE.fullmatch(self.path)
         key, part = match.groups() if match else (None, None)
         try:
+            if self.command == "GET" and self.path == "/v1/budget":
+                return self.reply(200, server.ops.budget.status())
             upload = UPLOAD.fullmatch(self.path)
             if self.command == "GET" and upload and not upload[2]:
                 return self.reply(200, server.uploads.status(upload[1]))
             posts = ("/v1/uploads", "/v1/media", "/v1/media/import",
                      "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
-            if self.command == "POST" and (self.path in posts or part == "/revisions"
+            if self.command == "POST" and (self.path in posts or part in ("/revisions", "/budget")
                                            or upload and upload[2]):
                 if not server.ingest.acquire(blocking=False):
                     raise Rejected(429, "Ingestion busy")
@@ -512,7 +520,7 @@ class VideoHandler(render_api.Handler):
                     return self.post(key, upload)
                 finally:
                     server.ingest.release()
-            if self.command == "GET" and key and part != "/revisions":
+            if self.command == "GET" and key and part not in ("/revisions", "/budget"):
                 return self.get(key, part)
             raise Rejected(404, "Unknown resource")
         except api_ops.Conflict as error:
@@ -538,6 +546,7 @@ def main():
     parser.add_argument("--allow-import-host", action="append", default=[], metavar="HOST",
                         help="Allow link imports from this exact host, repeatable")
     parser.add_argument("--webhook", metavar="URL", help="Optional trusted HTTPS completion receiver")
+    parser.add_argument("--max-spend-cents", type=int, default=0, help="Session generation cap in USD cents")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535")
@@ -546,6 +555,7 @@ def main():
         token = os.environ.pop("REEL_API_TOKEN", "")
         with VideoServer(args.out, token, args.port, model=model,
                          import_hosts=args.allow_import_host, webhook_url=args.webhook,
+                         max_spend_cents=args.max_spend_cents,
                          webhook_secret=os.environ.pop("REEL_WEBHOOK_SECRET", None)) as server:
             print(f"http://127.0.0.1:{server.server_port}/v1", flush=True)
             server.serve_forever()

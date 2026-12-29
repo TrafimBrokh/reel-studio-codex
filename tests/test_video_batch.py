@@ -205,3 +205,16 @@ class VideoBatch(unittest.TestCase):
                 self.assertEqual(poll["notification"], "sent")
                 self.assertEqual(poll["notificationAttempts"], 1)
                 send.assert_called_once_with(dict(id=job["id"], state="done", format="mp4"))
+
+    def test_api_budget(self):
+        job = self.server.create(self.data)
+        endpoint = "/v1/videos/" + job["id"] + "/budget"
+        data = {"reservation": "example", "cents": 52}
+        self.assertEqual(self.call(endpoint, data)[0], 409)
+        self.assertEqual(self.call(endpoint)[0], 404)
+        with api.video_api.VideoServer(self.root / "capped", self.token, max_spend_cents=100) as other:
+            with patch.object(self.server, "ops", other.ops):
+                self.assertTrue(self.call(endpoint, data)[1]["created"])
+                self.assertFalse(self.call(endpoint, data)[1]["created"])
+                self.assertEqual(self.call(endpoint, dict(data, reservation="two"))[0], 409)
+                self.assertEqual(self.call("/v1/budget")[1]["remainingCents"], 48)
