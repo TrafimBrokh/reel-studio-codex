@@ -86,6 +86,10 @@
       <div class="panel" id="order" hidden>
         <div class="row"><button id="left">← Раньше</button><button id="right">Позже →</button></div>
         <div class="row"><button id="copy">Дублировать</button><button id="remove" class="danger">Удалить</button></div>
+        <div class="row">
+          <select id="mask" aria-label="Маска"><option value="">Без маски</option><option value="circle">Круг</option><option value="ellipse">Эллипс</option><option value="rounded">Скруглить</option></select>
+          <select id="effect" aria-label="Эффект"><option value="">Без эффекта</option><option value="mono">Чёрно-белый</option><option value="warm">Тёплый</option><option value="cool">Холодный</option><option value="vivid">Сочный</option><option value="blur">Размытие</option></select>
+        </div>
         <div class="row"><button id="fade">Затемнение по краям клипа</button></div>
       </div>
       <button class="primary" id="export">Экспорт видео</button>

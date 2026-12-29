@@ -46,6 +46,30 @@ export function title(ctx, cut) {
   });
 }
 
+function visualStyle(cut, video, width, height) {
+  const scale = Math.min(width / video.videoWidth, height / video.videoHeight);
+  const w = cut.fit === 'contain' ? video.videoWidth * scale : width;
+  const h = cut.fit === 'contain' ? video.videoHeight * scale : height;
+  const radius = Math.min(w, h);
+  const filters = {mono:'grayscale(1)', warm:'sepia(.25) saturate(1.2)',
+    cool:'hue-rotate(15deg) saturate(1.1)', vivid:'saturate(1.45) contrast(1.1)',
+    blur:'blur(' + (Math.min(width, height) * .012) + 'px)'};
+  return {w, h, radius, filter:filters[cut.effect] || 'none'};
+}
+
+export function previewStyle(video, cut) {
+  video.style.clipPath = video.style.filter = 'none';
+  const width = video.clientWidth, height = video.clientHeight;
+  if (!width || !height || !video.videoWidth || !video.videoHeight || !cut) return;
+  const {w,h,radius,filter} = visualStyle(cut, video, width, height);
+  video.style.filter = filter;
+  const inset = Math.max(0,(height-h)/2) + 'px ' + Math.max(0,(width-w)/2) + 'px';
+  if (cut.mask === 'circle') video.style.clipPath = 'circle(' + radius/2 + 'px)';
+  else if (cut.mask === 'ellipse') video.style.clipPath = 'ellipse(' + w/2 + 'px ' + h/2 + 'px)';
+  else if (cut.mask === 'rounded' || cut.effect === 'blur')
+    video.style.clipPath = 'inset(' + inset + ' round ' + (cut.mask ? radius * .12 : 0) + 'px)';
+}
+
 export function paint(ctx, video, cut, elapsed) {
   const {width, height} = ctx.canvas;
   ctx.globalAlpha = 1;
@@ -55,7 +79,21 @@ export function paint(ctx, video, cut, elapsed) {
   const scale = fit(width / video.videoWidth, height / video.videoHeight);
   const w = video.videoWidth * scale, h = video.videoHeight * scale;
   ctx.globalAlpha = opacity(cut, elapsed);
+  if (cut.mask || cut.effect) {
+    const {w:bw,h:bh,radius,filter} = visualStyle(cut, video, width, height);
+    if ((cut.effect && !('filter' in ctx)) || (cut.mask === 'rounded' && !ctx.roundRect))
+      throw Error('Браузер не записывает это оформление. Снимите эффект или экспортируйте на Mac.');
+    ctx.save();
+    ctx.beginPath();
+    if (cut.mask === 'circle') ctx.arc(width/2,height/2,radius/2,0,Math.PI*2);
+    else if (cut.mask === 'ellipse') ctx.ellipse(width/2,height/2,bw/2,bh/2,0,0,Math.PI*2);
+    else if (cut.mask === 'rounded') ctx.roundRect((width-bw)/2,(height-bh)/2,bw,bh,radius * .12);
+    else ctx.rect((width-bw)/2,(height-bh)/2,bw,bh);
+    ctx.clip();
+    ctx.filter = filter;
+  }
   ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
+  if (cut.mask || cut.effect) ctx.restore();
   title(ctx, cut);
 }
 
