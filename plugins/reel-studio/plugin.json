@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "3.0.0",
-  "description": "Edit multitrack video on macOS with Codex. Match reference pacing, find shots, follow subjects, mix audio, caption speech and export locally. Optional rendering and publishing integrations.",
+  "version": "4.0.0",
+  "description": "Edit local videos with Codex on macOS. Turn a brief into a timeline, choose takes and cutaways, animate layers, mix dialogue, caption speech and export multiple cuts. Includes a browser editor and an optional local HTTP API.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -23,14 +23,17 @@
     "motion-graphics",
     "color-grading",
     "semantic-search",
-    "voiceover"
+    "voiceover",
+    "b-roll",
+    "video-api",
+    "keyframes"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Видеомонтаж по референсу, поиск сцен и субтитры",
-        "longDescription": "Собирает проект на Mac, подбирает дубли, синхронизирует камеры и кадрирует видео по лицу. Добавляет графику, пословные субтитры и звук. Открывает таймлайн в браузере для правок и экспортирует MP4 или WebM. По запросу работает с подключёнными сервисами.",
+        "shortDescription": "Видеомонтаж по описанию, правки в чате и экспорт",
+        "longDescription": "Собирает ролик из твоих файлов, подбирает дубли и перебивки, выделяет важные слова в субтитрах. Открой проект в браузере, чтобы поправить монтаж в чате, записать голос и настроить эффекты. Экспортируй весь ролик или выделенный отрезок в MP4 или WebM.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -38,9 +41,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери вертикальный ролик из моих клипов в ритме референса. Открой таймлайн для правок.",
-          "Синхронизируй камеры по речи, убери шум и выдели слова в субтитрах по мере произнесения.",
-          "Сделай две версии начала ролика и экспортируй обе в MP4 при 25 кадрах в секунду."
+          "Сократи интервью до минуты, сохрани смысл ответов и подбери перебивки из моей папки по тексту речи.",
+          "Возьми темп из первого референса, цвет из второго. Сделай три варианта начала и открой первый в редакторе.",
+          "Выдели ключевые слова в субтитрах, расположи их подальше от лиц и экспортируй первые 15 секунд для проверки."
         ],
         "brandColor": "#027C67"
       }

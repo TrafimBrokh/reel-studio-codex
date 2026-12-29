@@ -13,7 +13,7 @@ python3 -B "$S/studio.py" marketing/reels/intro/project.json --open
 - Drag clips between tracks and drag their edges to trim. Tracks start at 1 on screen and at 0 in JSON. Select a clip before moving it on the canvas. **Параметры** controls position, speed, volume, effects and masks where applicable. Use **Ключ** at the playhead to add a keyframe. Move to a second time and change the transform to animate.
 - Space toggles playback. Left and right move one frame, Shift with an arrow moves one second. S splits, T adds text, Delete removes the selection. Cmd+D duplicates, Cmd+Z undoes, Shift+Cmd+Z redoes. Track locks and undo history apply to the current session.
 - Use **Сохранить** or Cmd+S to write the project. The most recent previous version is in `.reel-studio/<project filename>/previous.json`. If another program changed the project, check both revisions before reopening.
-- **Экспорт** renders the current state to `exports/<timestamp>/`. Save changes separately to update the open project. **Скачать** becomes available on success. Use the [command line](timeline.md) for WebM and dialogue ducking. Browser preview is approximate for fonts, transparency, effects and audio gain above 100%. Check the final export.
+- **Экспорт** renders the current state to `exports/<timestamp>/`. Save changes separately to update the open project. **Скачать** becomes available on success. For WebM use **Экспорт с настройками**. For dialogue ducking use the [command line](timeline.md). Browser preview is approximate for fonts, transparency, effects and audio gain above 100%. Check the final export.
 
 ## More controls
 
@@ -22,3 +22,11 @@ python3 -B "$S/studio.py" marketing/reels/intro/project.json --open
 - Use **Микшер** to rename tracks, group them by name, set levels, mute, solo or hide. Hiding picture and muting sound are independent. In **Звуки**, select a [local effect](sfx.md) to put it at the playhead.
 - Press M to add a marker for a revision or a [sound cue](sound_cue.md). Markers appear in the export report.
 - Open **История версий** to name a snapshot or load an earlier edit. Check it before saving. Cmd+Z undoes the load and Cmd+S saves the new state. Keep source media and [version history](versions.md) together.
+
+## Tools, chat and ranges
+
+Open **Инструменты** with Option+T. Select a clip and position the playhead before opening [**Чат**](tool_chat.md). Try **Приблизь на 20%** and inspect the proposal. Choose **Применить** to edit and Cmd+Z to undo. Typed commands work offline. Free-form model suggestions require local Ollama. Frame sharing is a separate choice.
+
+Set the start with **I** and the end with **O**, Shift-drag the ruler or choose **Отрезок**. Press Esc to clear. Check the highlighted range before a [ripple edit](ripple.md). For a [partial export](export-range.md), open **Инструменты → Проект → Экспорт с настройками** and confirm the times and [encoding settings](export-settings.md). The regular **Экспорт** button always renders the entire timeline.
+
+New video imports start [scene analysis](describe.md) in the background. For clips already in the project use a prepared index. Keep the hidden project folder with generated assets such as recorded audio, vectors and tracked masks.
