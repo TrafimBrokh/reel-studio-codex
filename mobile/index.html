@@ -78,6 +78,7 @@
       <div class="panel" id="mix" hidden>
         <label>Клип <input id="volume" type="range" min="0" max="100"><output id="voiceLevel"></output></label>
         <div class="row"><button id="pickSound">Добавить аудио</button><button id="dropSound" class="danger">Убрать фон</button></div>
+        <div class="row"><button id="voice">Записать озвучку</button><a id="saveBed" hidden>Скачать звук</a></div>
         <div id="bedDetails" hidden>
           <label>Фон <input id="gain" type="range" min="0" max="100"><output id="bedLevel"></output></label>
           <label>Начать звук с <input id="offset" type="range" min="0"><output id="bedTime"></output></label>
@@ -107,6 +108,13 @@
     <button id="openReferences">Референсы</button>
     <button id="reset">Новый монтаж</button>
     <p>На устройстве можно сохранить несколько черновиков вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="voiceDialog" aria-labelledby="voiceHeading">
+    <h2 id="voiceHeading">Озвучка</h2>
+    <p id="voiceStatus" role="status"></p>
+    <p>До 90 секунд. Голос прозвучит с начала монтажа. При сворачивании приложения запись отменится.</p>
+    <button id="voiceDone" class="primary">Остановить и добавить</button>
+    <button id="voiceCancel">Отменить запись</button>
   </dialog>
   <dialog id="drafts" aria-labelledby="draftHeading">
     <div class="row"><h2 id="draftHeading">Мои черновики</h2><button id="closeDrafts" aria-label="Закрыть">×</button></div>

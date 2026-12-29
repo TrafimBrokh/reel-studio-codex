@@ -83,3 +83,4 @@ progress {width:100%;accent-color:var(--mint)}
 #referenceList a {color:var(--mint);padding:10px 0;text-align:center}
 #draftList p {margin:0;text-align:center}
 #draftList button {overflow-wrap:anywhere}
+#saveBed {color:var(--mint);text-align:center;line-height:44px}

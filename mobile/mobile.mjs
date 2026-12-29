@@ -1,3 +1,4 @@
+import {setupVoice} from './voice.mjs';
 import {draftRecord, drafts, resolveFiles} from './drafts.mjs';
 import {setupReferences} from './references.mjs';
 import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
@@ -186,6 +187,11 @@ function inspector() {
   $('volume').value = Math.round(level(cut) * 100);
   $('voiceLevel').textContent = $('volume').value + '%';
   const bed = edit.bed, asset = bed && assets.get(bed.path);
+  $('saveBed').hidden = !asset;
+  if (asset) {
+    $('saveBed').href = asset.url;
+    $('saveBed').download = bed.path;
+  } else $('saveBed').removeAttribute('href');
   $('bedDetails').hidden = $('dropSound').hidden = !bed;
   $('pickSound').textContent = bed ? (asset ? '♫ ' : 'Выбрать ') + bed.path : 'Добавить аудио';
   if (asset && asset.url !== background.src) background.src = asset.url;
@@ -293,7 +299,7 @@ function loadAsset(file, sound = false) {
     probe.src = url;
   });
 }
-async function add(files, sound = false) {
+async function add(files, sound = false, voice = false) {
   let first = edit.cuts.length;
   const missing = new Set(edit.cuts.filter(c => !assets.has(c.path)).map(c => c.path));
   let changed = false;
@@ -316,6 +322,7 @@ async function add(files, sound = false) {
       } else if (sound) {
         beforeEdit();
         edit.bed = {...asset.cut};
+        if (voice) edit.bed.volume = 1;
       } else {
         if (!changed && edit.cuts.length) beforeEdit();
         dirty = true;
@@ -657,6 +664,7 @@ for (const button of $$('[data-restore]')) button.onclick = () => {
 };
 refresh();
 setupReferences(add);
+setupVoice(stop, add, () => edit.bed, notice);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() =>
     notice('Офлайн-режим недоступен. Откройте приложение по HTTPS или на localhost.'));
