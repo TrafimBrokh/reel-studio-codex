@@ -8,18 +8,15 @@ import sys
 import threading
 import time
 
+from api_budget import Conflict, GenerationBudget
 from api_notifications import Outbox, Receiver
 
 DAY = 24 * 60 * 60
 
 
-class Conflict(ValueError):
-    """The client reused an identifier for incompatible work."""
-
-
 class ApiOps:
-    def __init__(self, root, *, webhook_url=None, webhook_secret=None):
-        self.root = root
+    def __init__(self, root, *, webhook_url=None, webhook_secret=None, max_spend_cents=0):
+        self.budget = GenerationBudget(root, max_spend_cents)
         self._changed = threading.Condition()
         self._pending = {}
         self._accepted = {}
