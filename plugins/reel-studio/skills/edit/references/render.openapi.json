@@ -1,0 +1,189 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Reel Studio Render API",
+    "version": "1.0.0",
+    "description": "Submit registered timelines and download exports. Use a server-side client without Origin headers. A session supports up to 8 outstanding jobs and 128 total jobs."
+  },
+  "servers": [{"url": "http://127.0.0.1:8765", "description": "Default local renderer"}],
+  "security": [{"sessionToken": []}],
+  "paths": {
+    "/v1/projects": {
+      "get": {
+        "operationId": "listProjects",
+        "summary": "List project aliases in this session",
+        "responses": {
+          "200": {
+            "description": "Sorted aliases",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["projects"],
+                  "properties": {
+                    "projects": {"type": "array", "items": {"$ref": "#/components/schemas/Alias"}}
+                  }
+                }
+              }
+            }
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"}
+        }
+      }
+    },
+    "/v1/jobs": {
+      "post": {
+        "operationId": "submitJob",
+        "summary": "Enqueue a new export",
+        "description": "Each accepted request creates a new job. Send a fixed Content-Length between 1 and 4096 bytes without Transfer-Encoding.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/Submission"},
+              "example": {"project": "intro", "format": "mp4", "size": "720x1280", "duck": true}
+            }
+          }
+        },
+        "responses": {
+          "202": {"$ref": "#/components/responses/Status"},
+          "400": {"$ref": "#/components/responses/Error", "description": "Invalid length, JSON, alias or export options"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "415": {"$ref": "#/components/responses/Error", "description": "Expected application/json"},
+          "429": {"$ref": "#/components/responses/Error", "description": "Queue or session capacity reached"}
+        }
+      }
+    },
+    "/v1/jobs/{id}": {
+      "get": {
+        "operationId": "getJob",
+        "summary": "Poll the current state of a render",
+        "parameters": [{"$ref": "#/components/parameters/JobId"}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/Status"},
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/Error", "description": "Unknown job"}
+        }
+      }
+    },
+    "/v1/jobs/{id}/result": {
+      "get": {
+        "operationId": "downloadResult",
+        "summary": "Download the completed video",
+        "parameters": [{"$ref": "#/components/parameters/JobId"}],
+        "responses": {
+          "200": {
+            "description": "Raw video bytes in the requested format",
+            "content": {"video/mp4": {}, "video/webm": {}}
+          },
+          "401": {"$ref": "#/components/responses/Unauthorized"},
+          "403": {"$ref": "#/components/responses/Forbidden"},
+          "404": {"$ref": "#/components/responses/Error", "description": "Unknown job or missing file"},
+          "409": {"$ref": "#/components/responses/Error", "description": "Job has no completed export"}
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "renderFinished": {
+      "post": {
+        "operationId": "receiveRenderEvent",
+        "summary": "Receive one signed terminal event when hooks.py is enabled",
+        "description": "Verify the signature over the ASCII timestamp, a dot and the exact request bytes with the separate webhook secret. Deduplicate events by job ID.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Reel-Timestamp", "in": "header", "required": true,
+            "description": "Unix time in seconds",
+            "schema": {"type": "string", "pattern": "^[0-9]+$"}
+          },
+          {
+            "name": "X-Reel-Signature", "in": "header", "required": true,
+            "description": "HMAC-SHA256 with a sha256= prefix",
+            "schema": {"type": "string", "pattern": "^sha256=[0-9a-f]{64}$"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Event"}}}
+        },
+        "responses": {"2XX": {"description": "Receiver acknowledged the event"}}
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"sessionToken": {"type": "http", "scheme": "bearer"}},
+    "parameters": {
+      "JobId": {"in": "path", "name": "id", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}
+    },
+    "responses": {
+      "Status": {
+        "description": "Job snapshot",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Job"}}}
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid bearer token",
+        "headers": {"WWW-Authenticate": {"schema": {"type": "string", "const": "Bearer"}}},
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Forbidden": {
+        "description": "Unexpected Host or Origin header",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      },
+      "Error": {
+        "description": "Request failed",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}
+      }
+    },
+    "schemas": {
+      "Id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+      "Alias": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$"},
+      "Format": {"type": "string", "enum": ["mp4", "webm"]},
+      "Submission": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project"],
+        "properties": {
+          "project": {"$ref": "#/components/schemas/Alias"},
+          "format": {"$ref": "#/components/schemas/Format", "default": "mp4"},
+          "duck": {"type": "boolean", "default": false},
+          "size": {
+            "description": "Even width and height in pixels, each from 64 to 4096. Omit for the project size.",
+            "type": ["string", "null"],
+            "pattern": "^(?:0{0,2}(?:6[468]|[7-9][02468])|0?[1-9][0-9][02468]|[1-3][0-9]{2}[02468]|40(?:[0-8][02468]|9[0246]))x(?:0{0,2}(?:6[468]|[7-9][02468])|0?[1-9][0-9][02468]|[1-3][0-9]{2}[02468]|40(?:[0-8][02468]|9[0246]))$"
+          }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "required": ["id", "format", "state", "progress"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "format": {"$ref": "#/components/schemas/Format"},
+          "state": {"type": "string", "enum": ["queued", "running", "done", "error"]},
+          "progress": {"type": "number", "minimum": 0, "maximum": 1},
+          "result": {"type": "string", "pattern": "^/v1/jobs/[0-9a-f]{32}/result$", "description": "Only present after success"},
+          "notification": {"type": "string", "enum": ["pending", "sent", "failed"], "description": "Only present for terminal jobs with notifications enabled"}
+        }
+      },
+      "Event": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["event", "id", "format"],
+        "properties": {
+          "event": {"type": "string", "enum": ["render.done", "render.error"]},
+          "id": {"$ref": "#/components/schemas/Id"},
+          "format": {"$ref": "#/components/schemas/Format"}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {"error": {"type": "string"}}
+      }
+    }
+  }
+}
