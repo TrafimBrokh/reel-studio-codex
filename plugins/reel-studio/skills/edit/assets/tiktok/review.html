@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reel Studio · Review TikTok post</title>
+<style>
+  :root {color-scheme: dark; font: 16px/1.5 system-ui,sans-serif; background:#10141c; color:#f3f6fa}
+  body {margin:0 auto;width:min(960px,92%)}
+  main {display:grid;grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap:2.5rem}
+  video {width:100%;max-height:80vh;background:black;border-radius:.9em}
+  @media(min-width: 760px){video{position:sticky;top:2rem}}
+  @media(max-width: 759px){main{grid-template-columns:1fr;gap:1em} video{max-height:45vh}}
+  header {padding:2rem 0 1rem}
+  h1 {margin:0;font-size:1.75rem}
+  form {padding-bottom:3rem}
+  label {display:block;margin:.65em 0}
+  input {accent-color:#6ce4c5}
+  textarea,select,button {border-radius:.5em;border:1px solid #525b6a;padding:.7em;font:inherit;width:100%;box-sizing:border-box}
+  textarea,select {background:#1b222e}
+  button {background:#6ce4c5;color:#0b211d;border:0;font-weight:700;cursor:pointer}
+  button:disabled,label:has(input:disabled){opacity:.5;cursor:default}
+  a,strong {color:#81eccf}
+  p {color:#c3cbda}
+  fieldset {border:1px solid #525b6a;border-radius:.6em;margin:.9em 0}
+  [hidden] {display:none!important}
+</style>
+<header>Reel Studio · TikTok
+<h1>$nickname <strong>@$username</strong></h1></header>
+<main>
+<section><video controls playsinline src="./preview"></video><p>$filename · $duration s</p></section>
+<form method="post" action="./publish" autocomplete="off">
+<label>Caption<textarea rows="3" maxlength="2200" name="title">$title</textarea></label>
+<label>Who can see this video?
+<select name="privacy" required><option value="" selected disabled>Choose an audience</option>$options</select></label>
+<fieldset><legend>Allow</legend>$interactions</fieldset>
+<label><input name="aigc" type="checkbox"> Label as AI-generated</label>
+<label><input name="commercial" type="checkbox"> Disclose commercial content</label>
+<fieldset id="brands" hidden>
+<legend>Choose at least one</legend>
+<label><input name="own" type="checkbox"> Your brand</label>
+<label><input name="partner" type="checkbox"> Branded content</label>
+<p>Paid partnerships require visibility to friends or the public.</p>
+<div aria-live="polite" id="disclosure"></div>
+</fieldset>
+<p>Publishing sends the complete video and the selected settings to TikTok. Processing may take a few minutes before it appears on your profile.</p>
+<p>By posting, you agree to TikTok's
+<span id="policy" hidden><a href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noopener noreferrer">Branded Content Policy</a> and </span>
+<a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener noreferrer">Music Usage Confirmation</a>.</p>
+<label><input name="consent" type="checkbox" required> I reviewed this video and authorize this post to @$username.</label>
+<button disabled>Post to TikTok</button>
+</form>
+</main>
+<script src="./review.js"></script>
+</html>
