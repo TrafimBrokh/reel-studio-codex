@@ -39,6 +39,20 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root/"plan/timing.json").read_text())["duration"],.96)
         self.command("prepare","--prompt","x","--out","plan",succeeds=False)
 
+    def test_silent_preview_respects_solo_and_mute(self):
+        subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","anoisesrc=d=1:r=48000:seed=9",
+                        str(self.root/"bed.wav")],check=True)
+        data = json.loads(self.project.read_text())
+        data["clips"].append(dict(track=1, id="guide", kind="audio", path="bed.wav",
+                                  at=0, duration=.96))
+        data["trackSettings"] = {"1": {"solo": True, "mute": True}}
+        self.project.write_text(json.dumps(data))
+        self.command("apply","bed.wav","--out","silent","--preview")
+        with wave.open(str(self.root/"silent/mix.wav")) as audio:
+            self.assertEqual((audio.getnchannels(), audio.getframerate(), audio.getnframes()),
+                             (2, 48000, 46080))
+            self.assertFalse(any(audio.readframes(46080)))
+
     def test_apply_and_mix(self):
         subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","anoisesrc=d=0.3:r=48000:seed=9",
                         str(self.root/"bed.wav")],check=True)
