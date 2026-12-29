@@ -100,7 +100,7 @@ function choose(id){
 async function save(){
   if(!project||saving)return;
   saving=true;buttons();const json=snapshot();
-  try{await request("save",project);saved=json;toast("Проект сохранён");}
+  try{await request("save",project);saved=json;window.dispatchEvent(new CustomEvent("reel:saved",{detail:json}));toast("Проект сохранён");}
   catch(e){toast(e.message,true);}
   finally{saving=false;buttons();}
 }
@@ -318,8 +318,9 @@ function nextLayer(){
   for(let n=project.clips.length?topTrack()+1:0;n<=31;n++)if(!locked.has(n))return n;
   return project.clips.find(c=>!locked.has(c.track))?.track??0;
 }
-function add(c){
+function add(c,duplicate=false){
   if(locked.has(c.track))return toast("Дорожка заблокирована");
+  if(!duplicate)window.dispatchEvent(new CustomEvent("reel:new-clip",{detail:c}));
   edit(()=>{selected=c.id;project.clips.push(c);position=c.at;});
   $("tracks").scrollTop=0;
 }
@@ -453,7 +454,7 @@ $("split").onclick=()=>edit(()=>{
   left.fadeOut=0;right.fadeIn=0;
   right.id=uid();selected=right.id;project.clips.splice(project.clips.indexOf(c),1,left,right);
 });
-$("duplicate").onclick=()=>{const c=current();if(c)add({...structuredClone(c),id:uid(),at:c.at+c.duration});};
+$("duplicate").onclick=()=>{const c=current();if(c)add({...structuredClone(c),id:uid(),at:c.at+c.duration},true);};
 $("delete").onclick=()=>{if(movable())edit(()=>{project.clips=project.clips.filter(c=>c.id!==selected);selected=null;});};
 $("addText").onclick=()=>{
   const at=snapTime(position);
