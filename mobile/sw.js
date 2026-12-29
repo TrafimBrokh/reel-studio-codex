@@ -1,7 +1,7 @@
 // Cache only this version of the application shell. Never cache user media or unrelated pages.
 const prefix = 'reel-mobile:' + self.registration.scope + ':';
-const cache = prefix + '1';
-const shell = ['./','index.html','mobile.css','mobile.mjs','model.mjs','app.webmanifest',
+const cache = prefix + '2';
+const shell = ['./','index.html','mobile.css','mobile.mjs','model.mjs','movie.mjs','app.webmanifest',
   'coast.svg','icon-192.png','icon-512.png'].map(file => new URL(file, self.registration.scope).href);
 
 self.addEventListener('install', event => {

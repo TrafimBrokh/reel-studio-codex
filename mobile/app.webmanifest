@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Reel Studio",
   "short_name": "Reel Studio",
-  "description": "Соберите короткий ролик на телефоне и перенесите монтаж на Mac.",
+  "description": "Смонтируйте ролик со звуком и титрами и сохраните видео на телефоне.",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
