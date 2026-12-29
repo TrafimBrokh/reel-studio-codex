@@ -1,3 +1,4 @@
+import {setupReferences} from './references.mjs';
 import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
 import {mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
 
@@ -597,6 +598,7 @@ for (const button of $$('[data-restore]')) button.onclick = async () => {
   finally { document.body.inert = false; }
 };
 refresh();
+setupReferences(add);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() =>
     notice('Офлайн-режим недоступен. Откройте приложение по HTTPS или на localhost.'));
