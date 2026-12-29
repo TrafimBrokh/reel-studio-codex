@@ -1,0 +1,300 @@
+"""Create editable videos from uploaded media and RU/EN briefs on loopback."""
+import argparse
+import copy
+import json
+import os
+import re
+import secrets
+import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import director
+import markup
+import project
+import render_api
+import timeline
+from captions import read_srt
+from reel import dimensions
+
+MIB = 1024 * 1024
+TYPES = {
+    "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
+    "image/png": "png", "image/jpeg": "jpg", "audio/wav": "wav",
+    "audio/mpeg": "mp3", "audio/mp4": "m4a", "application/x-subrip": "srt",
+}
+RESOURCE = re.compile(r"/v1/videos/([0-9a-f]{32})(/project|/result|/revisions)?")
+
+
+class Rejected(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def inspect_upload(path):
+    if path.suffix == ".srt":
+        if any(i > 512 or not text or len(text) > 2000
+               for i, (_, _, text) in enumerate(read_srt(path), 1)):
+            raise ValueError()
+        return
+    # Reject playlists, manifests and disguised text before any media decoding.
+    with path.open("rb") as stream:
+        head = stream.read(12)
+    ext = path.suffix[1:]
+    if not {
+        "mp4": head[4:8] == b"ftyp", "mov": head[4:8] in (b"ftyp", b"moov", b"mdat"),
+        "m4a": head[4:8] == b"ftyp", "webm": head.startswith(b"\x1aE\xdf\xa3"),
+        "png": head.startswith(b"\x89PNG\r\n\x1a\n"), "jpg": head.startswith(b"\xff\xd8\xff"),
+        "wav": head.startswith(b"RIFF") and head[8:] == b"WAVE",
+        "mp3": head.startswith(b"ID3") or int.from_bytes(head[:2], "big") & 0xffe0 == 0xffe0,
+    }[ext]:
+        raise ValueError()
+    info = project.media_info(path)  # ffprobe with file-only protocol and demuxer allowlists.
+    if info["duration"] > 3600 or max(info["width"], info["height"]) > 8192:
+        raise ValueError()
+
+
+class VideoServer(ThreadingHTTPServer):
+    def __init__(self, output, token, port=0, *, model=""):
+        if not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", token):
+            raise ValueError("Set REEL_API_TOKEN to a random URL-safe token of 32 to 128 characters")
+        self.authorization = ("Bearer " + token).encode()
+        self.model = model
+        root = Path(output).expanduser()
+        root.mkdir(mode=0o700, parents=True, exist_ok=False)
+        self.root = root.resolve()
+        (self.root / "media").mkdir()
+        self.media = {}
+        self.jobs = {}
+        self.projects = {}
+        self.lock = threading.Lock()
+        self.ingest = threading.BoundedSemaphore(2)
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        super().__init__(("127.0.0.1", port), VideoHandler)
+
+    def server_close(self):
+        super().server_close()
+        self.worker.shutdown(wait=True)
+
+    def upload(self, stream, length, ext):
+        key = secrets.token_hex(16)
+        path = self.root / "media" / (key + "." + ext)
+        if path.parent.is_symlink() or self.root.is_symlink():
+            raise ValueError()
+        with path.open("xb") as target:
+            try:
+                while length:
+                    chunk = stream.read(min(length, MIB))
+                    if not chunk:
+                        raise ValueError()
+                    target.write(chunk)
+                    length -= len(chunk)
+                target.flush()
+                inspect_upload(path)
+                with self.lock:
+                    if len(self.media) >= 64:
+                        raise Rejected(429, "Upload limit reached")
+                    self.media[key] = path
+            except Exception:
+                path.unlink(missing_ok=True)
+                raise
+        return {"id": key}
+
+    def create(self, data, parent=None):
+        if not isinstance(data, dict):
+            raise ValueError()
+        if parent:
+            if set(data) != {"notes"}:
+                raise ValueError()
+            with self.lock:
+                if parent not in self.projects:
+                    raise Rejected(404, "Unknown video")
+                original, files = self.projects[parent]
+                fmt = self.jobs[parent]["format"]
+            self.check_media(files)
+            edit = markup.revise(original, data["notes"])
+        else:
+            if set(data) - {"media", "prompt", "size", "format"}:
+                raise ValueError()
+            ids = data["media"]
+            fmt = data.get("format", "mp4")
+            if (not isinstance(ids, list) or not 1 <= len(ids) <= 16
+                    or fmt not in ("mp4", "webm")):
+                raise ValueError()
+            with self.lock:
+                files = tuple(self.media[i] for i in ids)
+            self.check_media(files)
+            prompt = project.string(data["prompt"], 2000, "prompt")
+            edit = director.plan(prompt, list(files), model=self.model)
+            if "size" in data:
+                size = project.string(data["size"], 9, "size")
+                if not re.fullmatch("[0-9]{2,4}x[0-9]{2,4}", size):
+                    raise ValueError()
+                w, h = dimensions({}, size)
+                factor = min(w / edit["width"], h / edit["height"])
+                for clip in edit["clips"]:
+                    if clip["kind"] == "text":
+                        clip["fontSize"] = min(1200, max(1, round(clip.get("fontSize", 64) * factor)))
+                edit.update(width=w, height=h)
+        # Only the selected, server-owned absolute media filenames may enter validation.
+        allowed = {str(file) for file in files if file.suffix != ".srt"}
+        for clip in edit["clips"]:
+            if clip["kind"] != "text" and clip["path"] not in allowed:
+                raise ValueError()
+        edit = project.validate(edit, self.root)
+        if (len(edit["clips"]) > 512 or
+                max(c["at"] + c["duration"] for c in edit["clips"]) > 600 + 1e-9):
+            raise ValueError()
+        saved = project.portable(edit, self.root)
+        with self.lock:
+            busy = sum(j["state"] in ("queued", "running") for j in self.jobs.values())
+            if busy >= 8 or len(self.jobs) >= 128:
+                raise Rejected(429, "Queue or session capacity reached")
+            key = secrets.token_hex(16)
+            job = dict(id=key, state="queued", format=fmt, progress=0, project=f"/v1/videos/{key}/project")
+            if parent:
+                job["parent"] = parent
+            with (self.root / (key + ".json")).open("x", encoding="utf-8") as handle:
+                json.dump(saved, handle, ensure_ascii=False, indent=2)
+            self.projects[key] = edit, files
+            self.jobs[key] = job
+            self.worker.submit(self.render, key, fmt)
+            return job.copy()
+
+    def check_media(self, files):
+        if any(p.is_symlink() or p.parent.is_symlink() or self.root.is_symlink()
+               or not p.is_file() for p in files):
+            raise ValueError("An uploaded source is missing or no longer a regular session file")
+
+    def update(self, key, **values):
+        with self.lock:
+            self.jobs[key].update(values)
+
+    def render(self, key, fmt):
+        self.update(key, state="running")
+        try:
+            edit, files = self.projects[key]
+            self.check_media(files)
+            timeline.render(copy.deepcopy(edit), self.root, self.root / key, fmt=fmt,
+                            progress=lambda p: self.update(key, progress=round(p, 3)))
+        except Exception as error:
+            try:
+                with (self.root / (key + ".log")).open("x", encoding="utf-8") as handle:
+                    handle.write(str(error))
+            except OSError:
+                pass
+            self.update(key, state="error")
+        else:
+            self.update(key, state="done", progress=1, result=f"/v1/videos/{key}/result")
+
+
+class VideoHandler(render_api.Handler):
+    def length(self, maximum):
+        lengths = self.headers.get_all("Content-Length", [])
+        if ("Transfer-Encoding" in self.headers or len(lengths) != 1
+                or not re.fullmatch("[0-9]{1,10}", lengths[0]) or int(lengths[0]) < 1):
+            raise Rejected(400, "Expected a fixed positive Content-Length")
+        if int(lengths[0]) > maximum:
+            raise Rejected(413, "Request too large")
+        return int(lengths[0])
+
+    def post(self, parent):
+        kind = self.headers.get_content_type()
+        if len(self.headers.get_all("Content-Type", [])) != 1:
+            raise Rejected(415, "Expected one Content-Type")
+        if self.path == "/v1/media":
+            if kind not in TYPES:
+                raise Rejected(415, "Unsupported media type")
+            length = self.length(MIB if TYPES[kind] == "srt" else 512 * MIB)
+            return self.reply(201, self.server.upload(self.rfile, length, TYPES[kind]))
+        if kind != "application/json":
+            raise Rejected(415, "Expected JSON")
+        length = self.length(9 * MIB if parent else 16384)
+        raw = self.rfile.read(length)
+        if len(raw) != length:
+            raise ValueError()
+        data = json.loads(raw.decode("utf-8"))
+        self.reply(202, self.server.create(data, parent))
+
+    def get(self, key, part):
+        server = self.server
+        with server.lock:
+            if key not in server.jobs:
+                raise Rejected(404, "Unknown video")
+            job = server.jobs[key].copy()
+            edit, files = server.projects[key]
+        if part is None:
+            return self.reply(200, job)
+        if part == "/project":
+            server.check_media(files)
+            return self.reply(200, project.portable(edit, server.root))
+        if job["state"] != "done":
+            raise Rejected(409, "No completed export")
+        path = server.root / key / ("export." + job["format"])
+        if server.root.is_symlink() or path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+            raise Rejected(404, "Missing export")
+        with path.open("rb") as stream:
+            self.headers_for(200, "video/" + job["format"], os.fstat(stream.fileno()).st_size)
+            shutil.copyfileobj(stream, self.wfile)
+
+    def route(self):
+        server = self.server
+        hosts = (f"127.0.0.1:{server.server_port}", f"localhost:{server.server_port}")
+        if (len(self.headers.get_all("Host", [])) != 1 or self.headers["Host"] not in hosts
+                or "Origin" in self.headers):
+            return self.reply(403, {"error": "Use a local API client"})
+        credentials = self.headers.get_all("Authorization", [])
+        if len(credentials) != 1 or not secrets.compare_digest(
+                credentials[0].encode("latin-1"), server.authorization):
+            return self.reply(401, {"error": "Unauthorized"})
+        match = RESOURCE.fullmatch(self.path)
+        key, part = match.groups() if match else (None, None)
+        try:
+            if self.command == "POST" and (self.path in ("/v1/media", "/v1/videos") or part == "/revisions"):
+                if not server.ingest.acquire(blocking=False):
+                    raise Rejected(429, "Ingestion busy")
+                try:
+                    return self.post(key)
+                finally:
+                    server.ingest.release()
+            if self.command == "GET" and key and part != "/revisions":
+                return self.get(key, part)
+            raise Rejected(404, "Unknown resource")
+        except Rejected as error:
+            self.reply(error.status, {"error": str(error)})
+        except (ValueError, KeyError, TypeError, RecursionError, OverflowError):
+            message = ("Invalid media or subtitle file" if self.path == "/v1/media" else
+                       "Invalid markup notes or source" if part == "/revisions" else
+                       "Invalid media selection or brief")
+            self.reply(400, {"error": message})
+        except (ConnectionError, TimeoutError):
+            raise
+        except Exception:
+            self.reply(500, {"error": "Local processing failed"})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True, help="New private session directory")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--offline", action="store_true", help="Ignore REEL_DIRECTOR_MODEL")
+    args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error("Choose a port from 0 to 65535")
+    try:
+        model = "" if args.offline else os.environ.get("REEL_DIRECTOR_MODEL", "")
+        token = os.environ.pop("REEL_API_TOKEN", "")
+        with VideoServer(args.out, token, args.port, model=model) as server:
+            print(f"http://127.0.0.1:{server.server_port}/v1", flush=True)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()

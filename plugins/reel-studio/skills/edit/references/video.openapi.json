@@ -1,0 +1,178 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Reel Studio Video API",
+    "version": "1.0.0",
+    "description": "Create editable cuts from uploads. Use a local client with no Origin header. Send fixed Content-Length for every POST. All resources are scoped to one server session."
+  },
+  "servers": [{"url": "http://127.0.0.1:8766"}],
+  "security": [{"bearer": []}],
+  "paths": {
+    "/v1/media": {
+      "post": {
+        "operationId": "uploadMedia",
+        "summary": "Upload one raw source file up to 512 MiB or one UTF-8 SRT up to 1 MiB",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "video/mp4": {}, "video/quicktime": {}, "video/webm": {},
+            "image/png": {}, "image/jpeg": {}, "audio/wav": {},
+            "audio/mpeg": {}, "audio/mp4": {}, "application/x-subrip": {}
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "A media ID for future requests",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["id"], "properties": {"id": {"$ref": "#/components/schemas/Id"}}
+            }}}
+          },
+          "400": {"$ref": "#/components/responses/Error", "description": "Invalid file or body length"},
+          "413": {"$ref": "#/components/responses/Error", "description": "Request too large"},
+          "415": {"$ref": "#/components/responses/Error", "description": "Unsupported media type"},
+          "429": {"$ref": "#/components/responses/Error", "description": "Upload capacity reached"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos": {
+      "post": {
+        "operationId": "createVideo",
+        "summary": "Plan a cut from uploaded media and a Russian or English prompt, then enqueue rendering",
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {
+            "schema": {"$ref": "#/components/schemas/Brief"},
+            "example": {"media": ["00112233445566778899aabbccddeeff"], "prompt": "Square reel, 1 second, title \"Hello\", mute", "size": "720x720"}
+          }}
+        },
+        "responses": {
+          "202": {"$ref": "#/components/responses/Job"},
+          "400": {"$ref": "#/components/responses/Error", "description": "Invalid brief or media selection"},
+          "429": {"$ref": "#/components/responses/Error", "description": "Server busy or session capacity reached"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos/{id}": {
+      "get": {
+        "operationId": "getVideo",
+        "summary": "Poll until done or error",
+        "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "responses": {
+          "200": {"$ref": "#/components/responses/Job"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos/{id}/project": {
+      "get": {
+        "operationId": "getProject",
+        "summary": "Download the editable timeline with relative media paths",
+        "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "responses": {
+          "200": {
+            "description": "Reel Studio v2 project relative to the output directory",
+            "content": {"application/json": {"schema": {
+              "type": "object", "required": ["version", "width", "height", "fps", "clips"],
+              "properties": {
+                "version": {"const": 2}, "width": {"type": "integer"}, "height": {"type": "integer"},
+                "fps": {"type": "integer"}, "clips": {"type": "array", "items": {"type": "object"}}
+              }
+            }}}
+          },
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos/{id}/revisions": {
+      "post": {
+        "operationId": "reviseVideo",
+        "summary": "Create a separate editable render from marked screenshots and prompts",
+        "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {
+            "type": "object", "required": ["notes"], "additionalProperties": false,
+            "properties": {"notes": {
+              "type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/components/schemas/Note"}
+            }}
+          }}}
+        },
+        "responses": {
+          "202": {"$ref": "#/components/responses/Job"},
+          "400": {"$ref": "#/components/responses/Error", "description": "Invalid notes or screenshot"},
+          "404": {"$ref": "#/components/responses/Error", "description": "Unknown parent"},
+          "429": {"$ref": "#/components/responses/Error", "description": "Server busy or session capacity reached"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
+    "/v1/videos/{id}/result": {
+      "get": {
+        "operationId": "downloadVideo",
+        "summary": "Download the completed export",
+        "parameters": [{"$ref": "#/components/parameters/VideoId"}],
+        "responses": {
+          "200": {"description": "Rendered bytes", "content": {"video/mp4": {}, "video/webm": {}}},
+          "409": {"$ref": "#/components/responses/Error", "description": "No completed export"},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
+    "parameters": {
+      "VideoId": {"name": "id", "in": "path", "required": true, "schema": {"$ref": "#/components/schemas/Id"}}
+    },
+    "schemas": {
+      "Id": {"type": "string", "pattern": "^[a-f0-9]{32}$"},
+      "Brief": {
+        "type": "object", "required": ["media", "prompt"], "additionalProperties": false,
+        "properties": {
+          "media": {"type": "array", "minItems": 1, "maxItems": 16, "items": {"$ref": "#/components/schemas/Id"}},
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "format": {"type": "string", "enum": ["mp4", "webm"], "default": "mp4"},
+          "size": {"type": "string", "pattern": "^[0-9]{2,4}x[0-9]{2,4}$", "description": "Optional override. Use even dimensions from 64 to 4096 pixels per side."}
+        }
+      },
+      "Note": {
+        "type": "object", "required": ["screenshot", "prompt"], "additionalProperties": false,
+        "properties": {
+          "screenshot": {"type": "string", "contentEncoding": "base64", "description": "PNG or JPEG of the full canvas with one marked region"},
+          "clean": {"type": "string", "contentEncoding": "base64", "description": "Matching unmarked frame"},
+          "color": {"type": "string", "pattern": "^#[a-fA-F0-9]{6}$"},
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 500},
+          "clip": {"type": "string", "minLength": 1, "maxLength": 128},
+          "at": {"type": "number", "minimum": 0, "default": 0},
+          "duration": {"type": "number", "exclusiveMinimum": 0, "description": "For added text and blur only"}
+        }
+      },
+      "Status": {
+        "type": "object", "required": ["id", "state", "progress", "format", "project"],
+        "properties": {
+          "id": {"$ref": "#/components/schemas/Id"},
+          "parent": {"$ref": "#/components/schemas/Id"},
+          "state": {"type": "string", "enum": ["queued", "running", "done", "error"]},
+          "progress": {"type": "number", "minimum": 0, "maximum": 1},
+          "format": {"type": "string", "enum": ["mp4", "webm"]},
+          "project": {"type": "string", "format": "uri-reference"},
+          "result": {"type": "string", "format": "uri-reference"}
+        }
+      }
+    },
+    "responses": {
+      "Job": {
+        "description": "Video status and resource paths",
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Status"}}}
+      },
+      "Error": {
+        "description": "Request failed. HTTP 401 requires a bearer token, 403 requires a local client and 404 indicates an unknown resource.",
+        "content": {"application/json": {"schema": {
+          "type": "object", "required": ["error"], "properties": {"error": {"type": "string"}}
+        }}}
+      }
+    }
+  }
+}
