@@ -34,3 +34,8 @@ the player. Masks do not follow motion and blur or mosaic may leave details visi
 after microphone permission. Recording starts at the selected timeline offset with
 playback paused. Adjust the offset and level of each layer. Layers stay at absolute
 timeline times when cuts move. Material after the video ends is excluded.
+
+Текст adds an editable title at the current playback time. Adjust text (up to 140
+characters), timing, size and vertical position. Swipe an entry to delete it.
+The player and MP4 both use the same burned-in cards. Titles stay at absolute
+timeline times and overlapping cards may obscure each other.

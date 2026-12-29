@@ -45,7 +45,8 @@ struct Movie {
             try footage.insertTimeRange(range, of: video, at: cursor)
             let span = CMTimeRange(start: cursor, duration: range.duration)
             let transform = try await video.load(.preferredTransform)
-            cuts.append(Cut(timeRange: span, trackID: footage.trackID, transform: transform, clip: clip))
+            cuts.append(Cut(timeRange: span, trackID: footage.trackID, transform: transform,
+                            clip: clip, titles: timeline.titles ?? []))
             if let audio = try await source.loadTracks(withMediaType: .audio).first {
                 let overlap = range.intersection(try await audio.load(.timeRange))
                 if !overlap.isEmpty {

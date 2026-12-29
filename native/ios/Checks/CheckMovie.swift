@@ -24,11 +24,15 @@ struct CheckMovie {
         precondition((try? store.url(for: "../test movie.mp4")) == nil)
         let layer = try await AudioLayer.load(name, voice: false, offset: 0.3, store: store)
         timeline.audio = [layer]
+        let caption = Title(text: "Тест • Reel Studio", start: 0.45, end: 0.75, y: 0.5)
+        timeline.titles = [caption]
         try store.save(timeline)
         let saved = try store.load()
         precondition(saved == timeline)
         let movie = try await Movie.make(saved, store: store)
         precondition(movie.picture.instructions.count == 2)
+        precondition((movie.picture.instructions[0] as? Cut)?.titles == [])
+        precondition((movie.picture.instructions[1] as? Cut)?.titles == [caption])
         precondition(movie.mix.inputParameters.count == 2)
         let tracks = try await movie.asset.loadTracks(withMediaType: .audio)
         let extra = try await tracks.last!.load(.timeRange)
