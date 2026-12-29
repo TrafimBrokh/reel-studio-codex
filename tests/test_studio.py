@@ -89,6 +89,15 @@ class Editor(unittest.TestCase):
         self.call("api/save", self.project, expected=400)
         self.assertEqual(self.file.read_bytes(), original)
 
+    def test_history(self):
+        item = self.call("api/snapshot", {"name": "First"})
+        self.assertEqual(self.call("api/versions")[0]["id"], item["id"])
+        self.call("api/save", dict(self.project, name="Second"))
+        self.assertEqual(len(self.call("api/versions")), 2)
+        self.assertEqual(self.call("api/restore", {"id": item["id"]}), self.project)
+        self.assertEqual(json.loads(self.file.read_bytes())["name"], "Second")
+        self.call("api/restore", {"id": "../"}, expected=400)
+
     def test_import_and_render(self):
         clip = self.call("api/import?name=new.mp4", self.media.read_bytes())["asset"]
         self.assertEqual(clip["kind"], "video")

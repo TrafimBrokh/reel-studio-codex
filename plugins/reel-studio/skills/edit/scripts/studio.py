@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import timeline
+import versions
 from project import MEDIA, media_info, validate
 from scenes import related, words
 
@@ -200,6 +201,7 @@ class Project:
             if self.path.is_symlink() or self.path.read_bytes() != self.raw:
                 raise ValueError("Project changed outside this session. Reopen it before saving.")
             if data != self.raw:
+                versions.snapshot(self.path, "Перед сохранением", raw=self.raw)
                 replace(self.storage/"previous.json", self.raw)
                 replace(self.path, data)
                 self.project, self.raw = project, data
@@ -309,6 +311,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"asset": session.upload(name, self.rfile, length)})
             if length > MAX_JSON:
                 return self.reply({"error": "Project is too large"}, 413)
+            if key in ("api/snapshot", "api/restore"):
+                data = json.loads(self.rfile.read(length))
+                with session.lock:
+                    if key == "api/snapshot":
+                        info = versions.snapshot(session.path, data["name"], raw=session.raw)
+                        return self.reply(info)
+                    previous = versions.load_version(session.path, data["id"])
+                    # Load into the browser as an undoable edit. Only Save writes it to disk.
+                    normalized = session.check(previous, allow_empty=True)
+                    for prop in ("fps", "width", "height", "name", "background"):
+                        previous.setdefault(prop, normalized[prop])
+                    return self.reply(previous)
             if key in ("api/save", "api/render"):
                 project = json.loads(self.rfile.read(length))
                 action = session.save if key == "api/save" else session.render
@@ -320,6 +334,8 @@ class Handler(BaseHTTPRequestHandler):
             with session.lock:
                 snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes)
             return self.reply(snapshot)
+        elif key == "api/versions":
+            return self.reply(versions.list_versions(session.path))
         elif key == "api/status":
             return self.reply(session.state)
         elif key in session.files:

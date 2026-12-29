@@ -187,3 +187,11 @@ dd{text-align:right}
 .text .film{display:none}
 .clip .film{background-size:45px auto;background-position:left center;opacity:.76}
 #canvas{cursor:move;touch-action:none}
+.toolsPanel{width:min(490px,95vw);max-height:76vh;color:inherit}
+.toolsPanel form{display:flex;gap:8px;padding:14px}
+.toolsPanel form input{flex:1}
+#snapshots{display:grid;max-height:46vh;overflow:auto;padding:0 12px 12px;gap:4px;color:var(--muted)}
+#snapshots button{background:var(--bar);justify-content:space-between;gap:16px;padding:12px}
+#snapshots button:hover{background:#283630;color:var(--accent)}
+#snapshots span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#snapshots small{color:var(--muted);white-space:nowrap}

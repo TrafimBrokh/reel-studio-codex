@@ -20,6 +20,7 @@
     <input id="projectName" maxlength="160" aria-label="Название проекта" autocomplete="off" disabled>
     <span id="saved" role="status">Открываем проект…</span>
     <span class="space"></span>
+    <button id="history" title="История версий" data-icon="history"></button>
     <button id="undo" data-icon="undo" title="Отменить (⌘Z)" disabled></button>
     <button id="redo" data-icon="redo" title="Повторить (⇧⌘Z)" disabled></button>
     <i class="sep"></i>
@@ -86,6 +87,11 @@
     </div>
   </section>
   <div id="message" hidden role="status"></div>
+  <dialog id="historyPanel" class="toolsPanel">
+    <div class="panelTitle"><strong>История версий</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
+    <form id="snapshotForm"><input aria-label="Название версии" placeholder="Например, короткое вступление" required maxlength="120"><button class="primary">Сохранить версию</button></form>
+    <div id="snapshots"></div>
+  </dialog>
   <dialog id="shortcuts">
     <div class="panelTitle"><strong>Горячие клавиши</strong><span class="space"></span><button data-icon="close" id="closeHelp" title="Закрыть"></button></div>
     <dl>
