@@ -36,6 +36,15 @@ class BriefReport(unittest.TestCase):
                                                    dict(id="title", track=1, kind="text", at=0, duration=.4,
                                                         text="https://private.invalid/a")])))
 
+    def test_explicit_portrait_requirement(self):
+        for brief in ("Вертикальный ролик на 1 секунду", "Vertical video for 1 second", "portrait"):
+            request, unknown = brief_report._requirements(brief, 1, None, None)
+            self.assertEqual(request["aspect"], "9:16")
+            self.assertFalse(unknown)
+            self.assertIn("aspect", brief_report.build_report(brief, self.path)["unmet"])
+        self.assertTrue(brief_report._requirements("Vertical video 16:9", 1, None, None)[1])
+        self.assertTrue(brief_report._requirements("portrait with a red bicycle", 1, None, None)[1])
+
     def test_cli_measures_export(self):
         result = json.loads(subprocess.check_output([
             sys.executable, "-B", str(SCRIPTS/"brief_report.py"), str(self.path),
