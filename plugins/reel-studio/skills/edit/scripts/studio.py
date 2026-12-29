@@ -489,7 +489,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid tool request")
                 with session.lock:
                     session.check(data["project"], allow_empty=True)
-                    result = importlib.import_module(name).handle(session, data)
+                    tool = importlib.import_module(name)
+                    if name not in ("tool_chat", "tool_voice_chat"):
+                        result = tool.handle(session, data)
+                # Network-free inference can still take a minute. Read-only
+                # planners acquire the lock just for their catalog snapshot.
+                if name in ("tool_chat", "tool_voice_chat"):
+                    result = tool.handle(session, data)
                 return self.reply(result)
             if key == "api/render-options" and hasattr(timeline, "export_options"):
                 data = json.loads(self.rfile.read(length))
