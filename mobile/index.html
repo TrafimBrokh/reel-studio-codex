@@ -30,7 +30,7 @@
       <button class="primary" data-add><b>+</b> Добавить видео</button>
       <button data-camera>Снять на камеру</button>
       <button data-open>Открыть проект JSON</button>
-      <button data-restore hidden>Вернуться к черновику</button>
+      <button data-restore hidden>Мои черновики</button>
     </section>
     <section id="edit" hidden>
       <div class="viewer">
@@ -95,14 +95,18 @@
     <div class="row"><h2>Проект</h2><button id="close" aria-label="Закрыть">×</button></div>
     <input id="name" aria-label="Имя проекта" maxlength="120" placeholder="Мой ролик">
     <button id="save">Сохранить черновик</button>
+    <button id="saveCopy" hidden>Сохранить как копию</button>
     <button id="download">Скачать проект JSON</button>
     <button data-camera>Снять на камеру</button>
-    <button data-restore hidden>Открыть черновик</button>
+    <button data-restore hidden>Мои черновики</button>
     <button data-open>Открыть проект JSON</button>
     <button id="openReferences">Референсы</button>
     <button id="reset">Новый монтаж</button>
-    <button id="discard" class="danger" hidden>Стереть черновик</button>
-    <p>На устройстве можно сохранить один черновик вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+    <p>На устройстве можно сохранить несколько черновиков вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="drafts" aria-labelledby="draftHeading">
+    <div class="row"><h2 id="draftHeading">Мои черновики</h2><button id="closeDrafts" aria-label="Закрыть">×</button></div>
+    <div id="draftList"></div>
   </dialog>
   <dialog id="references" aria-labelledby="referenceHeading">
     <div class="row"><h2 id="referenceHeading">Референсы</h2><button id="closeReferences" aria-label="Закрыть">×</button></div>
