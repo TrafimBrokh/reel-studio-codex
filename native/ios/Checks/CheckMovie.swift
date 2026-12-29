@@ -1,0 +1,35 @@
+import Foundation
+import AVFoundation
+
+@main
+struct CheckMovie {
+    static func main() async throws {
+        let root = URL(fileURLWithPath: CommandLine.arguments[1])
+        let store = DraftStore(root: root.appendingPathComponent("Local Draft"))
+        let source = root.appendingPathComponent("test movie.mp4")
+        let name = try await store.copy(source)
+        let clip = try await Movie.inspect(name, store: store)
+        var timeline = Timeline()
+        timeline.format = .square
+        timeline.clips = clip.split(at: 0.4)
+        precondition(timeline.clips.count == 2 && timeline.clips[0].id != timeline.clips[1].id)
+        precondition(clip.split(at: 0.01) == [clip])
+        timeline.clips.swapAt(0, 1)
+        timeline.clips[0].end = 0.8
+        timeline.clips[1].fill = false
+        timeline.clips[1].gain = 0
+        precondition(abs(timeline.position(of: 1) - 0.4) < 0.001)
+        precondition(abs(timeline.duration - 0.8) < 0.001)
+        precondition((try? store.url(for: "../test movie.mp4")) == nil)
+        try store.save(timeline)
+        let saved = try store.load()
+        precondition(saved == timeline)
+        let movie = try await Movie.make(saved, store: store)
+        precondition(movie.picture.instructions.count == 2)
+        precondition(movie.mix.inputParameters.count == 1)
+        try await movie.export(to: root.appendingPathComponent("result.mp4"))
+        try store.reset()
+        let reset = try store.load()
+        precondition(reset.clips.isEmpty && FileManager.default.fileExists(atPath: source.path))
+    }
+}
