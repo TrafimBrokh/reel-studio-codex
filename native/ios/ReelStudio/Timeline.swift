@@ -39,6 +39,7 @@ struct Timeline: Codable, Equatable {
     var format = Format.portrait
     var clips = [Clip]()
     var audio: [AudioLayer]?
+    var titles: [Title]?
 
     var duration: Double { position(of: clips.count) }
     var files: Set<String> { Set(clips.map(\.file) + (audio ?? []).map(\.file)) }

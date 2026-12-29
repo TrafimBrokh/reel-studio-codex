@@ -7,6 +7,7 @@ struct EditorView: View {
     @State private var trimming: Clip?
     @State private var styling: Clip?
     @State private var mixing = false
+    @State private var titles = false
 
     var body: some View {
         NavigationStack {
@@ -64,6 +65,7 @@ struct EditorView: View {
                                                  set: { if !$0 { editor.message = nil } })) {
             Button("Закрыть") {}
         } message: { Text(editor.message ?? "") }
+        .sheet(isPresented: $titles) { TitlesView(editor: editor) }
         .sheet(isPresented: $mixing) { MixerView(editor: editor) }
         .sheet(item: $styling) { clip in
             LookView(look: clip.look ?? Look(), size: editor.timeline.format.size) { look in
@@ -107,6 +109,10 @@ struct EditorView: View {
             if let index = editor.index {
                 operations(index)
                 HStack(spacing: 20) {
+                    Button("Текст", systemImage: "textformat") {
+                        editor.player.pause()
+                        titles = true
+                    }
                     Button("Звук", systemImage: "waveform") {
                         editor.player.pause()
                         mixing = true

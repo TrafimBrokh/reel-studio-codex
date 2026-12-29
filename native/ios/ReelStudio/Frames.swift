@@ -7,16 +7,19 @@ final class Cut: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sen
     let trackID: CMPersistentTrackID
     let transform: CGAffineTransform
     let clip: Clip
+    let titles: [Title]
     let enablePostProcessing = false
     let containsTweening = true
     let passthroughTrackID = kCMPersistentTrackID_Invalid
     var requiredSourceTrackIDs: [NSValue]? { [NSNumber(value: trackID)] }
 
-    init(timeRange: CMTimeRange, trackID: CMPersistentTrackID, transform: CGAffineTransform, clip: Clip) {
+    init(timeRange: CMTimeRange, trackID: CMPersistentTrackID, transform: CGAffineTransform, clip: Clip, titles: [Title]) {
         self.timeRange = timeRange
         self.trackID = trackID
         self.transform = transform
         self.clip = clip
+        let range = timeRange.start.seconds..<timeRange.end.seconds
+        self.titles = titles.filter { $0.intersects(range) }
     }
 
     func frame(_ image: CIImage, in bounds: CGRect, at time: Double) -> CIImage {
@@ -37,6 +40,7 @@ final class Cut: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sen
 
 final class FrameRenderer: NSObject, AVVideoCompositing, @unchecked Sendable {
     private let context = CIContext(options: [.cacheIntermediates: false])
+    private let cards = TitleCards()
     private let color = CGColorSpaceCreateDeviceRGB()
     var sourcePixelBufferAttributes: [String: any Sendable]? {
         [kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_32BGRA]]
@@ -58,7 +62,11 @@ final class FrameRenderer: NSObject, AVVideoCompositing, @unchecked Sendable {
                 return
             }
             let bounds = CGRect(origin: .zero, size: request.renderContext.size)
-            let frame = cut.frame(CIImage(cvPixelBuffer: source), in: bounds, at: request.compositionTime.seconds)
+            let time = request.compositionTime.seconds
+            var frame = cut.frame(CIImage(cvPixelBuffer: source), in: bounds, at: time)
+            for title in cut.titles where title.start <= time && time < title.end {
+                frame = cards.draw(title, on: frame)
+            }
             context.render(frame, to: output, bounds: bounds, colorSpace: color)
             request.finish(withComposedVideoFrame: output)
         }
