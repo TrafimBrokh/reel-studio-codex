@@ -10,6 +10,8 @@ from pathlib import Path
 from captions import FPS, read_srt, remap
 from reel import dimensions, local, probe, run, spans_for
 
+FRAME_RATES = (24, 25, 30, 50, 60)
+
 MEDIA = {ext: kind for kind, extensions in {
     "video": "mp4 mov m4v webm mkv avi mpg mpeg mts m2ts",
     "image": "png jpg jpeg webp bmp tif tiff avif heic",
@@ -79,20 +81,30 @@ def _inspect(path, modified, size):
                 codec=stream["codec_name"], audioCodec=audio.get("codec_name"))
 
 
-def frames(value):
-    return round(value*FPS)/FPS
+def frames(value, fps=FPS):
+    # Match the browser's positive half-frame rounding at shared boundaries.
+    return math.floor(value*fps + .5 + 1e-9)/fps
 
 
-def normalize_clip(raw, root):
+def snap_clip(raw, fps):
+    # Round absolute boundaries, so adjacent items stay adjacent after conversion.
+    start = number(raw["at"], 0, 86400, "at")
+    duration = number(raw["duration"], .5/fps, 86400, "duration")
+    at = frames(start, fps)
+    length = frames(frames(start + duration, fps) - at, fps)
+    if not length:
+        raise ValueError(f"Clip {raw['id']} needs at least one frame at {fps} fps")
+    return at, length
+
+
+def normalize_clip(raw, root, fps=FPS):
     if not isinstance(raw, dict):
         raise ValueError("Clip must be an object")
+    at, duration = snap_clip(raw, fps)
     c = {"id": string(raw["id"], 128, "id"), "track": integer(raw["track"], 0, 31, "track"),
-         "kind": raw["kind"], "at": frames(number(raw["at"], 0, 86400, "at")),
-         "duration": frames(number(raw["duration"], .5/FPS, 86400, "duration")),
+         "kind": raw["kind"], "at": at, "duration": duration,
          "fontSize": number(raw.get("fontSize", 64), 1, 1200, "fontSize"),
          "color": color(raw.get("color", "#FFFFFF"))}
-    if not c["duration"]:
-        raise ValueError("Each clip needs at least one frame")
     for field, (default, lo, hi) in dict(BOUNDS, offset=(0, 0, 86400), speed=(1, .25, 4),
                                          volume=(1, 0, 2), fadeIn=(0, 0, 86400),
                                          fadeOut=(0, 0, 86400)).items():
@@ -112,12 +124,13 @@ def normalize_clip(raw, root):
             raise ValueError(f"Expected {c['kind']} file for {c['id']}")
         if c["kind"] != "image":
             end = c["offset"] + c["duration"]*c["speed"]
-            if c["offset"] >= media["duration"] or end > media["duration"] + max(1,c["speed"])/FPS+.002:
+            if c["offset"] >= media["duration"] or end > media["duration"] + max(1,c["speed"])/fps+.002:
                 raise ValueError(f"{path.name} ends at {media['duration']:.3f}s, requested {end:.3f}s")
         c["path"] = str(path)
     c["keyframes"] = []
     for key in raw.get("keyframes", []):
-        point = {"t": number(key["t"], 0, c["duration"]+.5/FPS, "keyframe time")}
+        t = number(key["t"], 0, raw["duration"]+.5/fps, "keyframe time")
+        point = {"t": min(t, duration)}
         for field, (_, lo, hi) in BOUNDS.items():
             if field in key:
                 point[field] = number(key[field], lo, hi, field)
@@ -133,10 +146,14 @@ def normalize_clip(raw, root):
     return c
 
 
-def validate(project, root, allow_empty=False):
-    if not isinstance(project, dict) or project.get("version") != 2 or project.get("fps", FPS) != FPS:
-        raise ValueError("Expected a Reel Studio v2 project at 30 fps")
-    out = dict(version=2, name=string(project.get("name", "Reel Studio"), 200, "name"), fps=FPS,
+def validate(project, root, allow_empty=False, fps=None):
+    if not isinstance(project, dict) or project.get("version") != 2:
+        raise ValueError("Expected a Reel Studio v2 project")
+    if fps is None:
+        fps = project.get("fps", FPS)
+    if type(fps) is not int or fps not in FRAME_RATES:
+        raise ValueError(f"Choose an integer fps from {FRAME_RATES}")
+    out = dict(version=2, name=string(project.get("name", "Reel Studio"), 200, "name"), fps=fps,
                background=color(project.get("background", "#10141C")))
     for field, default in [("width",1080), ("height",1920)]:
         out[field] = integer(project.get(field, default),64,4096,field)
@@ -145,13 +162,13 @@ def validate(project, root, allow_empty=False):
     clips = project["clips"]
     if not isinstance(clips, list) or not (allow_empty or clips):
         raise ValueError("Add at least one clip to render")
-    out["clips"] = [normalize_clip(c, Path(root)) for c in clips]
+    out["clips"] = [normalize_clip(c, Path(root), fps) for c in clips]
     if len(set(c["id"] for c in out["clips"])) != len(clips):
         raise ValueError("Use unique clip IDs")
     return out
 
 
-def from_plan(path, subtitles=None):
+def from_plan(path, subtitles=None, fps=FPS):
     """Promote a single-source cut list into individually editable clips and captions."""
     data = json.loads(path.read_text(encoding="utf-8"))
     src = local(path.parent/data["source"])
@@ -172,16 +189,20 @@ def from_plan(path, subtitles=None):
         for i,(start,end,text) in enumerate(remap(read_srt(subtitles), spans)):
             clips.append(dict(id=f"caption-{i}", kind="text", track=2, text=text,
                               at=start/FPS, duration=(end-start)/FPS, y=.7, caption=True))
+    # v1 edit spans and source captions always use the legacy 30 Hz clock.
+    if fps != FPS:
+        for clip in clips:
+            clip["at"], clip["duration"] = snap_clip(clip, fps)
     return clips
 
 
-def assemble(inputs):
+def assemble(inputs, fps=FPS):
     clips, t = [], 0
     for i, source in enumerate(inputs):
         path = local(source)
         item = media_info(path)
         clips.append(dict(id=f"clip-{i}", track=0, kind=item["kind"], path=str(path),
-                          at=t, duration=frames(item["duration"]), fit="contain"))
+                          at=frames(t, fps), duration=frames(item["duration"], fps), fit="contain"))
         t += clips[-1]["duration"]
     return clips
 
@@ -203,6 +224,7 @@ def main():
     parser.add_argument("--captions", type=Path, help="Original source SRT for --plan")
     parser.add_argument("--name", default="Reel Studio")
     parser.add_argument("--size", default="1080x1920")
+    parser.add_argument("--fps", type=int, choices=FRAME_RATES, default=FPS)
     parser.add_argument("-o", "--out", type=Path, required=True, help="New .json file")
     args = parser.parse_args()
     if (args.plan and args.media) or (args.captions and not args.plan):
@@ -211,11 +233,11 @@ def main():
         parser.error("Choose an output .json file")
     try:
         w,h = dimensions({"width":1080, "height":1920}, args.size)
-        clips = from_plan(args.plan, args.captions) if args.plan else assemble(args.media)
+        clips = from_plan(args.plan, args.captions, args.fps) if args.plan else assemble(args.media, args.fps)
         for c in clips:
             if c.get("caption"):
                 c["fontSize"] = round(min(.07*w,.085*h))
-        project = dict(version=2, name=args.name, width=w, height=h, fps=FPS,
+        project = dict(version=2, name=args.name, width=w, height=h, fps=args.fps,
                        background="#10141C", clips=clips)
         validate(project, args.out.parent, allow_empty=True)
         args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -37,13 +37,25 @@ The following example works with at least four seconds of `interview.mp4` and tw
 }
 ```
 
-- Use even canvas dimensions from 64 to 4096 pixels per side. The frame rate is 30 fps. Every clip needs a unique string `id`, a `kind`, `track` (0–31), start `at` and `duration`. Times are seconds. Higher tracks appear in front. Later entries win ties. The last clip end defines the length. Gaps show the background.
+- Use even canvas dimensions from 64 to 4096 pixels per side. Set `fps` to 24, 25, 30, 50 or 60. The default is 30. Every clip needs a unique string `id`, a `kind`, `track` (0–31), start `at` and `duration`. Times are seconds. Higher tracks appear in front. Later entries win ties. The last clip end defines the length. Gaps show the background.
 - A `video`, `image` or `audio` clip needs a local `path` relative to the project file or an absolute path. `offset` is the starting time in the source. `duration` is the length on the output timeline. Source end is `offset + duration * speed`, with `speed` from 0.25 to 4. Set `volume` from 0 to 2, with 1 for the original gain. Mute cutaways with 0. Overlapping audio is mixed.
 - For `text` supply `text`, optionally `fontSize` in canvas pixels and `color` in hex. Text is centered with a dark outline. Add `"caption": true` to include a text clip in the exported SRT. Keep these cues short, chronological and non-overlapping. Check names and numbers.
 - `fit` is `cover` (center crop before transforms) or `contain` (full picture). Set `x` and `y` as fractions of the canvas measured from top left to the layer center. Both default to 0.5. `scale` ranges from 0.05 to 5. `rotation` is clockwise in degrees. `opacity` ranges from 0 to 1.
 - Each entry of `keyframes` takes `t` in seconds from the clip start and any of `x`, `y`, `scale`, `rotation` or `opacity`. Values interpolate linearly from the base value at time zero. After the last key the value holds.
 - `mask` supports `none`, `circle`, `ellipse` and `rounded`. A polygon such as `"maskPath":[[0,0],[1,0],[0.5,1]]` overrides the preset. Use normalized layer coordinates. Choose one `effect` from `none`, `mono`, `warm`, `cool`, `vivid` and `blur`. Use [matte.py](matte.md) for a moving subject.
 - `fadeIn` and `fadeOut` are seconds and affect both picture and sound. For a dissolve, overlap the outgoing shot with the next shot on a higher track and fade in the upper shot over the overlap. Avoid fading both pictures to the background.
+
+## Frame rate
+
+Pick the delivery rate at project creation when possible. A render override makes a new export and project copy while preserving the original file.
+
+```sh
+python3 -B "$S/project.py" interview.mp4 --fps 25 -o "$D/interview.json"
+python3 -B "$S/timeline.py" check "$D/interview.json" --fps 50
+python3 -B "$S/timeline.py" render "$D/interview.json" --fps 50 --out "$D/interview-50"
+```
+
+Timeline times remain in seconds. Adjacent clips share a rounded boundary. Very short clips can collapse at a lower rate, so verify the target with `check` and extend any reported clips. Resampling repeats or drops source frames. It does not generate intermediate motion. Audio is mixed at 48 kHz, and the SRT and edit report use the export frame grid. Legacy single-source plans retain their original 30 fps timing when imported. Fractional rates such as 29.97 are unsupported.
 
 ## Check, render and review
 
