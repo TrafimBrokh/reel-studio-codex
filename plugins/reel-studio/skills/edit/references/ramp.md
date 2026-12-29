@@ -1,15 +1,17 @@
-# Continuous speed ramps
+# Continuous speed ramps and freeze frames
 
-For a smooth change of speed within one shot, render a local clip and import it on the timeline. Use a fresh output filename.
+Use a fresh output filename. The first example accelerates to 8× and freezes the picture for half a second at source second 1. The second fits two seconds of footage to a three-second result, including one second of freeze time.
 
 ```sh
 S="$SKILL_DIR/scripts"
-python3 -B "$S/ramp.py" "hero shot.mov" --curve '0:1,1:2,2:0.5,3:1' -o edit/ramp.mp4
+python3 -B "$S/ramp.py" "hero shot.mov" --curve '0:1,1:8:0.5,2:0.5,3:1' -o edit/ramp.mp4
+python3 -B "$S/ramp.py" "hero shot.mov" --offset 1 --length 2 --curve '0:1,1:1:1' --duration 3 -o edit/hold.mp4
 python3 -B "$S/project.py" edit/ramp.mp4 -o edit/project.json
 ```
 
-Each key is a **source** time in seconds and a playback multiplier. Start at zero, use increasing times within the source and speeds from 0.25 to 4. In the example the first second accelerates to double speed, the next slows to half speed, then the third returns to normal. The last speed holds to the end. Use at most 64 keys. Output duration is the integral of inverse speed, rounded to the closest output frame. Read the resulting duration from the JSON printed by the command.
+Each key uses `seconds:speed[:hold]`. Seconds count from the selected source in point. Start at zero and use up to 64 increasing times inside the selected interval, including its endpoint. Speed varies linearly between keys within 0.25–20× and stays constant after the last key. A hold adds up to 3600 seconds of still picture and silence. A hold at the endpoint uses the final frame.
 
-- The renderer remaps presentation times continuously. Fast intervals skip source frames and slow ones can repeat frames. For smoother slow motion, use high-frame-rate footage or try `--interpolate` for FFmpeg motion estimation. This can be slow and can distort fast motion or cuts. Inspect the result.
-- By default the first audio stream follows the same curve using overlapping waveform segments at 48 kHz stereo to preserve pitch. Check sync and transients, especially at extreme speeds. Use `--mute` for silent B-roll.
-- Choose `--fps` to match the target project, default 30. Output is an opaque SDR H.264 MP4 with AAC when applicable. The ramp is baked into this asset. Keep the original and the curve to revise it. Import at normal speed and time captions to the new asset.
+- Moving time is the integral of inverse speed. Optional `--duration` scales all speeds equally while keeping holds fixed. An impossible fit fails. The output ends on the nearest frame, with a minimum of one frame. The command prints the actual duration and fitted keys as JSON. The source interval and output each have a 24-hour limit.
+- Fast intervals skip source frames and slow ones can repeat frames. For smoother slow motion use high-frame-rate footage or try `--interpolate` for FFmpeg motion estimation. This can be slow and can distort fast motion or cuts. Inspect the result.
+- By default the first audio stream follows the same curve using overlapping waveform segments at 48 kHz stereo to preserve pitch. Check sync and transients, especially at extreme speeds where short sounds can disappear. Use `--mute` for silent B-roll.
+- Choose `--fps` to match the target project, default 30. Output is an opaque SDR H.264 MP4 with AAC when applicable. The CLI bakes the ramp into this asset. Keep the original and the curve to revise it. Import at normal speed and time captions to the new asset.
