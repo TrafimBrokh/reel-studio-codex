@@ -154,3 +154,20 @@ class VideoBatch(unittest.TestCase):
             self.assertEqual(self.call(path + "/parts/1", chunk, "application/octet-stream")[0], code)
         self.assertEqual(self.call(path + "/complete", {})[0], 400)
         self.assertFalse(list((self.root / "parts").iterdir()))
+
+    def test_import_links(self):
+        def fetch(url, folder, *, allowed_hosts):
+            self.assertEqual(allowed_hosts, ("files.example.org",))
+            path = folder / "test.png"
+            path.write_bytes(api.frame())
+            return [path]
+
+        body = {"url": "https://files.example.org/test.png"}
+        with patch("stream_import.fetch_source", side_effect=fetch) as fetcher:
+            self.assertEqual(self.call("/v1/media/import", body)[0], 403)
+            fetcher.assert_not_called()
+            self.server.import_hosts = ("files.example.org",)
+            status, data = self.call("/v1/media/import", body)
+            self.assertEqual(status, 201, data)
+            self.assertEqual(self.server.media[data["media"][0]].read_bytes(), api.frame())
+            self.assertFalse(fetcher.call_args.args[1].exists())
