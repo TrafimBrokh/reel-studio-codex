@@ -41,29 +41,53 @@ private func bitmap(_ pointer: UnsafeMutableRawPointer, _ width: Int, _ height: 
                    format: mask ? .L8 : .RGBA8, colorSpace: nil)
 }
 
-private func grade(_ input: CIImage, _ effect: Int, _ blur: Double) -> CIImage {
+// Compose the same sRGB matrices as the CSS preview, including intermediate strengths.
+private typealias RGB = SIMD3<Double>
+private let red = RGB(1, 0, 0), green = RGB(0, 1, 0), blue = RGB(0, 0, 1)
+
+private func colorMatrix(_ input: CIImage, _ r: RGB, _ g: RGB, _ b: RGB,
+                         saturation: Double, contrast: Double = 1, brightness: Double = 1) -> CIImage {
+    let luma = 0.213 * r + 0.715 * g + 0.072 * b
+    func row(_ value: RGB) -> CIVector {
+        let v = (luma + (value - luma) * saturation) * (brightness * contrast)
+        return CIVector(x: v.x, y: v.y, z: v.z, w: 0)
+    }
+    let bias = (1 - contrast) * 0.5 * brightness
+    return input.applyingFilter("CIColorMatrix", parameters: [
+        "inputRVector": row(r), "inputGVector": row(g), "inputBVector": row(b),
+        "inputBiasVector": CIVector(x: bias, y: bias, z: bias, w: 0)
+    ])
+}
+
+private func grade(_ input: CIImage, _ effect: Int, _ blur: Double, _ strength: Double) -> CIImage {
+    if strength == 0 { return input }
     switch effect {
     case 1:
-        return input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
-    // Combined matrices for the editor's CSS filters (in sRGB).
-    case 2: // sepia(.25) saturate(1.2)
-        return input.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: 0.968309, y: 0.088813, z: 0.037410, w: 0),
-            "inputGVector": CIVector(x: 0.055109, y: 0.963913, z: 0.031110, w: 0),
-            "inputBVector": CIVector(x: 0.032009, y: 0.018313, z: 0.920010, w: 0)
-        ])
-    case 3: // hue-rotate(15deg) saturate(1.1)
-        return input.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: 0.988555, y: -0.248243, z: 0.259688, w: 0),
-            "inputGVector": CIVector(x: 0.027390, y: 1.057694, z: -0.085085, w: 0),
-            "inputBVector": CIVector(x: -0.237382, y: 0.158879, z: 1.078503, w: 0)
-        ])
+        return input.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1 - strength])
+    case 2:
+        let sepia = 0.25 * strength
+        return colorMatrix(input,
+            red + sepia * (RGB(0.393, 0.769, 0.189) - red),
+            green + sepia * (RGB(0.349, 0.686, 0.168) - green),
+            blue + sepia * (RGB(0.272, 0.534, 0.131) - blue),
+            saturation: 1 + 0.2 * strength)
+    case 3:
+        let luma = RGB(0.213, 0.715, 0.072)
+        let angle = strength * .pi / 12
+        func rotate(_ channel: RGB, _ offset: RGB) -> RGB {
+            luma + (channel - luma) * cos(angle) + offset * sin(angle)
+        }
+        return colorMatrix(input,
+            rotate(red, RGB(-0.213, -0.715, 0.928)),
+            rotate(green, RGB(0.143, 0.140, -0.283)),
+            rotate(blue, RGB(-0.787, 0.715, 0.072)),
+            saturation: 1 + 0.1 * strength)
     case 4:
         return input.applyingFilter("CIColorControls", parameters: [
-            kCIInputSaturationKey: 1.45, kCIInputContrastKey: 1.10
+            kCIInputSaturationKey: 1 + 0.45 * strength, kCIInputContrastKey: 1 + 0.10 * strength
         ])
     case 5:
-        return input.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: input.extent)
+        return input.clampedToExtent().applyingGaussianBlur(sigma: blur * strength).cropped(to: input.extent)
     default:
         return input
     }
@@ -73,11 +97,16 @@ private func grade(_ input: CIImage, _ effect: Int, _ blur: Double) -> CIImage {
 public func layer(_ session: UnsafeMutableRawPointer, _ pixels: UnsafeMutableRawPointer,
                   _ mask: UnsafeMutableRawPointer?, _ width: Int, _ height: Int,
                   _ effect: Int, _ blur: Double, _ centerX: Double, _ centerY: Double,
-                  _ scaleX: Double, _ scaleY: Double, _ degrees: Double, _ opacity: Double) {
+                  _ scaleX: Double, _ scaleY: Double, _ degrees: Double, _ opacity: Double,
+                  _ strength: Double, _ saturation: Double, _ contrast: Double, _ brightness: Double) {
     autoreleasepool {
         let c = Unmanaged<Canvas>.fromOpaque(session).takeUnretainedValue()
         var src = bitmap(pixels, width, height, mask: false).premultiplyingAlpha()
-        src = grade(src, effect, blur)
+        src = grade(src, effect, blur, strength)
+        if saturation != 1 || contrast != 1 || brightness != 1 {
+            src = colorMatrix(src, red, green, blue, saturation: saturation,
+                              contrast: contrast, brightness: brightness)
+        }
         if let m = mask {
             src = src.applyingFilter("CIBlendWithMask", parameters: [
                 kCIInputMaskImageKey: bitmap(m, width, height, mask: true),

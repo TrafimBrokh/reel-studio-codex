@@ -33,8 +33,8 @@ const pretty=(n,p=3)=>Number(n.toFixed(p));
 const short=t=>pad(Math.floor(t/60))+":"+pad(Math.floor(t)%60);
 const clock=t=>short(t)+"."+pad(Math.floor((t%1)*100+.00001));
 const types={video:"Видео",image:"Изображение",audio:"Звук",text:"Текст"};
-const base={x:.5,y:.5,scale:1,rotation:0,opacity:1,volume:1,speed:1,offset:0,fadeIn:0,fadeOut:0,fontSize:64,color:"#ffffff",fit:"cover",mask:"none",effect:"none"};
-const axes=["x","y","scale","rotation","opacity"];
+const base={x:.5,y:.5,scale:1,rotation:0,opacity:1,volume:1,strength:1,saturation:1,contrast:1,brightness:1,speed:1,offset:0,fadeIn:0,fadeOut:0,fontSize:64,color:"#ffffff",fit:"cover",mask:"none",effect:"none"};
+const axes=["x","y","scale","rotation","opacity","volume","strength","saturation","contrast","brightness"];
 let project,assets=[],scenes=[],selected=null,position=0,playing=false,muted=false,anchor=0,lastDraw=0;
 let saved="",saving=false,rendering=false,showScenes=false,extraTrack=0,pps=100,rail=112,snap=true;
 const undo=[],redo=[],locked=new Set(),nodes=new Map();
@@ -224,7 +224,7 @@ function layer(c,n,t,gain){
     else if(c.mask==="rounded"&&ctx.roundRect)ctx.roundRect(-bw/2,-bh/2,bw,bh,r*.12);
     else ctx.rect(-bw/2,-bh/2,bw,bh);
     ctx.clip();
-    ctx.filter=({mono:"grayscale(1)",warm:"sepia(.25) saturate(1.2)",cool:"hue-rotate(15deg) saturate(1.1)",vivid:"saturate(1.45) contrast(1.10)",blur:"blur("+(.012*Math.min($("canvas").width,$("canvas").height))+"px)"})[c.effect]||"none";
+    ctx.filter=window.automationFilter?.(c.effect,tf,Math.min($("canvas").width,$("canvas").height)*tf.scale)||({mono:"grayscale(1)",warm:"sepia(.25) saturate(1.2)",cool:"hue-rotate(15deg) saturate(1.1)",vivid:"saturate(1.45) contrast(1.10)",blur:"blur("+(.012*Math.min($("canvas").width,$("canvas").height))+"px)"})[c.effect]||"none";
     ctx.drawImage(n,-dw/2,-dh/2,dw,dh);
   }
   ctx.restore();
@@ -246,7 +246,7 @@ function paint(){
     const n=media(c);if(!n)continue;live.add(c.id);
     if(isTimed(c)){
       const speed=c.speed??1, target=Math.max(0,(c.offset||0)+t*speed);
-      n.volume=clamp((c.volume??1)*(row.gain??1)*fade,0,1);
+      n.volume=clamp(transform(c,t).volume*(row.gain??1)*fade,0,1);
       n.muted=muted||n.volume===0||row.mute||(solo&&!row.solo);
       n.playbackRate=speed;
       if(n.readyState>=1&&Math.abs(n.currentTime-target)>(playing?.115:.45/project.fps)&&(!playing||!n.seeking))n.currentTime=target;
@@ -395,8 +395,11 @@ function trim(c,from,to){
   if(c.keyframes?.length){
     const keys=c.keyframes.filter(k=>k.t>=from&&k.t<=to).map(k=>({...k,t:k.t-from}));
     if(from>0)Object.assign(result,transform(c,from));
-    if(to<c.duration&&c.keyframes.some(k=>k.t>to)&&!keys.some(k=>Math.abs(k.t-duration)<.00001))
-      keys.push({t:duration,...transform(c,to)});
+    if(to<c.duration&&c.keyframes.some(k=>k.t>to)){
+      const end=keys.find(k=>Math.abs(k.t-duration)<.00001);
+      if(end)Object.assign(end,transform(c,to));
+      else keys.push({t:duration,...transform(c,to)});
+    }
     result.keyframes=keys;
   }
   for(const f of ["fadeIn","fadeOut"])if(result[f])result[f]=Math.min(result[f],duration);
@@ -568,7 +571,7 @@ function inspectChange(c,key,value,t){
   if(key==="mask")delete c.maskPath;
   if(axes.includes(key)&&c.keyframes?.length){
     let frame=c.keyframes.find(k=>Math.abs(k.t-t)<.0001);
-    if(!frame){frame={t,...transform(c,t)};c.keyframes.push(frame);c.keyframes.sort((a,b)=>a.t-b.t);}
+    if(!frame){frame={t};c.keyframes.push(frame);c.keyframes.sort((a,b)=>a.t-b.t);}
     frame[key]=value;
   }else c[key]=value;
 }

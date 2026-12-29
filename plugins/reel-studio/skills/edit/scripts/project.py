@@ -19,7 +19,9 @@ MEDIA = {ext: kind for kind, extensions in {
     "audio": "wav m4a aiff aif flac ogg opus mp3 aac"
 }.items() for ext in extensions.split()}
 BOUNDS = {"x": (.5, -4, 5), "y": (.5, -4, 5), "rotation": (0, -3600, 3600),
-          "scale": (1, .05, 5), "opacity": (1, 0, 1)}
+          "scale": (1, .05, 5), "opacity": (1, 0, 1), "volume": (1, 0, 2),
+          "strength": (1, 0, 1), "saturation": (1, 0, 2), "contrast": (1, 0, 2),
+          "brightness": (1, 0, 2)}
 OPTIONS = {"effect": ("none", "mono", "warm", "cool", "vivid", "blur"),
            "fit": ("cover", "contain"), "mask": ("none", "circle", "rounded", "ellipse")}
 
@@ -107,7 +109,7 @@ def normalize_clip(raw, root, fps=FPS):
          "fontSize": number(raw.get("fontSize", 64), 1, 1200, "fontSize"),
          "color": color(raw.get("color", "#FFFFFF"))}
     for field, (default, lo, hi) in dict(BOUNDS, offset=(0, 0, 86400), speed=(1, .25, 4),
-                                         volume=(1, 0, 2), fadeIn=(0, 0, 86400),
+                                         fadeIn=(0, 0, 86400),
                                          fadeOut=(0, 0, 86400)).items():
         c[field] = number(raw.get(field, default), lo, hi, field)
     for field, options in OPTIONS.items():
@@ -130,17 +132,22 @@ def normalize_clip(raw, root, fps=FPS):
         c["path"] = str(path)
     if c["kind"] == "audio" and raw.get("role") == "voice":
         c["role"] = "voice"
-    c["keyframes"] = []
+    points = {}
+    if not isinstance(raw.get("keyframes", []), list):
+        raise ValueError("Expected a keyframe array")
     for key in raw.get("keyframes", []):
-        t = number(key["t"], 0, raw["duration"]+.5/fps, "keyframe time")
+        if not isinstance(key, dict):
+            raise ValueError("Each keyframe must be an object")
+        t = number(key.get("t"), 0, raw["duration"]+.5/fps, "keyframe time")
         point = {"t": min(t, duration)}
         for field, (_, lo, hi) in BOUNDS.items():
             if field in key:
                 point[field] = number(key[field], lo, hi, field)
         if len(point) == 1:
-            raise ValueError("Keyframes need a transform or opacity")
-        c["keyframes"].append(point)
-    c["keyframes"].sort(key=lambda k:k["t"])
+            raise ValueError("Keyframes need a transform, opacity, volume or effect parameter")
+        # Multiple channels may be authored separately at one time. Last value wins.
+        points.setdefault(point["t"], {}).update(point)
+    c["keyframes"] = [points[t] for t in sorted(points)]
     if raw.get("maskPath"):
         points = raw["maskPath"]
         if not 3 <= len(points) <= 4096:
