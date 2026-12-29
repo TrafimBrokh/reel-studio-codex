@@ -1,0 +1,25 @@
+# Android Studio and local signing
+.gradle/
+.idea/
+build/
+.cxx/
+local.properties
+key.properties
+keystore.properties
+*.keystore
+*.jks
+*.apk
+*.aab
+*.iml
+
+# Local Xcode state and signing files
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.p12
+*.cer
+*.ipa
+*.xcarchive/
+*.xcresult/
