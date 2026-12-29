@@ -38,15 +38,60 @@ codex plugin marketplace add "$PWD"
 codex plugin add reel-studio@reel-studio-local
 ```
 
+To update an existing installation, update your local checkout and rerun `codex plugin add reel-studio@reel-studio-local`.
+
 Open a new Codex thread in your footage folder. Make sure the Python interpreter used there has Pillow installed. If you followed the setup above, you can tell Codex to use the checkout’s `.venv/bin/python3`.
 
 > $reel-studio:edit Cut long pauses from interview.mov and retime my transcript.srt. Find close-ups of the phone in demo.mp4, mute those inserts and open the 9:16 timeline for review.
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
 
-## Version 3 workflows
+## Reel Studio 4.0
 
-Use the browser for timeline edits. For automated work, describe the result in Codex or follow the linked command-line guides. Version 3 still reads and writes version 2 project JSON.
+Use **⌥T** to open the [tools menu](plugins/reel-studio/skills/edit/references/studio.md). Select a clip, open **Чат**, type “zoom in by 20%” and review the proposal. Choose **Применить** to apply and **⌘Z** to undo. For a short preview, set the boundaries with **I** and **O**, then choose **Инструменты → Проект → Экспорт с настройками**. The regular **Экспорт** button always exports the entire timeline.
+
+> $reel-studio:edit Cut the interview to one minute. Keep complete answers, match B-roll from shots/ to the dialogue, highlight key words and keep captions clear of faces. Open the project for review.
+
+Short chat commands and prompt edits use offline rules. For free-form requests or frame analysis, configure your own local Ollama model. Transcribe speech separately for automatic captions. Connected services require your own credentials and permissions. Check destinations and costs before transferring data.
+
+### 28 features in version 4
+
+Follow the guide links for examples. Some tools run through Codex or the command line. The last column links to the original pull requests.
+
+| # | Guide | What it does | PR |
+| --- | --- | --- | --- |
+| 1 | [Scene descriptions](plugins/reel-studio/skills/edit/references/describe.md) | Imported videos are indexed in the background. English descriptions are estimates. | [#95](https://github.com/TrafimBrokh/reel-studio-codex/pull/95) [#106](https://github.com/TrafimBrokh/reel-studio-codex/pull/106) |
+| 2 | [B-roll from speech](plugins/reel-studio/skills/edit/references/broll.md) | Match SRT cues with local footage using CLIP or keywords. Keep the original dialogue. | [#79](https://github.com/TrafimBrokh/reel-studio-codex/pull/79) |
+| 3 | [Take selection](plugins/reel-studio/skills/edit/references/takes.md) | Compare speech, audio quality, motion, sharpness and head pose. Eye contact is approximate. | [#80](https://github.com/TrafimBrokh/reel-studio-codex/pull/80) |
+| 4 | [Timed highlights](plugins/reel-studio/skills/edit/references/highlights.md) | Pick passages from a timed transcript to fit a target duration. Check quotes in context. | [#81](https://github.com/TrafimBrokh/reel-studio-codex/pull/81) |
+| 5 | [Channel style](plugins/reel-studio/skills/edit/references/style_memory.md) | Learn from approved timelines and apply measured settings to another edit. | [#75](https://github.com/TrafimBrokh/reel-studio-codex/pull/75) |
+| 6 | [Multiple references](plugins/reel-studio/skills/edit/references/stylematch.md) | Weight pacing, color, text and audio separately. The first reference sets duration. | [#82](https://github.com/TrafimBrokh/reel-studio-codex/pull/82) |
+| 7 | [Automatic variations](plugins/reel-studio/skills/edit/references/variations.md) | Create up to 20 cuts with different timing, order and framing. Review dialogue edits. | [#85](https://github.com/TrafimBrokh/reel-studio-codex/pull/85) |
+| 8 | [Marked screenshots](plugins/reel-studio/skills/edit/references/markup.md) | Use one mark per screenshot to blur a fixed region or add or move a title. | [#96](https://github.com/TrafimBrokh/reel-studio-codex/pull/96) |
+| 9 | [Editor chat](plugins/reel-studio/skills/edit/references/tool_chat.md) | Preview a command in the context of a clip, range and playhead. Optional local vision can inspect a frame. | [#101](https://github.com/TrafimBrokh/reel-studio-codex/pull/101) [#102](https://github.com/TrafimBrokh/reel-studio-codex/pull/102) |
+| 10 | [Ripple editing](plugins/reel-studio/skills/edit/references/ripple.md) | Insert a gap or remove time across unlocked tracks. | [#78](https://github.com/TrafimBrokh/reel-studio-codex/pull/78) |
+| 11 | [Object masks](plugins/reel-studio/skills/edit/references/smart_mask.md) | Select a subject and follow its outline with Apple Vision. Check occlusions. | [#87](https://github.com/TrafimBrokh/reel-studio-codex/pull/87) |
+| 12 | [Parameter keyframes](plugins/reel-studio/skills/edit/references/automation.md) | Animate volume, effect strength, saturation, contrast and brightness independently. | [#89](https://github.com/TrafimBrokh/reel-studio-codex/pull/89) |
+| 13 | [Layouts](plugins/reel-studio/skills/edit/references/layouts.md) | Replace cells in ten layouts including split screen, grids and picture in picture. | [#83](https://github.com/TrafimBrokh/reel-studio-codex/pull/83) |
+| 14 | [Vector layers](plugins/reel-studio/skills/edit/references/vectors.md) | Edit shapes, Bézier paths, strokes and fills. | [#90](https://github.com/TrafimBrokh/reel-studio-codex/pull/90) |
+| 15 | [Range export](plugins/reel-studio/skills/edit/references/export-range.md) | Trim video and subtitles to a range. Project JSON keeps the full timeline. | [#76](https://github.com/TrafimBrokh/reel-studio-codex/pull/76) |
+| 16 | [Encoding controls](plugins/reel-studio/skills/edit/references/export-settings.md) | Set bitrates, estimate file size and choose from six delivery presets. | [#93](https://github.com/TrafimBrokh/reel-studio-codex/pull/93) |
+| 17 | [Motion presets](plugins/reel-studio/skills/edit/references/motion.md) | Save clip motion in the editor or package editable Remotion code and inputs via CLI. | [#88](https://github.com/TrafimBrokh/reel-studio-codex/pull/88) |
+| 18 | [Caption placement](plugins/reel-studio/skills/edit/references/caption_position.md) | Move karaoke captions away from detected faces. | [#77](https://github.com/TrafimBrokh/reel-studio-codex/pull/77) |
+| 19 | [Word emphasis](plugins/reel-studio/skills/edit/references/caption_emphasis.md) | Emphasize automatic or hand-picked keywords with animated size and color. | [#91](https://github.com/TrafimBrokh/reel-studio-codex/pull/91) |
+| 20 | [Microphone](plugins/reel-studio/skills/edit/references/record.md) | Preview a take before placing it at the playhead. Browser permission is required. | [#86](https://github.com/TrafimBrokh/reel-studio-codex/pull/86) |
+| 21 | [Audio processing](plugins/reel-studio/skills/edit/references/audiofx.md) | Compare EQ, filtering, compression, reverb and echo against the original. | [#94](https://github.com/TrafimBrokh/reel-studio-codex/pull/94) |
+| 22 | [Freesound effects](plugins/reel-studio/skills/edit/references/freesound.md) | Search short CC0 sound effects with your API key. Verify each license before import. | [#97](https://github.com/TrafimBrokh/reel-studio-codex/pull/97) |
+| 23 | [Shared media](plugins/reel-studio/skills/edit/references/media_library.md) | Deduplicate and relink media across projects in your folder. Dropbox sync is optional. | [#98](https://github.com/TrafimBrokh/reel-studio-codex/pull/98) |
+| 24 | [Mobile web app](plugins/reel-studio/skills/edit/references/mobile.md) | Capture, trim, add titles and audio, then export locally in real time. Codec support varies. | [#103](https://github.com/TrafimBrokh/reel-studio-codex/pull/103) |
+| 25 | [Personalized ideas](plugins/reel-studio/skills/edit/references/trends.md) | Import authorized Reels statistics and rank ideas using feedback. The database starts empty. | [#100](https://github.com/TrafimBrokh/reel-studio-codex/pull/100) |
+| 26 | [Weekly plan](plugins/reel-studio/skills/edit/references/content_plan.md) | Turn product-page copy into seven draft scripts and an ICS calendar. Verify product claims. | [#99](https://github.com/TrafimBrokh/reel-studio-codex/pull/99) |
+| 27 | [Notion](plugins/reel-studio/skills/edit/references/notion.md) / [Instagram Direct](plugins/reel-studio/skills/edit/references/ig_direct.md) | Read briefs, save approved plans or reply to a recent inbound message with permission. | [#92](https://github.com/TrafimBrokh/reel-studio-codex/pull/92) [#84](https://github.com/TrafimBrokh/reel-studio-codex/pull/84) |
+| 28 | [Brief](plugins/reel-studio/skills/edit/references/director.md) / [Video API](plugins/reel-studio/skills/edit/references/video_api.md) | Upload raw media to a local service, request an edit, revise it and download video and JSON. | [#104](https://github.com/TrafimBrokh/reel-studio-codex/pull/104) [#105](https://github.com/TrafimBrokh/reel-studio-codex/pull/105) |
+
+## More editing workflows
+
+Use the browser for timeline edits. For automated work, describe the result in Codex or follow the linked command-line guides. Reel Studio 4 reads and writes version 2 project JSON.
 
 > $reel-studio:edit Use reference.mp4 to set the pacing of my clips in shots/. Try two different opening shots. Keep both projects and open the first one for review.
 
@@ -76,7 +121,7 @@ With access to the relevant Codex tools, generate [artwork through ImageGen](plu
 
 ### Other devices and services
 
-- The [mobile web app](plugins/reel-studio/skills/edit/references/mobile.md) trims and rearranges clips, adds titles and saves drafts on the device. Host `mobile/` over HTTPS to install it on a phone. Transfer the JSON and matching media to a Mac to render.
+- The [mobile web app](plugins/reel-studio/skills/edit/references/mobile.md) saves drafts and exports 720p or 1080p video using MP4 or WebM depending on the browser. Serve the contents of `mobile/` over HTTPS to install it on a phone. To continue editing on a Mac, transfer the JSON and matching media.
 - A [detached job](plugins/reel-studio/skills/edit/references/cloud.md) can continue on your always-on Mac or rented Mac after the client disconnects. Wait for worker confirmation before closing the laptop.
 - The [render API](plugins/reel-studio/skills/edit/references/render_api.md) runs on loopback with a bearer token. Use the [OpenAPI contract](plugins/reel-studio/skills/edit/references/render.openapi.json) and opt into [signed webhooks](plugins/reel-studio/skills/edit/references/hooks.md). Operators configure their own gateway for remote clients.
 - Transfer approved files with [Google Drive](plugins/reel-studio/skills/edit/references/gdrive.md) or [Dropbox](plugins/reel-studio/skills/edit/references/dropbox_media.md). Deliver exports to [YouTube](plugins/reel-studio/skills/edit/references/youtube_publish.md), [Instagram](plugins/reel-studio/skills/edit/references/instagram.md) or the [TikTok draft inbox](plugins/reel-studio/skills/edit/references/tiktok.md). [TikTok Direct Post](plugins/reel-studio/skills/edit/references/tiktok_publish.md) includes creator review.

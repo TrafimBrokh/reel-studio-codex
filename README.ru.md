@@ -46,6 +46,8 @@ codex plugin marketplace add "$PWD"
 codex plugin add reel-studio@reel-studio-local
 ```
 
+Для обновления уже установленного плагина обнови локальную копию проекта и повтори `codex plugin add reel-studio@reel-studio-local`.
+
 Для автоматических субтитров один раз выполни `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh`. Скрипт создаёт отдельное окружение с Python 3.10+ и загружает многоязычную модель Whisper base. Если нужно, укажи свой интерпретатор через переменную `PYTHON`. Рекомендуется Python 3.12. При наличии готового SRT этот шаг можно пропустить.
 
 Открой новый чат в папке с записями. Для работы плагина нужен Python с Pillow. Если библиотека установлена только в окружении проекта, укажи Codex путь к `.venv/bin/python3`.
@@ -54,7 +56,50 @@ codex plugin add reel-studio@reel-studio-local
 
 > $reel-studio:edit Отдели ведущего от фона, поставь на задний план studio.png и сохрани вертикальный MP4 1080×1920. Проверь края маски и склейки.
 
-## Как пользоваться версией 3.0
+## Reel Studio 4.0
+
+В [меню инструментов](plugins/reel-studio/skills/edit/references/studio.md) **⌥T** выбери команду для монтажа, графики, звука или экспорта. Чтобы попробовать чат, выбери клип, нажми **Чат** и напиши «Приблизь на 20%». Проверь предложение и нажми **Применить**. Отменить можно через **⌘Z**. Для экспорта одного отрезка отметь границы клавишами **I** и **O** и выбери **Инструменты → Проект → Экспорт с настройками**. Обычная кнопка **Экспорт** сохранит весь ролик.
+
+> $reel-studio:edit Сократи интервью до минуты, сохрани законченные ответы и подбери перебивки из папки shots по смыслу речи. Выдели основные слова в субтитрах, проверь, что они не закрывают лица, и открой проект.
+
+Короткие команды чата и монтаж по описанию работают по локальным правилам. Для свободных формулировок и анализа кадра можно подключить свою модель Ollama. Для автоматических субтитров сначала распознай речь. Сервисы требуют собственных ключей и прав доступа. Перед отправкой данных проверь получателя и возможные расходы.
+
+### 28 возможностей версии 4
+
+Ссылки в таблице ведут на инструкции с примерами и на изменения в GitHub. Часть функций запускается через Codex или Терминал.
+
+| № | Инструкция | Что можно сделать | PR |
+| --- | --- | --- | --- |
+| 1 | [Описание сцен](plugins/reel-studio/skills/edit/references/describe.md) | После импорта видео получишь короткие описания на английском. Проверь их по кадрам. | [#95](https://github.com/TrafimBrokh/reel-studio-codex/pull/95) [#106](https://github.com/TrafimBrokh/reel-studio-codex/pull/106) |
+| 2 | [Перебивки по речи](plugins/reel-studio/skills/edit/references/broll.md) | Подбери кадры к фразам из SRT через CLIP или ключевые слова. Голос останется на основной дорожке. | [#79](https://github.com/TrafimBrokh/reel-studio-codex/pull/79) |
+| 3 | [Отбор дублей](plugins/reel-studio/skills/edit/references/takes.md) | Сравни речь, звук, резкость, движение и поворот головы. Направление взгляда оценивается приблизительно. | [#80](https://github.com/TrafimBrokh/reel-studio-codex/pull/80) |
+| 4 | [Сокращение записи](plugins/reel-studio/skills/edit/references/highlights.md) | Выбери фрагменты расшифровки под нужную длительность. Проверь, сохранился ли смысл цитат. | [#81](https://github.com/TrafimBrokh/reel-studio-codex/pull/81) |
+| 5 | [Стиль канала](plugins/reel-studio/skills/edit/references/style_memory.md) | Сохрани параметры одобренных проектов в локальном профиле и примени к новому ролику. | [#75](https://github.com/TrafimBrokh/reel-studio-codex/pull/75) |
+| 6 | [Несколько референсов](plugins/reel-studio/skills/edit/references/stylematch.md) | Задай отдельные веса для темпа, цвета, титров и звука. Первый референс задаёт длину. | [#82](https://github.com/TrafimBrokh/reel-studio-codex/pull/82) |
+| 7 | [Варианты монтажа](plugins/reel-studio/skills/edit/references/variations.md) | Собери до 20 вариантов с разным порядком сцен, хронометражем и кадрированием. Проверь склейки речи. | [#85](https://github.com/TrafimBrokh/reel-studio-codex/pull/85) |
+| 8 | [Правки по скриншоту](plugins/reel-studio/skills/edit/references/markup.md) | Обведи одну область на кадре, чтобы размыть её, добавить или переместить титр. | [#96](https://github.com/TrafimBrokh/reel-studio-codex/pull/96) |
+| 9 | [Чат редактора](plugins/reel-studio/skills/edit/references/tool_chat.md) | Проверь правку с учётом клипа, выделения и курсора. Кадр можно передать локальной модели с поддержкой изображений. | [#101](https://github.com/TrafimBrokh/reel-studio-codex/pull/101) [#102](https://github.com/TrafimBrokh/reel-studio-codex/pull/102) |
+| 10 | [Монтаж со сдвигом](plugins/reel-studio/skills/edit/references/ripple.md) | Вставь паузу или удали отрезок со сдвигом незаблокированных дорожек. | [#78](https://github.com/TrafimBrokh/reel-studio-codex/pull/78) |
+| 11 | [Маска объекта](plugins/reel-studio/skills/edit/references/smart_mask.md) | Выбери объект для отслеживания контура с Apple Vision. Проверь кадры, где его перекрывают. | [#87](https://github.com/TrafimBrokh/reel-studio-codex/pull/87) |
+| 12 | [Ключевые кадры](plugins/reel-studio/skills/edit/references/automation.md) | Меняй громкость, силу эффекта, насыщенность, контраст и яркость независимо друг от друга. | [#89](https://github.com/TrafimBrokh/reel-studio-codex/pull/89) |
+| 13 | [Раскладки](plugins/reel-studio/skills/edit/references/layouts.md) | Замени клипы в ячейках десяти макетов, включая сетку, разделённый экран и картинку в картинке. | [#83](https://github.com/TrafimBrokh/reel-studio-codex/pull/83) |
+| 14 | [Векторные слои](plugins/reel-studio/skills/edit/references/vectors.md) | Редактируй фигуры, кривые Безье, обводку и заливку. | [#90](https://github.com/TrafimBrokh/reel-studio-codex/pull/90) |
+| 15 | [Экспорт отрезка](plugins/reel-studio/skills/edit/references/export-range.md) | Сохрани видео и субтитры в границах выделения. В JSON останется весь проект. | [#76](https://github.com/TrafimBrokh/reel-studio-codex/pull/76) |
+| 16 | [Настройки экспорта](plugins/reel-studio/skills/edit/references/export-settings.md) | Настрой битрейт, оцени размер файла или выбери один из шести профилей экспорта. | [#93](https://github.com/TrafimBrokh/reel-studio-codex/pull/93) |
+| 17 | [Пресеты движения](plugins/reel-studio/skills/edit/references/motion.md) | Сохрани анимацию клипа в редакторе или шаблон Remotion с кодом и параметрами через Терминал. | [#88](https://github.com/TrafimBrokh/reel-studio-codex/pull/88) |
+| 18 | [Позиция субтитров](plugins/reel-studio/skills/edit/references/caption_position.md) | Смести пословные субтитры, чтобы они меньше перекрывали найденные лица. | [#77](https://github.com/TrafimBrokh/reel-studio-codex/pull/77) |
+| 19 | [Акценты в субтитрах](plugins/reel-studio/skills/edit/references/caption_emphasis.md) | Выдели слова цветом и анимацией размера. Задай слова вручную или доверь выбор алгоритму. | [#91](https://github.com/TrafimBrokh/reel-studio-codex/pull/91) |
+| 20 | [Запись голоса](plugins/reel-studio/skills/edit/references/record.md) | Разреши доступ к микрофону, прослушай дубль и вставь его в точке курсора. | [#86](https://github.com/TrafimBrokh/reel-studio-codex/pull/86) |
+| 21 | [Обработка звука](plugins/reel-studio/skills/edit/references/audiofx.md) | Сравни оригинал со звуком после эквалайзера, фильтров, компрессии, реверберации и эха. | [#94](https://github.com/TrafimBrokh/reel-studio-codex/pull/94) |
+| 22 | [Эффекты Freesound](plugins/reel-studio/skills/edit/references/freesound.md) | Найди короткие шумовые эффекты CC0 со своим API-ключом. Перед импортом проверь лицензию. | [#97](https://github.com/TrafimBrokh/reel-studio-codex/pull/97) |
+| 23 | [Общая медиатека](plugins/reel-studio/skills/edit/references/media_library.md) | Храни по одной копии каждого файла и восстанавливай ссылки в проектах. Подойдёт своя папка или синхронизация с Dropbox. | [#98](https://github.com/TrafimBrokh/reel-studio-codex/pull/98) |
+| 24 | [Монтаж на телефоне](plugins/reel-studio/skills/edit/references/mobile.md) | Сними и обрежь видео, добавь титры и звук, сохрани ролик на устройстве. Экспорт идёт в реальном времени. | [#103](https://github.com/TrafimBrokh/reel-studio-codex/pull/103) |
+| 25 | [Личные рекомендации](plugins/reel-studio/skills/edit/references/trends.md) | Загрузи доступную тебе статистику Reels и оцени идеи для персонального рейтинга. Изначально база пустая. | [#100](https://github.com/TrafimBrokh/reel-studio-codex/pull/100) |
+| 26 | [План на неделю](plugins/reel-studio/skills/edit/references/content_plan.md) | Подготовь семь черновиков сценариев по странице продукта и календарь ICS. Проверь характеристики товара. | [#99](https://github.com/TrafimBrokh/reel-studio-codex/pull/99) |
+| 27 | [Notion](plugins/reel-studio/skills/edit/references/notion.md) / [Instagram Direct](plugins/reel-studio/skills/edit/references/ig_direct.md) | Прочитай бриф, сохрани одобренный план или подтверди ответ на входящее сообщение за последние 24 часа. | [#92](https://github.com/TrafimBrokh/reel-studio-codex/pull/92) [#84](https://github.com/TrafimBrokh/reel-studio-codex/pull/84) |
+| 28 | [Монтаж по описанию](plugins/reel-studio/skills/edit/references/director.md) / [Video API](plugins/reel-studio/skills/edit/references/video_api.md) | Передай исходники и задачу локальному сервису, внеси правки и скачай видео и проект JSON. | [#104](https://github.com/TrafimBrokh/reel-studio-codex/pull/104) [#105](https://github.com/TrafimBrokh/reel-studio-codex/pull/105) |
+
+## Другие сценарии монтажа
 
 В браузере можно вручную менять таймлайн. Для автоматического монтажа опиши результат в Codex. Подробные инструкции по ссылкам ниже содержат команды для запуска тех же инструментов из Терминала. Формат проекта остался прежним, `version: 2`.
 
@@ -88,7 +133,7 @@ python3 -B "$S/motion.py" setup
 
 ### Телефон, рендер и подключение сервисов
 
-- [Мобильное веб-приложение](plugins/reel-studio/skills/edit/references/mobile.md) позволяет подрезать и переставлять клипы, добавлять текст и сохранять черновики на устройстве. Для установки на телефон размести папку `mobile/` на своём HTTPS-сайте. Перенеси JSON и исходники на Mac для финального экспорта.
+- [Мобильное веб-приложение](plugins/reel-studio/skills/edit/references/mobile.md) сохраняет черновики и экспортирует ролики в 720p или 1080p. Браузер выбирает доступный формат MP4 или WebM. Для установки размести содержимое `mobile/` на своём HTTPS-сайте. Чтобы продолжить монтаж на Mac, перенеси JSON и исходники.
 - [Удалённый рендер](plugins/reel-studio/skills/edit/references/cloud.md) выполняется на твоём втором или арендованном Mac. Когда сервер подтвердит запуск, можно закрыть ноутбук. Удалённый Mac должен оставаться включённым. Хостинг в комплект не входит.
 - [REST API рендера](plugins/reel-studio/skills/edit/references/render_api.md) работает локально по токену. Доступны [схема OpenAPI](plugins/reel-studio/skills/edit/references/render.openapi.json) и [подписанные вебхуки](plugins/reel-studio/skills/edit/references/hooks.md). Внешний доступ настраивает владелец сервера.
 - [Google Drive](plugins/reel-studio/skills/edit/references/gdrive.md) и [Dropbox](plugins/reel-studio/skills/edit/references/dropbox_media.md) поддерживают импорт и загрузку выбранных файлов. Отдельно доступны публикация в [YouTube](plugins/reel-studio/skills/edit/references/youtube_publish.md) и [Instagram](plugins/reel-studio/skills/edit/references/instagram.md), отправка в [черновики TikTok](plugins/reel-studio/skills/edit/references/tiktok.md) и [Direct Post](plugins/reel-studio/skills/edit/references/tiktok_publish.md).
