@@ -26,6 +26,24 @@ struct CheckMovie {
         timeline.audio = [layer]
         let caption = Title(text: "Тест • Reel Studio", start: 0.45, end: 0.75, y: 0.5)
         timeline.titles = [caption]
+        let choices = CaptionSource.choices(timeline)
+        precondition(choices.count == 3 && choices[2].offset == 0.3)
+        precondition(choices[0].start == 0.4 && choices[1].offset == 0.4)
+        var checked = false
+        try await choices[1].chunks(store: store) { url, offset, length in
+            let audio = AVURLAsset(url: url)
+            let duration = try await audio.load(.duration)
+            precondition(abs(duration.seconds - 0.4) < 0.05)
+            precondition(abs(offset - 0.4) < 0.01 && abs(length - 0.4) < 0.01)
+            checked = true
+        }
+        precondition(checked)
+        let words = [SpokenWord(text: "First", start: 0.1, duration: 0.2),
+                     SpokenWord(text: "phrase", start: 0.3, duration: 0.2),
+                     SpokenWord(text: "Next", start: 1.3, duration: 0.8)]
+        let cards = SpokenWord.titles(words, offset: 2, length: 1.8)
+        precondition(cards.count == 2 && cards[0].text == "First phrase")
+        precondition(cards[0].start == 2.1 && cards[1].end == 3.8)
         try store.save(timeline)
         let saved = try store.load()
         precondition(saved == timeline)

@@ -2,8 +2,11 @@
 
 Open `native/ios/ReelStudio.xcodeproj` from the source repository with Xcode 16 or newer.
 Choose the ReelStudio scheme. For your own iPhone choose a signing team and a unique
-bundle identifier. This source target requires iOS 18 or newer. It is independent of
-the web app and has no package downloads, account or server requirement.
+bundle identifier. When building with the ReelShare extension, set the project's
+`REEL_BASE_ID` in both configurations, use the same team for both targets and enable
+the matching App Group `group.$(REEL_BASE_ID)`. See [Share extension](ios_share.md).
+The iPhone editor requires iOS 18 or newer. It works independently of the web app
+and has no package dependencies or server requirement.
 
 From the repository root, build without signing and run a synthetic render on a Mac
 with macOS 15+, Swift and FFmpeg.
@@ -39,3 +42,10 @@ timeline times when cuts move. Material after the video ends is excluded.
 characters), timing, size and vertical position. Swipe an entry to delete it.
 The player and MP4 both use the same burned-in cards. Titles stay at absolute
 timeline times and overlapping cards may obscure each other.
+
+Текст → Автосубтитры uses either a trimmed movie clip, a recording or an imported
+audio layer before mixing. Select a language and start recognition. Apple Speech
+permission and an available on-device model are required. The app does not fall
+back to online recognition. Each 45-second chunk is extracted locally and deleted
+after use. Phrases may split at chunk boundaries. Inspect the new editable cards
+before export. Recognition failure leaves existing titles unchanged.

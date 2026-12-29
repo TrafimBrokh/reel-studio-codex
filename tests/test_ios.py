@@ -20,7 +20,7 @@ class NativeMovieTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             runner = root / 'check'
-            sources = [IOS / 'ReelStudio' / (name + '.swift') for name in ('Timeline', 'Frames', 'Movie', 'Look', 'AudioLayer', 'Title')]
+            sources = [IOS / 'ReelStudio' / (name + '.swift') for name in ('Timeline', 'Frames', 'Movie', 'Look', 'AudioLayer', 'Title', 'CaptionSource')]
             subprocess.run(['swiftc', '-j', '2', '-target', platform.machine() + '-apple-macos15.0',
                             *sources, IOS / 'Checks/CheckMovie.swift', '-o', runner], check=True)
             subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=320x180:r=30:d=1',
