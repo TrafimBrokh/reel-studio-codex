@@ -1,6 +1,7 @@
 """Cut local clips and indexed scenes to the accents of a supplied audio file."""
 import argparse
 import array
+from bisect import bisect_left
 import json
 import math
 import statistics
@@ -8,8 +9,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from beat_sections import plan
 from captions import FPS
-from project import media_info, portable, validate
+from project import FRAME_RATES, media_info, portable, validate
 from reel import dimensions, local
 from scenes import rank
 
@@ -23,7 +25,8 @@ def envelope(audio, start, duration):
              "[a]lowpass=f=220[low];[b]highpass=f=300[high];"
              "[low][high]join=inputs=2:channel_layout=stereo[signal]")
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(start),
-           "-protocol_whitelist", "file", "-i", str(audio), "-t", str(duration),
+           "-protocol_whitelist", "file", "-format_whitelist", "mov,wav,aiff,flac,ogg,mp3,aac",
+           "-i", str(audio), "-t", str(duration),
            "-filter_complex", graph, "-map", "[signal]", "-f", "s16le", "-"]
     result = subprocess.run(cmd, capture_output=True)
     if result.returncode:
@@ -152,10 +155,58 @@ def sequence(windows, points, fps, fit, reuse):
     return clips
 
 
+def recover_pulses(levels, pulses, min_gap, strength):
+    """Recover quiet onsets masked by a loud section on either side of a gap."""
+    gaps = [b-a for a, b in zip(pulses, pulses[1:])]
+    if len(gaps) < 4 or strength < .1:
+        return pulses
+    missing = []
+    for i, gap in enumerate(gaps):
+        nearby = gaps[max(0, i-4):i] + gaps[i+1:i+5]
+        period = statistics.median(nearby)
+        count = round(gap/period)
+        if not 2 <= count <= 12 or abs(gap-count*period) > .15*period:
+            continue
+        if sum(abs(t-period) < .12*period for t in nearby) < 3:
+            continue
+        missing.extend((pulses[i]+j*gap/count, min(.06, period*.15)) for j in range(1, count))
+    if not missing:
+        return pulses
+
+    # Only add a measured transient close to the local grid. Leave silence empty.
+    weak = detect(levels, min_gap, max(.04, strength/4))
+    if not weak:
+        return pulses
+    occupied = sorted(pulses)
+    for expected, tolerance in missing:
+        j = bisect_left(weak, expected)
+        hit = min(weak[max(0, j-1):j+1], key=lambda t: abs(t-expected))
+        i = bisect_left(occupied, hit)
+        if (abs(hit-expected) < tolerance and
+                all(abs(t-hit) >= min_gap-1e-8 for t in occupied[max(0, i-1):i+1])):
+            occupied.insert(i, hit)
+    return occupied
+
+
+def analyze(audio, start, seconds, fps, meter=4, prompt="", finish=False,
+            min_gap=.28, strength=.30, stride=None, changes=()):
+    if not .25 <= seconds <= 1800:
+        raise ValueError("Choose 0.25–1800 seconds of audio.")
+    levels = envelope(audio, start, seconds)
+    pulses = detect(levels, min_gap, strength)
+    if len(pulses) < 2:
+        raise ValueError("No clear pulse. Choose percussive audio or reduce --strength.")
+    if stride is not None:
+        points = cut_grid(pulses, round(seconds*fps), stride, changes, fps)
+        return points, dict(pulses=pulses, cutFrames=points[1:-1])
+    pulses = recover_pulses(levels, pulses, min_gap, strength)
+    return plan(levels, pulses, seconds, fps, meter, prompt, finish, HOP/RATE)
+
+
 def build(args):
     if args.out.suffix.lower() != ".json" or args.out.exists() or args.out.is_symlink():
         raise ValueError("Choose a fresh .json output path.")
-    if not 0 <= args.strength <= 1 or not .1 <= args.min_gap <= 2 or args.stride < 1:
+    if not 0 <= args.strength <= 1 or not .1 <= args.min_gap <= 2 or (args.stride is not None and args.stride < 1):
         raise ValueError("Use strength 0–1, min-gap 0.1–2 and stride >= 1.")
     if args.query and not args.index:
         raise ValueError("--query requires --index.")
@@ -175,22 +226,36 @@ def build(args):
         changes.append((float(at), int(stride)))
     windows = sources(args.media, args.index, args.query)
     w, h = dimensions(media_info(windows[0][0]), args.size)
-    pulses = detect(envelope(audio, args.start, seconds), args.min_gap, args.strength)
-    if len(pulses) < 2:
-        raise ValueError("No clear pulse. Choose percussive audio or reduce --strength.")
-    total = round(seconds*FPS)
-    points = cut_grid(pulses, total, args.stride, changes, FPS)
-    clips = sequence(windows, points, FPS, args.fit, args.reuse)
+    smart = args.smart or args.prompt or args.end_on_accent or args.meter
+    if smart and (args.pace or args.stride is not None):
+        raise ValueError("Use either smart section rules or manual --pace and --stride.")
+    fps = args.fps
+    points, report = analyze(audio, args.start, seconds, fps, args.meter or 4, args.prompt,
+                             args.end_on_accent, args.min_gap, args.strength,
+                             None if smart else (args.stride or 1), changes)
+    duration = points[-1]/fps
+    clips = sequence(windows, points, fps, args.fit, args.reuse)
+    volume = args.volume if args.volume is not None else (.25 if args.dialogue else 1)
     clips.append(dict(id="soundtrack", kind="audio", track=0, path=str(audio),
-                      offset=args.start, at=0, duration=total/FPS, volume=args.volume))
-    project = dict(version=2, fps=FPS, name="Beat sync", width=w, height=h, clips=clips,
-                   beatSync=dict(pulses=pulses, cutFrames=points[1:-1]))
+                      offset=args.start, at=0, duration=duration, volume=volume))
+    if args.dialogue:
+        source = local(args.dialogue)
+        voice = media_info(source)
+        if not voice["audio"] or voice["kind"] not in ("audio", "video"):
+            raise ValueError("Choose a dialogue recording with sound.")
+        span = min(duration, round(voice["duration"]*fps)/fps)
+        clips.append(dict(id="dialogue", kind=voice["kind"], track=2, path=str(source),
+                          at=0, duration=span, role="voice", opacity=0, volume=1))
+    project = dict(version=2, fps=fps, name="Beat sync", width=w, height=h, clips=clips,
+                   beatSync=report)
     validate(project, args.out.parent)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as file:
         json.dump(portable(project, args.out.parent), file, ensure_ascii=False, indent=2)
         file.write("\n")
-    print(f"{args.out} ({len(pulses)} accents, {len(points)-1} shots, {total/FPS:.2f}s)")
+    print(f"{args.out} ({len(report['pulses'])} accents, {len(points)-1} shots, {duration:.2f}s)")
+    if report.get("unmatched"):
+        print("No matching sections for " + ", ".join(report["unmatched"]), file=sys.stderr)
 
 
 def main():
@@ -202,13 +267,19 @@ def main():
     parser.add_argument("--query", help="Filter scenes by visible or spoken terms")
     parser.add_argument("--start", type=float, default=0, help="Offset in the audio file, seconds")
     parser.add_argument("--duration", type=float, help="Use a section of the audio file, seconds")
-    parser.add_argument("--stride", type=int, default=1, help="Cut every N accents")
+    parser.add_argument("--stride", type=int, help="Cut every N accents (default 1)")
+    parser.add_argument("--smart", action="store_true", help="Estimate sections and vary shot lengths")
+    parser.add_argument("--prompt", default="", help="Section instructions in English or Russian")
+    parser.add_argument("--meter", type=int, choices=(2, 3, 4, 6), help="Beats per bar in smart mode (default 4)")
+    parser.add_argument("--end-on-accent", action="store_true", help="End smart edit on the last hit")
+    parser.add_argument("--fps", type=int, choices=FRAME_RATES, default=FPS)
+    parser.add_argument("--dialogue", type=Path, help="Keep a separate continuous voice from audio or video")
     parser.add_argument("--pace", action="append", default=[], metavar="SECONDS:STRIDE")
     parser.add_argument("--strength", type=float, default=.30, help="Minimum relative attack, 0 to 1")
     parser.add_argument("--min-gap", type=float, default=.28, help="Minimum pulse spacing, seconds")
     parser.add_argument("--size", default="1080x1920")
     parser.add_argument("--fit", default="cover", choices=("contain", "cover"))
-    parser.add_argument("--volume", type=float, default=1)
+    parser.add_argument("--volume", type=float, help="Bed level (default 1, or 0.25 with dialogue)")
     parser.add_argument("--reuse", action="store_true", help="Allow reusing exhausted source windows")
     args = parser.parse_args()
     args.out = args.out.expanduser()
