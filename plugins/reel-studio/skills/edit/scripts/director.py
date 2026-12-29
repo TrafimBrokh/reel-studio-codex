@@ -11,7 +11,7 @@ from project import FRAME_RATES, OPTIONS, frames, media_info, portable, validate
 from reel import local
 
 SIZES = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
-LIMITS = {"seconds": (.05, 600), "shotSeconds": (.2, 60), "speed": (.25, 4),
+LIMITS = {"seconds": (.05, 1800), "shotSeconds": (.2, 60), "speed": (.25, 4),
           "sourceVolume": (0, 1), "audioVolume": (0, 1)}
 FLAGS = ("loop", "zoom", "fade", "tail", "subtitles", "audio")
 LABELS = {"title": 100, "cta": 100, "captions": 1000}
@@ -272,10 +272,10 @@ def cues(edit, srt, total, fps):
 
 def plan(prompt: str, media: list[Path], *, model=None) -> dict:
     """Return a checked timeline with absolute paths. model='' always stays offline."""
-    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000 or "\0" in prompt:
-        raise ValueError("Supply a brief of 1 to 2000 characters")
-    if not 1 <= len(media) <= 16:
-        raise ValueError("Supply 1 to 16 media files")
+    if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000 or "\0" in prompt:
+        raise ValueError("Supply a brief of 1 to 8000 characters")
+    if not 1 <= len(media) <= 200:
+        raise ValueError("Supply 1 to 200 media files")
     visuals, audio, srt = [], [], None
     for item in media:
         path = local(item)
