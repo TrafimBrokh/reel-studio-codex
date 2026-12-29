@@ -74,6 +74,7 @@ class RippleTests(unittest.TestCase):
             assert.equal(selected,added.id);
             assert.equal(project.markers[0].at,3.75);
             assert.deepEqual([head.fadeIn,head.fadeOut,tail.fadeIn,tail.fadeOut],[.4,0,0,.3]);
+            assert.deepEqual(head.keyframes,[{t:2,y:.2,x:.5}]);
             assert.equal(transform(head,1).x,.25);
             assert.equal(transform(tail,1).x,.75);
             assert.equal(transform(tail,0).y,.2);
@@ -100,6 +101,24 @@ class RippleTests(unittest.TestCase):
             assert.deepEqual(project.markers.map(m => [m.label,m.at]), [["1",1],["4",2],["5",3]]);
             assert.equal(selected,null); assert.equal(range,null); assert.equal(position,2);
             assert.equal(undo.length,1);
+        """)
+
+    def test_delete_only_extends_animated_channels(self):
+        self.run_js(r"""
+            const shot = {kind:"video", path:"shot.mov", id:"shot", at:0, duration:4, track:0,
+                keyframes:[{t:4,volume:.5}, {t:1,x:.25}, {t:4,brightness:1.5}, {t:4,volume:0}]};
+            project = {fps:30, clips:[shot]};
+            range = {start:2,end:3};
+            commands["ripple-delete"](); submit();
+            assert(closed,message.textContent);
+            const [head,tail] = project.clips;
+            assert.deepEqual(head.keyframes,[{t:1,x:.25},{t:2,volume:.5,brightness:1.25}]);
+            assert.deepEqual(tail.keyframes,[{t:1,volume:0,brightness:1.5}]);
+            assert.equal(transform(tail,0).volume,.25);
+            assert.equal(transform(tail,0).brightness,1.375);
+            inspectChange(head,"contrast",1.5,.5);
+            assert.equal(transform(head,0).contrast,1.5);
+            assert.equal(transform(head,2).contrast,1.5);
         """)
 
     def test_selected_clip_and_one_frame_gap(self):
