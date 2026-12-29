@@ -647,3 +647,24 @@ $("canvas").onpointerdown=e=>{
     paint();inspector();
   },()=>commit(before));
 };
+$("sounds").querySelector("button").onclick=()=>$("sounds").close();
+$("sound").onclick=async()=>{
+  pause();
+  const list=$("effectsList");
+  list.textContent="Загружаем…";$("sounds").showModal();
+  try{
+    const options=await request("sfx");list.replaceChildren();
+    for(const option of options){
+      const btn=document.createElement("button");
+      btn.innerHTML=icon("plus")+esc(option.name)+"<small>"+esc(option.duration)+" с</small>";
+      btn.onclick=async()=>{
+        for(const el of list.children)el.disabled=true;
+        try{
+          const {asset}=await request("sfx",{id:option.id});
+          assets.push(asset);library();place(asset);$("sounds").close();
+        }catch(e){list.textContent=e.message;}
+      };
+      list.append(btn);
+    }
+  }catch(e){list.textContent=e.message;}
+};

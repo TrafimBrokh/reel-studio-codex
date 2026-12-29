@@ -68,6 +68,7 @@
   <section id="timeline">
     <div class="toolbar">
       <button id="addText" data-icon="text" title="Добавить текст (T)">Текст</button>
+      <button id="sound" data-icon="volume" title="Библиотека эффектов">Звуки</button>
       <button id="addLayer" data-icon="layers" title="Добавить дорожку">Дорожка</button>
       <i class="sep"></i>
       <button id="split" data-icon="split" title="Разрезать по курсору (S)"></button>
@@ -87,6 +88,10 @@
     </div>
   </section>
   <div id="message" hidden role="status"></div>
+  <dialog id="sounds" class="toolsPanel">
+    <div class="panelTitle"><strong>Звуковые эффекты</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
+    <div class="hint">Добавить в позиции курсора</div><div id="effectsList"></div>
+  </dialog>
   <dialog id="historyPanel" class="toolsPanel">
     <div class="panelTitle"><strong>История версий</strong><span class="space"></span><button data-icon="close" title="Закрыть"></button></div>
     <form id="snapshotForm"><input aria-label="Название версии" placeholder="Например, короткое вступление" required maxlength="120"><button class="primary">Сохранить версию</button></form>

@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import timeline
 import versions
+import sfx
 from project import MEDIA, media_info, validate
 from scenes import related, words
 
@@ -311,6 +312,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"asset": session.upload(name, self.rfile, length)})
             if length > MAX_JSON:
                 return self.reply({"error": "Project is too large"}, 413)
+            if key == "api/sfx":
+                effect = json.loads(self.rfile.read(length))["id"]
+                if not isinstance(effect, str) or effect not in sfx.LIBRARY:
+                    raise ValueError("Unknown sound")
+                with tempfile.TemporaryDirectory(dir=session.cache) as temp:
+                    wav = sfx.create(effect, Path(temp)/f"{effect}.wav")
+                    with wav.open("rb") as stream:
+                        return self.reply({"asset": session.upload(wav.name, stream, wav.stat().st_size)})
             if key in ("api/snapshot", "api/restore"):
                 data = json.loads(self.rfile.read(length))
                 with session.lock:
@@ -334,6 +343,8 @@ class Handler(BaseHTTPRequestHandler):
             with session.lock:
                 snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes)
             return self.reply(snapshot)
+        elif key == "api/sfx":
+            return self.reply(sfx.catalog())
         elif key == "api/versions":
             return self.reply(versions.list_versions(session.path))
         elif key == "api/status":
