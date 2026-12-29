@@ -14,3 +14,11 @@ python3 -B "$S/studio.py" marketing/reels/intro/project.json --open
 - Space toggles playback. Left and right move one frame, Shift with an arrow moves one second. S splits, T adds text, Delete removes the selection. Cmd+D duplicates, Cmd+Z undoes, Shift+Cmd+Z redoes. Track locks and undo history apply to the current session.
 - Use **Сохранить** or Cmd+S to write the project. The most recent previous version is in `.reel-studio/<project filename>/previous.json`. If another program changed the project, check both revisions before reopening.
 - **Экспорт** renders the current state to `exports/<timestamp>/`. Save changes separately to update the open project. **Скачать** becomes available on success. Use the [command line](timeline.md) for WebM and dialogue ducking. Browser preview is approximate for fonts, transparency, effects and audio gain above 100%. Check the final export.
+
+## More controls
+
+- Deselect clips to see **Частота** in project settings. Choose 24, 25, 30, 50 or 60 fps. Check short cuts after changing the frame grid.
+- In **Сцены**, type to filter the index. Press Enter or **Найти по смыслу** for [local CLIP search](semantic.md) after setup. Try a short English phrase. Confirm the full shot in motion.
+- Use **Микшер** to rename tracks, group them by name, set levels, mute, solo or hide. Hiding picture and muting sound are independent. In **Звуки**, select a [local effect](sfx.md) to put it at the playhead.
+- Press M to add a marker for a revision or a [sound cue](sound_cue.md). Markers appear in the export report.
+- Open **История версий** to name a snapshot or load an earlier edit. Check it before saving. Cmd+Z undoes the load and Cmd+S saves the new state. Keep source media and [version history](versions.md) together.

@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "2.0.0",
-  "description": "Edit multitrack video with Codex on macOS. Find scenes, cut dialogue, animate layers and render MP4 or WebM locally.",
+  "version": "3.0.0",
+  "description": "Edit multitrack video on macOS with Codex. Match reference pacing, find shots, follow subjects, mix audio, caption speech and export locally. Optional rendering and publishing integrations.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -18,14 +18,19 @@
     "ffmpeg",
     "macos",
     "scene-search",
-    "transcription"
+    "transcription",
+    "beat-sync",
+    "motion-graphics",
+    "color-grading",
+    "semantic-search",
+    "voiceover"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Монтаж на таймлайне, поиск сцен, субтитры и экспорт",
-        "longDescription": "Собирает многодорожечный проект на Mac и открывает его в браузере для ручной правки. Находит сцены, убирает паузы и фон, анимирует слои, сводит звук и экспортирует MP4 или WebM.",
+        "shortDescription": "Видеомонтаж по референсу, поиск сцен и субтитры",
+        "longDescription": "Собирает проект на Mac, подбирает дубли, синхронизирует камеры и кадрирует видео по лицу. Добавляет графику, пословные субтитры и звук. Открывает таймлайн в браузере для правок и экспортирует MP4 или WebM. По запросу работает с подключёнными сервисами.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -33,9 +38,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери ролик из моих файлов и открой его на таймлайне для правок.",
-          "Найди сцены с телефоном и наложи их на интервью, сохранив голос и субтитры.",
-          "Убери фон за ведущим, добавь мою заставку и экспортируй MP4."
+          "Собери вертикальный ролик из моих клипов в ритме референса. Открой таймлайн для правок.",
+          "Синхронизируй камеры по речи, убери шум и выдели слова в субтитрах по мере произнесения.",
+          "Сделай две версии начала ролика и экспортируй обе в MP4 при 25 кадрах в секунду."
         ],
         "brandColor": "#027C67"
       }

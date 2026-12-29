@@ -68,3 +68,19 @@ python3 -B "$S/reel.py" review "$D/v2/export.mp4" --plan "$D/v2/project.json" -o
 Check validates source files, durations and layer parameters. The renderer compiles the Core Image helper on first use and caches it locally. MP4 uses H.264 and AAC, WebM uses VP9 and Opus (`--format webm`). Audio is included if any active clip has sound. `--duck` lowers standalone audio in response to sound from video clips and audio clips marked `"role":"voice"`. It also responds to non-speech sounds. Mute unnecessary tracks. `--size 720x1280` overrides the canvas. Inspect any change in framing.
 
 An export folder includes the video, `project.json`, `build.md` and `captions.srt` when caption clips exist. Verify the decode, look at sampled frames around edits and keyframes, and check sound and movement during playback. Review the SDR output carefully with HDR sources. For multiple exports or detached work see [jobs](jobs.md).
+
+## Marks and track settings
+
+These optional top-level fields preserve review notes and mixer controls across sessions. A marker uses timeline seconds. Track numbers are zero-based string keys.
+
+```json
+{
+  "markers": [{"at": 1.6, "label": "Reveal"}],
+  "trackSettings": {
+    "0": {"name": "Host", "group": "Speech", "gain": 1, "mute": false, "solo": true},
+    "1": {"name": "Detail", "hidden": false}
+  }
+}
+```
+
+The editor groups tracks by matching names in `group`. `gain` multiplies clip volume and ranges from 0 to 2. When any occupied track has `solo` enabled, only solo tracks can be heard. Mute still takes priority. A hidden track loses its picture and exported captions while its sound stays active. The timeline length includes muted and hidden clips.
