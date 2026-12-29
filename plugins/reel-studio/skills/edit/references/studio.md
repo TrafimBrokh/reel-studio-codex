@@ -31,3 +31,7 @@ Set the start with **I** and the end with **O**, Shift-drag the ruler or choose 
 
 New video imports start [scene analysis](describe.md) in the background. For clips already in the project use a prepared index. Keep the hidden project folder with generated assets such as recorded audio, vectors and tracked masks.
 Once [speech recognition](edit.md) is installed, newly indexed imports also get word timings. In **Сцены** type a quote and choose **Найти фразу в речи** or press Shift+Enter. Add a result to insert just those words, even across a scene boundary. Without the speech model, visual indexing still works. For optional [action analysis](shot-actions.md) set `REEL_STUDIO_LOCAL_VLM` to a trusted local-only Ollama vision model before launching Studio. This explicitly enables frame analysis for imports on that Mac.
+
+## Smooth previews
+
+For compatible H.264 MP4 above 720p, a background worker prepares a temporary preview that fits in 1280×720 or 720×1280. Smaller clips stay at their native resolution. Use **Инструменты → Проект → Качество предпросмотра** to check originals. The first seek can wait for encoding. To skip optional proxies entirely launch with `REEL_PREVIEW=original`. Other codecs still use a conversion where required by the browser. The saved project and final export always reference the source files.

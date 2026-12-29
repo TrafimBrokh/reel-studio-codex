@@ -196,7 +196,7 @@ function media(c){
   if(isTimed(c)){n.preload="auto";n.playsInline=true;n.onseeked=()=>{if(!playing)paint();};n.onloadeddata=()=>paint();}
   else n.onload=()=>paint();
   n.onerror=()=>toast("Не удалось открыть «"+a.name+"» в браузере.",true);
-  nodes.set(c.id,n);n.src=a.src;
+  nodes.set(c.id,n);n.src=window.reelFullPreview&&a.original?a.original:a.src;
   return n;
 }
 const ctx=$("canvas").getContext("2d",{alpha:false});

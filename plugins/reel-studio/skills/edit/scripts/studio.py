@@ -127,6 +127,7 @@ class Project:
         self.semantic_lock = threading.Lock()
         self.import_indices = {}
         self.scene_jobs = deque()
+        self.proxy_jobs = deque()
         self.index_errors = []
         self.storage = directory(directory(self.root/".reel-studio") / self.path.name)
         self.assets, self.scenes, self.files = {}, [], {}
@@ -159,6 +160,29 @@ class Project:
         self.files[key] = Preview(path, self.cache/Path(key).name, options) if options else path
         return key
 
+    def prepare_proxy(self, key):
+        """One low-priority worker per editor. HTTP ranges reuse the same lock."""
+        with self.lock:
+            self.proxy_jobs.append(key)
+            if len(self.proxy_jobs) > 1:
+                return
+
+        def build():
+            while True:
+                with self.lock:
+                    current = self.proxy_jobs[0]
+                    item = self.files[current]
+                try:
+                    item.get()
+                except (OSError, ValueError):
+                    # An original/browser fallback remains accessible if encoding fails.
+                    pass
+                with self.lock:
+                    self.proxy_jobs.popleft()
+                    if not self.proxy_jobs:
+                        return
+        threading.Thread(target=build, daemon=True).start()
+
     def add(self, name):
         if name in self.assets:
             return self.assets[name]
@@ -168,13 +192,18 @@ class Project:
         meta = media_info(file)
         kind, codec = meta["kind"], meta["codec"]
         thumb = ""
-        src = self.serve(file)
+        src = original = self.serve(file)
+        optional = False
         if kind == "video":
             thumb = self.serve(file, ".jpg", ["-an", "-frames:v", "1", "-vf", "scale=240:-2"])
-            if (codec != "h264" or file.suffix.lower() != ".mp4" or meta.get("alpha")
-                    or meta.get("audioCodec") not in {None, "aac", "mp3"}):
-                opts = ["-map", "0:V:0", "-map", "0:a:0?", "-vf",
-                        "scale='min(960,iw)':'min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"]
+            native = (codec == "h264" and file.suffix.lower() == ".mp4" and not meta.get("alpha")
+                      and meta.get("audioCodec") in {None, "aac", "mp3"})
+            w, h = (1280, 720) if meta["width"] >= meta["height"] else (720, 1280)
+            large = meta["width"] > w or meta["height"] > h
+            optional = native and large and os.getenv("REEL_PREVIEW", "auto") != "original"
+            if not native or optional:
+                opts = ["-threads", "2", "-map", "0:V:0", "-map", "0:a:0?", "-vf",
+                        f"scale='min({w},iw)':'min({h},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"]
                 if meta.get("alpha"):
                     src = self.serve(file, ".webm", opts + ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
                                     "-deadline", "realtime", "-cpu-used", "5", "-c:a", "libopus"])
@@ -188,6 +217,10 @@ class Project:
         elif file.suffix.lower() not in {".m4a", ".mp3", ".wav", ".flac"}:
             src = self.serve(file, ".m4a", ["-vn", "-c:a", "aac"])
         asset = dict(meta, path=name, name=file.name, src=src, thumb=thumb)
+        if optional:
+            asset["original"] = original
+            self.files[src].fallback = file
+            self.prepare_proxy(src)
         self.assets[name] = asset
         return asset
 
@@ -438,7 +471,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_file(self, file):
         if isinstance(file, Preview):
-            file = file.get()
+            try:
+                file = file.get()
+            except (OSError, ValueError):
+                if not hasattr(file, "fallback"):
+                    raise
+                file = file.fallback
         with file.open("rb") as stream:
             size = os.fstat(stream.fileno()).st_size
             header = self.headers.get("Range")
