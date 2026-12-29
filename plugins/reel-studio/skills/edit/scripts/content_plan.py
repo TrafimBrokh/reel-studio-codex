@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from plan_niche import prompts
 from plan_references import assign, summary
+from plan_view import pages
 
 
 LIMIT = 2 * 1024 * 1024
@@ -386,20 +387,27 @@ def main(argv=None):
     parser.add_argument("--trends", type=Path, help="Optional local trends recommendations JSON")
     parser.add_argument("--peers", type=Path, help="Authorised JSON video data with followers, topics and views")
     parser.add_argument("--followers", type=int, help="Compare accounts within 0.5–2× this audience size")
-    parser.add_argument("--out", type=Path, required=True, help="New folder for plan.json, plan.md and week.ics")
+    parser.add_argument("--viewer-url", help="Trusted static HTTPS viewer location to build a share link. No upload")
+    parser.add_argument("--out", type=Path, required=True, help="New folder for HTML, JSON, Markdown and calendar")
     args = parser.parse_args(argv)
     try:
         if args.out.exists() or args.out.is_symlink():
             raise ValueError("Choose a new --out folder")
         plan = make_plan(args)
         ics = calendar(plan)
+        views = pages(plan, args.viewer_url)
         args.out.mkdir(mode=0o700, parents=True)
         (args.out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         (args.out / "plan.md").write_text(brief(plan), encoding="utf-8")
         (args.out / "week.ics").write_bytes(ics)
+        for filename, text in views.items():
+            (args.out / filename).write_text(text, encoding="utf-8")
     except (OSError, ValueError, ZoneInfoNotFoundError, RecursionError, OverflowError) as exc:
         parser.error(str(exc))
     print(json.dumps({"folder": str(args.out), "briefs": 7, "passages": len(plan["evidence"]),
+                      "open": (args.out / "plan.html").resolve().as_uri(),
+                      "share_link_file": str(args.out / "share-link.txt") if args.viewer_url else None,
+                      "published": False,
                       "references": sum("inspiration" in day for day in plan["days"]),
                       "above_median": sum("performance" in day for day in plan["days"]),
                       "peer_comparisons": sum("peers" in day for day in plan["days"])}))
