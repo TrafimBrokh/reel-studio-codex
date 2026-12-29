@@ -1,3 +1,4 @@
+import {setupHandoff} from './handoff.mjs';
 import {captionsFor, parseSrt} from './cues.mjs';
 import {setupVoice} from './voice.mjs';
 import {draftRecord, drafts, resolveFiles} from './drafts.mjs';
@@ -253,7 +254,7 @@ function refresh(to = frame) {
   $('welcome').hidden = any;
   $('edit').hidden = !any;
   $('undo').disabled = !undo.length;
-  $('download').disabled = $('save').disabled = !any;
+  $('saveBundle').disabled = $('download').disabled = $('save').disabled = !any;
   $('name').value = edit.name;
   $('format').value = edit.format;
   if (!any) {
@@ -735,6 +736,7 @@ for (const button of $$('[data-restore]')) button.onclick = () => {
 };
 refresh();
 setupReferences(add);
+setupHandoff({getEdit:()=>edit, assets, canReplace, replaceEdit, add, stop, notice});
 setupVoice(stop, add, () => edit.bed, notice);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() =>
