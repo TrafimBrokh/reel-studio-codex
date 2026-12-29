@@ -321,6 +321,28 @@ function place(a,scene,at=position,track=nextLayer()){
   add(clip);
 }
 let dragAsset,semanticEnabled=false,ranked=null;
+let indexing=0,sceneTimer,scenePoll=0,sceneFailures=0;
+function watchScenes(delay=0){
+  clearTimeout(sceneTimer);
+  const ticket=++scenePoll;
+  sceneTimer=setTimeout(async()=>{
+    try{
+      const state=await request("scenes?after="+scenes.length);
+      if(ticket!==scenePoll)return;
+      scenes=scenes.concat(state.scenes);
+      semanticEnabled=state.semantic;
+      indexing=state.indexing;
+      if(state.indexErrors.length>sceneFailures){
+        sceneFailures=state.indexErrors.length;
+        toast("Нет описания для «"+state.indexErrors[sceneFailures-1]+"». Видео доступно в файлах.",true);
+      }
+      if(state.scenes.length||!indexing)library();
+      if(indexing)watchScenes(1200);
+    }catch(error){
+      if(ticket===scenePoll){toast(error.message,true);watchScenes(4000);}
+    }
+  },delay);
+}
 $("meaning").onclick=async()=>{
   const text=$("search").value.trim();
   if(!text)return toast("Опишите сцену, например: a boat on the lake");
@@ -337,6 +359,7 @@ $("meaning").onclick=async()=>{
 };
 $("search").onkeydown=e=>{if(e.key==="Enter"&&showScenes&&semanticEnabled)$("meaning").click();};
 function library(){
+  $("scenesTab").textContent=indexing?"Сцены · анализ…":"Сцены";
   $("filesTab").classList.toggle("active",!showScenes);$("scenesTab").classList.toggle("active",showScenes);
   $("search").placeholder=showScenes?"Слова, сцены, текст":"Поиск по файлам";
   $("meaning").hidden=!(showScenes&&semanticEnabled);
@@ -345,14 +368,16 @@ function library(){
   for(const item of showScenes?(ranked||scenes):assets){
     const scene=showScenes?item:null,a=scene?asset(scene):item;
     if(!a)continue;
-    const desc=[a.name,item.ocr,item.speech,item.searchTerms,JSON.stringify(item.labels)].join(" ");
-    if(!desc.toLowerCase().includes(q))continue;
+    const desc=[a.name,item.description,item.ocr,item.speech,item.searchTerms,...(item.labels||[])].join(" ").toLowerCase();
+    if(!q.split(/\s+/).every(word=>desc.includes(word)))continue;
     const el=document.createElement("div"),thumb=item.thumbnail||a.thumb;
-    el.className="asset";el.draggable=true;el.title=scene?desc:a.name;
+    el.className="asset";el.draggable=true;
+    el.title=scene?[a.name,item.description,item.ocr,item.speech,...(item.labels||[]).filter(label=>label!==item.description)].filter(Boolean).join("\n"):a.name;
     const duration=scene?item.end-item.start:a.duration;
     el.innerHTML=`<div class="thumb">${thumb?`<img draggable="false" alt="" src="${esc(thumb)}">`:icon(a.kind)}
       ${duration&&a.kind!=="image"?`<small>${clock(duration)}</small>`:""}<button title="Добавить на таймлайн">${icon("plus")}</button></div>
-      <div>${scene?short(scene.start)+" · ":""}${esc(a.name)}</div>`;
+      <div>${scene?short(scene.start)+" · ":""}${esc(a.name)}
+      ${scene?.description?`<span style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;color:var(--muted);margin-top:4px">${esc(scene.description)}</span>`:""}</div>`;
     el.querySelector("button").onclick=()=>place(a,scene);
     el.ondblclick=e=>{if(!e.target.closest("button"))place(a,scene);};
     el.ondragstart=e=>{dragAsset={a,scene};e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain",a.name);};
@@ -360,7 +385,7 @@ function library(){
     el.onclick=()=>{document.querySelectorAll(".asset").forEach(i=>i.classList.toggle("focused",i===el));};
     root.append(el);
   }
-  if(!root.childElementCount)root.innerHTML=`<div class="empty">${q?"Ничего не найдено":showScenes?"Для поиска сцен попросите Codex проиндексировать исходники.":"Импортируйте файлы для монтажа."}</div>`;
+  if(!root.childElementCount)root.innerHTML=`<div class="empty">${showScenes&&indexing?"Описываем сцены на этом устройстве…":q?"Ничего не найдено":showScenes?"Импортируйте видео, чтобы увидеть сцены.":"Импортируйте файлы для монтажа."}</div>`;
 }
 $("filesTab").onclick=()=>{ranked=null;showScenes=false;$("search").value="";library();};
 $("scenesTab").onclick=()=>{ranked=null;showScenes=true;$("search").value="";library();};
@@ -372,6 +397,7 @@ async function importFiles(files){
       $("import").disabled=true;toast("Импортируем "+file.name);
       const {asset:a}=await request("import?name="+encodeURIComponent(file.name),file,true);
       if(!assets.some(old=>old.path===a.path))assets.push(a);
+      if(a.kind==="video"){indexing++;watchScenes();}
       $("filesTab").click();toast("Добавлено в медиа · "+a.name);
     }catch(e){toast(e.message,true);}
     finally{$("import").disabled=false;}
@@ -679,6 +705,8 @@ async function start(){
   const response=await request("project");
   project={fps:30,width:1080,height:1920,background:"#10141C",name:"Reel Studio",...response.project};
   semanticEnabled=!!response.semantic;
+  indexing=response.indexing||0;
+  if(indexing||response.indexErrors?.length)watchScenes(600);
   assets=response.assets||[];scenes=response.scenes||[];saved=snapshot();
   $("projectName").disabled=false;
   selected=project.clips.find(c=>c.kind==="video")?.id||project.clips[0]?.id||null;

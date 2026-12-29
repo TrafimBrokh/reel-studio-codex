@@ -1,5 +1,13 @@
 # Automatic scene descriptions
 
+## Editor
+
+Import a video using the file picker or drag it into the editor. One local worker analyzes imported videos in the background. Continue editing while **Сцены** shows the analysis status. Open the tab to see descriptions, search by words or hover for the full text. When CLIP is installed, **Найти по смыслу** searches imported shots together with the library supplied via `studio.py --index`.
+
+The private project folder `.reel-studio/<project filename>/scenes/` holds thumbnails, labels, OCR and descriptions. The first semantic search also saves CLIP vectors there for imported videos. Reopening the project reuses these files while the import name, size and modification time stay unchanged. Failed analysis leaves the video available for editing. This applies to editor imports, while existing timeline sources can be indexed separately below.
+
+## Command line
+
 Index the selected videos into a fresh folder. Each scene gets an English `description` in `index.json`. The same text is included in `labels` for the editor and [semantic search](semantic.md). Existing source clips stay untouched.
 
 ```sh
