@@ -2,6 +2,8 @@
 import argparse
 import array
 import base64
+from bisect import bisect_left, bisect_right
+import importlib.util
 import json
 import math
 import re
@@ -12,6 +14,8 @@ import tempfile
 from pathlib import Path
 
 import describe
+import shot_actions
+import transcribe
 from captions import FPS, read_srt
 from reel import local, probe, run
 
@@ -26,11 +30,24 @@ running runs бежит бег
 dancing dances танцует танцы
 typing печатает
 lifting поднимает
-pouring наливает
 eating ест
 drinking пьет
 chopping режет нарезает
 scrolling листает
+stirring stirs мешает перемешивает
+waving waves машет
+pointing points показывает указывает
+opening opens открывает
+closing closes закрывает
+holding holds держит
+dropping drops роняет
+writing writes пишет
+reading reads читает
+pouring pours наливает льет
+smiling smiles улыбается
+placing puts ставит кладет
+door дверь
+hand hands руку руками рука руки
 brighter светлеет
 darker темнеет
 left влево
@@ -168,8 +185,18 @@ def vision(paths):
     return data
 
 
-def transcript(src, dst, language):
+def speech_ready():
+    """Cheap cache discriminator and availability check, without loading Whisper."""
+    model = transcribe.DATA/"models"/"base"
+    return (all((model/name).is_file() for name in ("model.bin", "tokenizer.json", "config.json"))
+            and ((transcribe.SPEECH/"bin/python").is_file() or
+                 importlib.util.find_spec("faster_whisper") is not None))
+
+
+def transcript(src, dst, language, word_path=None):
     cmd = [sys.executable, "-B", str(SCRIPT.with_name("transcribe.py")), str(src), "--srt", str(dst)]
+    if word_path:
+        cmd += ["--words", str(word_path)]
     if language:
         cmd += ["--language", language]
     result = subprocess.run(cmd, capture_output=True, text=True)
@@ -180,17 +207,48 @@ def transcript(src, dst, language):
     return [(a/FPS, b/FPS, phrase) for a, b, phrase in read_srt(dst)]
 
 
+def index_speech(src, dst, language, automatic, warnings):
+    if automatic and not speech_ready():
+        warnings.append(f"Speech skipped for {src.name}. Run setup-speech.sh for local Whisper.")
+        return []
+    word_path = dst.with_suffix(".json")
+    try:
+        if transcript(src, dst, language, word_path):
+            return json.loads(word_path.read_text(encoding="utf-8"))
+        warnings.append(f"No speech indexed for {src.name}")
+    except (OSError, ValueError) as error:
+        if not automatic:
+            raise
+        warnings.append(f"Automatic speech unavailable for {src.name}. {error}")
+    return []
+
+
+def attach_words(scenes, timings):
+    """Each word belongs to one shot at its midpoint, retaining full source times."""
+    ends = [s["end"] for s in scenes]
+    for word in timings:
+        if word["start"] >= ends[-1]:
+            continue
+        end = min(word["end"], ends[-1])
+        midpoint = (word["start"] + end)/2
+        scenes[bisect_right(ends, midpoint)]["words"].append(dict(word, end=end))
+    for scene in scenes:
+        scene["speech"] = " ".join(w["text"] for w in scene["words"])
+
+
 def index(args):
     if not (0 < args.threshold <= 100 and 0.25 <= args.max_span <= 600):
         raise ValueError("Choose 0 < threshold <= 100 and 0.25 <= max-span <= 600 seconds.")
-    if args.language and not args.speech:
-        raise ValueError("--language needs --speech.")
+    if args.language and not (args.speech or args.auto_speech):
+        raise ValueError("--language needs --speech or --auto-speech.")
+    if args.ollama and args.describe == "off":
+        raise ValueError("Omit --describe off for multi-frame Ollama analysis.")
     out = args.out.expanduser().absolute()
     if out.exists() or out.is_symlink():
         raise ValueError(f"Choose a fresh --out directory: {out}")
     sources = list(dict.fromkeys(local(p) for p in args.files))
     out.parent.mkdir(parents=True, exist_ok=True)
-    scenes, samples, warnings = [], [], []
+    scenes, samples, warnings, recordings = [], [], [], []
     if args.no_vision:
         warnings.append("Vision disabled, no Vision labels, OCR or similarity vectors.")
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
@@ -198,23 +256,22 @@ def index(args):
         (work/"thumbs").mkdir(parents=True)
         for i, src in enumerate(sources):
             info = probe(src)
-            cues = []
-            if args.speech:
-                if info["audio"]:
-                    cues = transcript(src, work/f"speech-{i+1}.srt", args.language)
-                if not cues:
-                    warnings.append(f"No speech indexed for {src.name}")
+            first = len(scenes)
             changes = cuts(src, info, args.threshold)
             for start, end in intervals(info["duration"], changes, args.max_span):
                 sid = f"s{len(scenes)+1:05d}"
                 thumb = f"thumbs/{sid}.jpg"
                 at = grab(src, info, start, end, work/thumb)
-                text = " ".join(line for a, b, line in cues if start <= (a+b)/2 < end)
                 scenes.append(dict(id=sid, path=str(src), start=start, end=end,
                                    duration=round(end-start, 6), at=at, thumbnail=thumb,
-                                   labels=[], ocr="", speech=text))
+                                   labels=[], ocr="", speech="", words=[], actions=[]))
                 samples.append([work/thumb] if args.describe == "off" else
                                describe.sample(src, info, scenes[-1], work/thumb, Path(tmp)))
+            if args.speech or args.auto_speech:
+                if info["audio"]:
+                    recordings.append((src, work/f"speech-{i+1}.srt", scenes[first:]))
+                elif args.speech:
+                    warnings.append(f"No audio track for {src.name}")
         rows = describe.annotate(scenes, samples, None if args.no_vision else vision,
                                  args.describe, warnings)
         if not args.no_vision:
@@ -226,7 +283,14 @@ def index(args):
             if len(vectors) != len(scenes):
                 warnings.append("One or more frames have no visual similarity vector.")
             (work/"vectors.json").write_text(json.dumps(vectors), encoding="utf-8")
+        # Delay transcription until after Vision so desktop retries without Vision
+        # never have to transcribe a recording twice.
+        for src, dst, group in recordings:
+            attach_words(group, index_speech(src, dst, args.language, args.auto_speech, warnings))
+        if args.ollama:
+            shot_actions.annotate(scenes, samples, args.ollama, warnings)
         for scene in scenes:
+            scene["labels"].extend(a for a in scene["actions"] if a not in scene["labels"])
             if scene.get("description"):
                 scene["labels"].append(scene["description"])
         data = {"version": 1, "scenes": scenes, "warnings": warnings}
@@ -245,11 +309,13 @@ def rank(scenes, query, field="all", match_any=False):
     alternatives = {term: related(term) for term in terms}
     phrase = " ".join(words(query))
     for s in scenes:
-        labels = set(s["labels"])
+        labels = set(s["labels"]) | set(s.get("actions", []))
         fields = {"visual": labels | set(words(" ".join(labels))),
                   "ocr": set(words(s["ocr"])), "speech": set(words(s["speech"]))}
         if field == "description":
             fields[field] = set(words(s.get(field, "")))
+        if field == "action":
+            fields[field] = set(words(" ".join(s.get("actions", []))))
         if field != "all":
             fields = {field: fields[field]}
         matched, count, score = set(), 0, 0
@@ -257,7 +323,7 @@ def rank(scenes, query, field="all", match_any=False):
             best = 0
             for key, tokens in fields.items():
                 points = 3 if term in tokens else 0
-                if not points and key == "visual" and alternatives[term] & tokens:
+                if not points and key in ("visual", "action") and alternatives[term] & tokens:
                     points = 2
                 if points:
                     matched.add(key)
@@ -268,6 +334,57 @@ def rank(scenes, query, field="all", match_any=False):
             if len(terms) > 1 and any(phrase in " ".join(words(s[k])) for k in ("ocr", "speech") if k in matched):
                 score += 1
             hits.append(dict(s, score=score + 0.1*(len(matched)-1), matched=sorted(matched)))
+    return sorted(hits, key=lambda hit: -hit["score"])
+
+
+def quote_hits(group, phrase, query, field, match_any):
+    """Search one continuous source, keeping token-to-word and word-to-shot links."""
+    starts = [s["start"] for s in group]
+    ends = [s["end"] for s in group]
+    timed = [w for s in group for w in s.get("words", [])]
+    tokens, positions = [], []
+    for i, word in enumerate(timed):
+        if i and word["start"] - timed[i-1]["end"] > 2:
+            tokens.append(None)  # Do not silently join distant utterances.
+            positions.append(None)
+        for token in words(word["text"]):
+            tokens.append(token)
+            positions.append(i)
+    for i, token in enumerate(tokens):
+        if token != phrase[0] or tokens[i:i+len(phrase)] != phrase:
+            continue
+        matched_words = timed[positions[i]:positions[i+len(phrase)-1]+1]
+        start, end = matched_words[0]["start"], matched_words[-1]["end"]
+        if end <= start:
+            continue
+        context = group[bisect_right(ends, start):bisect_left(starts, end)]
+        if not context:
+            continue
+        # A visual condition must be satisfied by one of the overlapping shots.
+        candidates = rank(context, query, field, match_any) if query else context
+        if not candidates:
+            continue
+        best = candidates[0]
+        visual = [{k: s[k] for k in ("id", "start", "end", "at", "thumbnail", "labels", "ocr",
+                                      "description", "actions") if k in s} for s in context]
+        yield dict(best, start=start, end=end, duration=round(end-start, 6), words=matched_words,
+                   speech=" ".join(w["text"] for w in matched_words), context=visual,
+                   scene_ids=[s["id"] for s in context], score=best.get("score", 0) + len(phrase)*3,
+                   matched=sorted({"speech", *best.get("matched", [])}))
+
+
+def quotes(scenes, quote, query=None, field="all", match_any=False):
+    """Return exact spoken ranges, including phrases that cross scene boundaries."""
+    phrase = words(quote)
+    if not phrase:
+        raise ValueError("Enter a non-empty quote.")
+    hits, group = [], []
+    for scene in scenes:
+        if group and (group[-1]["path"] != scene["path"] or group[-1]["end"] != scene["start"]):
+            hits.extend(quote_hits(group, phrase, query, field, match_any))
+            group = []
+        group.append(scene)
+    hits.extend(quote_hits(group, phrase, query, field, match_any))
     return sorted(hits, key=lambda hit: -hit["score"])
 
 
@@ -315,9 +432,13 @@ def search(args):
     if args.limit < 1:
         raise ValueError("Choose a positive --limit.")
     if args.similar:
-        if args.query or args.field != "all" or args.any:
+        if args.query or args.field != "all" or args.any or args.quote is not None:
             raise ValueError("Use --similar alone, without a text query or text filters.")
         hits = similar(file.parent, data["scenes"], args.similar)
+    elif args.quote is not None:
+        if not any(s.get("words") for s in data["scenes"]):
+            print("No word timings. Re-index a recording with --speech.", file=sys.stderr)
+        hits = quotes(data["scenes"], args.quote, args.query, args.field, args.any)
     else:
         hits = rank(data["scenes"], args.query or "", args.field, args.any)
     hits = hits[:args.limit]
@@ -331,6 +452,9 @@ def search(args):
             for key in ("description", "ocr", "speech"):
                 if s.get(key):
                     print(f"  {key}  {s[key]}")
+            for other in s.get("context", []):
+                if other["id"] != s["id"]:
+                    print(f"  {other['id']}  {file.parent/other['thumbnail']}  {' '.join(other['labels'])}")
         if not hits:
             print("No matching fragments.")
 
@@ -343,7 +467,10 @@ def main():
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--threshold", type=float, default=7, help="scdet score for hard cuts (0–100)")
     p.add_argument("--max-span", type=float, default=3, help="Maximum seconds per sampled fragment")
-    p.add_argument("--speech", action="store_true", help="Run local Whisper on each recording with audio")
+    speech = p.add_mutually_exclusive_group()
+    speech.add_argument("--speech", action="store_true", help="Run local Whisper on each recording with audio")
+    speech.add_argument("--auto-speech", action="store_true", help="Try installed Whisper, keep shots on failure")
+    p.add_argument("--ollama", metavar="MODEL", help="Also infer actions with an installed local vision model")
     p.add_argument("--language", help="Optional spoken language code, e.g. en or ru")
     p.add_argument("--no-vision", action="store_true", help="Skip Apple Vision labels, OCR and similarity vectors")
     p.add_argument("--describe", choices=("auto", "basic", "clip", "off"), default="auto",
@@ -352,7 +479,8 @@ def main():
     p = modes.add_parser("search")
     p.add_argument("directory", type=Path)
     p.add_argument("query", nargs="?")
-    p.add_argument("--field", choices=("all", "visual", "description", "ocr", "speech"), default="all")
+    p.add_argument("--quote", help="Locate consecutive spoken words and optionally filter by a shot query")
+    p.add_argument("--field", choices=("all", "visual", "action", "description", "ocr", "speech"), default="all")
     p.add_argument("--any", action="store_true", help="Accept partial token matches")
     p.add_argument("--similar", metavar="ID_OR_IMAGE", help="Rank by image similarity instead of words")
     p.add_argument("--limit", type=int, default=10)
