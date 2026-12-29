@@ -128,6 +128,8 @@ def normalize_clip(raw, root, fps=FPS):
             if c["offset"] >= media["duration"] or end > media["duration"] + max(1,c["speed"])/fps+.002:
                 raise ValueError(f"{path.name} ends at {media['duration']:.3f}s, requested {end:.3f}s")
         c["path"] = str(path)
+    if c["kind"] == "audio" and raw.get("role") == "voice":
+        c["role"] = "voice"
     c["keyframes"] = []
     for key in raw.get("keyframes", []):
         t = number(key["t"], 0, raw["duration"]+.5/fps, "keyframe time")

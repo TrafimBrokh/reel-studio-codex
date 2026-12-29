@@ -583,6 +583,7 @@ function inspector(){
         (c.maskPath?'<div class="hint">Активна маска по контуру. Выбор новой заменит её.</div>':""));
     }
     html+=group("Переходы",pair(field("Появление","fadeIn",0,c.duration),field("Затухание","fadeOut",0,c.duration)));
+    if(c.kind==="audio")html+=group("Сведение",options("Роль","role",{bed:"Фон или эффект",voice:"Диктор"}));
     if(isTimed(c))html+=group("Воспроизведение",slider("Скорость","speed",25,400)+(asset(c)?.audio===false?"":slider("Громкость","volume",0,200)));
   }
   root.innerHTML=html;root.scrollTop=scroll;

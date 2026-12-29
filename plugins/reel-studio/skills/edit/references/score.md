@@ -25,4 +25,4 @@ python3 -B "$S/timeline.py" render work/scored/project.json --duck --out work/sc
 
 The command creates a duration-matched stereo 48 kHz WAV and adds it to a new copy of the project on a free track. It trims long recordings and pads rounding differences up to 110 ms. For shorter assets, use a complete recording or explicitly pass `--loop` for a seamless loop. Gain and fades remain editable. Existing audio remains in the project.
 
-`--preview` writes `mix.wav`. Both this preview and the render with `--duck` lower standalone audio in response to sound on video tracks. Separate voiceover tracks are also reduced, so omit ducking and manually balance the mix if narration is a separate audio file. Listen for intelligibility, unintended overlaps and the final cut. For automatic cutting to an existing track see [beat sync](beats.md).
+`--preview` writes `mix.wav`. Both this preview and a render with `--duck` reduce background audio when video audio or a clip marked `"role":"voice"` is audible. Listen for intelligibility, unintended overlaps and the final cut. For automatic cutting to an existing track see [beat sync](beats.md).

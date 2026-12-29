@@ -153,7 +153,7 @@ def make(script, out, *, language=None, voice=None, rate=175, project=None, at=0
             for offset, duration in spans:
                 while f"voice-{number}" in ids:
                     number += 1
-                data["clips"].append(dict(id=f"voice-{number}", kind="audio", track=track,
+                data["clips"].append(dict(id=f"voice-{number}", kind="audio", track=track, role="voice",
                                           at=round((at+offset)*fps)/fps, offset=offset,
                                           duration=duration, path=wav.name, volume=1))
                 number += 1
