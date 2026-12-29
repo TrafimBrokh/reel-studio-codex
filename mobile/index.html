@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#101116">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="mobile.css">
+  <script type="module" src="mobile.mjs"></script>
+  <title>Reel Studio</title>
+</head>
+<body>
+  <input hidden multiple id="media" type="file" accept="video/*,.mov,.webm">
+  <input hidden id="open" type="file" accept="application/json,.json">
+  <header>
+    <div class="brand"><svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M1 22.5 9.5 5h4L5 22.5zM9 22.5 17.5 5h4L13 22.5zM17 22.5 22.5 11 28 16.8z"/></svg>Reel Studio</div>
+    <button id="options" aria-label="Меню проекта" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+  </header>
+  <main>
+    <section id="welcome">
+      <div class="art"><img src="coast.svg" alt="" width="620" height="500"></div>
+      <h1>Новый монтаж</h1>
+      <p>Выберите видео с телефона.<br>Файлы останутся на устройстве.</p>
+      <button class="primary" data-add><b>+</b> Добавить видео</button>
+      <button data-open>Открыть проект JSON</button>
+      <button data-restore hidden>Вернуться к черновику</button>
+    </section>
+    <section id="edit" hidden>
+      <div class="viewer">
+        <div id="canvas">
+          <video id="video" playsinline preload="auto"></video>
+          <div id="overlay"></div>
+          <button id="link" data-add hidden>Выбрать исходник</button>
+        </div>
+      </div>
+      <div class="transport">
+        <button id="play" aria-label="Воспроизвести">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path id="playIcon" d="M7 4L20 12 7 20Z"/></svg>
+        </button>
+        <output id="time"></output>
+        <input id="scrub" aria-label="Позиция в проекте" type="range" min="0" value="0">
+        <select id="format" aria-label="Формат кадра"><option>9:16</option><option>1:1</option><option>16:9</option></select>
+      </div>
+      <div class="strip">
+        <div id="clips" aria-label="Клипы"></div>
+        <button data-add aria-label="Добавить видео"><b>+</b></button>
+      </div>
+      <div id="source"></div>
+      <nav aria-label="Изменить клип">
+        <button data-panel="trim" class="active">Обрезка</button>
+        <button data-panel="titles">Текст</button>
+        <button data-panel="order">Порядок</button>
+        <button id="undo" aria-label="Отменить">
+          <svg viewBox="0 0 24 24"><path d="M8 5L3 10 8 15 M3 10H15A6 6 0 0 1 21 16V19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </nav>
+      <div class="panel" id="trim">
+        <label>Начало <input id="start" type="range" min="0"><output id="inTime"></output></label>
+        <label>Конец <input id="end" type="range" min="1"><output id="outTime"></output></label>
+        <div class="row"><button id="split">Разрезать</button><button id="fit"></button><button id="mute"></button></div>
+      </div>
+      <div class="panel" id="titles" hidden>
+        <textarea id="caption" rows="2" maxlength="120" placeholder="Текст на весь клип" aria-label="Текст на весь клип"></textarea>
+        <div class="row">
+          <select id="position" aria-label="Позиция текста"><option value="0.2">Сверху</option><option value="0.5">По центру</option><option value="0.72">Снизу</option></select>
+          <input type="color" id="color" aria-label="Цвет текста">
+        </div>
+      </div>
+      <div class="panel" id="order" hidden>
+        <div class="row"><button id="left">← Раньше</button><button id="right">Позже →</button></div>
+        <div class="row"><button id="copy">Дублировать</button><button id="remove" class="danger">Удалить</button></div>
+      </div>
+      <button class="primary" id="download">Скачать проект JSON</button>
+    </section>
+  </main>
+  <dialog id="menu">
+    <div class="row"><h2>Проект</h2><button id="close" aria-label="Закрыть">×</button></div>
+    <input id="name" aria-label="Имя проекта" maxlength="120" placeholder="Мой ролик">
+    <button id="save">Сохранить черновик</button>
+    <button data-restore hidden>Открыть черновик</button>
+    <button data-open>Открыть проект JSON</button>
+    <button id="reset">Новый монтаж</button>
+    <button id="discard" class="danger" hidden>Стереть черновик</button>
+    <p>На устройстве можно сохранить один черновик вместе с видео. Для экспорта на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>
