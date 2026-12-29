@@ -6,13 +6,30 @@
     youtube: "YouTube", preview: "Черновик", master: "Высокий битрейт"
   };
 
-  function hasAudio() {
+  function hasGain(clip, fps) {
+    // Match the mixer. A key at sample zero replaces the base level, and the
+    // last value at a sample wins even when other channels have keys there.
+    const keys = (clip.keyframes || []).filter(k => k.volume !== undefined);
+    if (!keys.length) return (clip.volume ?? 1) > 0;
+    const duration = (frame(clip.at + clip.duration, fps) - frame(clip.at, fps)) / fps;
+    const levels = new Map([[0, clip.volume ?? 1]]);
+    const time = k => Math.min(k.t, duration);
+    for (const key of keys.sort((a, b) => time(a) - time(b))) {
+      const sample = time(key) * 48000;
+      // Python rounds exact half samples to the even integer.
+      const index = sample % 2 === .5 ? Math.floor(sample) : Math.round(sample);
+      levels.set(index, key.volume);
+    }
+    return Array.from(levels.values()).some(level => level > 0);
+  }
+
+  function hasAudio(fps) {
     const states = project.trackSettings || {};
     const solo = project.clips.some(c => states[c.track]?.solo);
     return project.clips.some(c => {
       const row = states[c.track] || {};
       return (c.kind === "audio" || (c.kind === "video" && asset(c)?.audio)) &&
-        !row.mute && (!solo || row.solo) && (row.gain ?? 1) > 0 && (c.volume ?? 1) > 0;
+        !row.mute && (!solo || row.solo) && (row.gain ?? 1) > 0 && hasGain(c, fps);
     });
   }
 
@@ -38,7 +55,7 @@
     } catch (e) {
       return toast(e.message, true);
     }
-    const audio = hasAudio();
+    let audio;
     const range = typeof getRange === "function" ? getRange() : null;
     const dialog = toolDialog(title, `
       <div class="tool-fields">
@@ -76,7 +93,6 @@
     field("start").value = range?.start ?? 0;
     field("end").value = range?.end ?? length();
     field("fps").value = project.fps || 30;
-    field("audio_kbps").disabled = !audio;
 
     function update(event) {
       const changed = event?.target.name;
@@ -90,6 +106,10 @@
         field("preset").value = "";
       }
       const fps = Number(field("fps").value);
+      if (audio === undefined || changed === "fps") {
+        audio = hasAudio(fps);
+        field("audio_kbps").disabled = !audio;
+      }
       const total = frame(length(), fps);
       const part = field("scope").value === "part";
       field("start").disabled = field("end").disabled = !part;
