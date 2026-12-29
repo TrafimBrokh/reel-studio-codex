@@ -114,6 +114,9 @@ def parse(prompt, count):
     def has(pattern):
         return re.search(r"\b(?:" + pattern + r")\b", clean)
 
+    def negated(pattern):
+        return has(rf"(?:no|without|без|не) (?:{pattern})")
+
     order = has(r"(?:order|порядок)\s*[:=]?\s*(\d+(?:\s*[,>→]\s*\d+(?!\w|\.\d|\s*[:%]|"
                 r"\s+(?:s|secs?|seconds?|minutes?|сек\w*|мин\w*|fps|к/с)\b))*)")
     if order:
@@ -151,7 +154,7 @@ def parse(prompt, count):
     for effect, pattern in [("mono", r"monochrome|black and white|b&w|ч/б|черно[- ]бел\w*"),
                             ("warm", r"warm|тепл\w*"), ("cool", r"cool|холодн\w*"),
                             ("vivid", r"vivid|ярк\w*|насыщенн\w*"), ("blur", r"blur|размыт\w*")]:
-        if has(pattern):
+        if has(pattern) and not negated(pattern):
             edit["effect"] = effect
             break
     for key, pattern in [("zoom", r"zoom|push in|зум\w*|приближен\w*"),
@@ -159,7 +162,7 @@ def parse(prompt, count):
                          ("fade", r"fades?|затухан\w*|затемнен\w*|фейд\w*"),
                          ("audio", AUDIO), ("subtitles", CAPTION)]:
         if has(pattern):
-            edit[key] = not has(rf"(?:no|without|без|не) (?:{pattern})")
+            edit[key] = not negated(pattern)
     for key, pattern in [("sourceVolume", r"source|original|оригинал\w*|исходн\w* звук\w*"),
                          ("audioVolume", AUDIO)]:
         level = re.search(rf"\b(?:{pattern})\s*(?:volume|at|на|громкост\w*)?\s*[:=]?\s*(\d+)\s*%", clean)
@@ -233,12 +236,12 @@ def sequence(sources, edit, fps):
                 if len(cuts) > 512:
                     raise ValueError("Use longer shots or a shorter edit")
         for i, count, before, visit in cuts:
-            # Space jump cuts across the available footage without reusing any frames.
+            # A requested ending stays contiguous even when split into paced shots.
             skip = lengths[i] - used[i]
-            if paced and visits[i] > 1:
-                before += round(skip * visit / (visits[i] - 1))
-            elif edit.get("tail"):
+            if edit.get("tail"):
                 before += skip
+            elif paced and visits[i] > 1:
+                before += round(skip * visit / (visits[i] - 1))
             offset = before * speed / fps if sources[i]["kind"] == "video" else 0
             yield sources[i], count, offset
 
