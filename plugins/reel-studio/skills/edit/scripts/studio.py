@@ -23,7 +23,7 @@ import timeline
 import versions
 import sfx
 from project import MEDIA, media_info, validate
-from scenes import related, words
+from scenes import related, words, quotes, speech_ready
 
 STATIC = Path(__file__).resolve().parents[1] / "assets" / "editor"
 PAGES = {"": "index.html", "index.html": "index.html", "editor.js": "editor.js", "editor.css": "editor.css"}
@@ -195,7 +195,8 @@ class Project:
         """One worker per editor. Only imported videos enter the private cache."""
         src = self.root/asset["path"]
         stat = src.stat()
-        stamp = f"{src.name}/{stat.st_size}/{stat.st_mtime_ns}"
+        vlm = os.getenv("REEL_STUDIO_LOCAL_VLM", "").strip()
+        stamp = f"v5-words/{int(speech_ready())}/{vlm}/{src.name}/{stat.st_size}/{stat.st_mtime_ns}"
         key = hashlib.sha256(stamp.encode()).hexdigest()[:32]
         with self.lock:
             self.scene_jobs.append((src, key))
@@ -230,7 +231,10 @@ class Project:
     @staticmethod
     def index_video(src, folder):
         cmd = [sys.executable, "-B", str(Path(__file__).with_name("scenes.py")),
-               "index", str(src), "--out", str(folder)]
+               "index", str(src), "--out", str(folder), "--auto-speech"]
+        vlm = os.getenv("REEL_STUDIO_LOCAL_VLM", "").strip()
+        if vlm:
+            cmd.extend(["--ollama", vlm])
         if sys.platform == "darwin":
             result = subprocess.run(cmd, capture_output=True, timeout=1800)
             if not result.returncode:
@@ -501,6 +505,14 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(length))
                 session.render(data["project"], timeline.export_options(data["options"]))
                 return self.reply({"ok": True})
+            if key == "api/quotes":
+                data = json.loads(self.rfile.read(length))
+                phrase = data.get("phrase") if isinstance(data, dict) else None
+                if not isinstance(phrase, str) or not 1 <= len(phrase.strip()) <= 400:
+                    raise ValueError("Expected a short phrase")
+                with session.lock:
+                    items = list(session.scenes)
+                return self.reply(quotes(items, phrase)[:100])
             if key == "api/rank":
                 query = json.loads(self.rfile.read(length))["query"]
                 return self.reply(session.rank_scenes(query))

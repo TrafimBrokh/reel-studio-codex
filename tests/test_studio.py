@@ -83,6 +83,14 @@ class Editor(unittest.TestCase):
             self.call("api/tool/demo", {"project": self.project}, expected=400)
             loader.return_value.handle.assert_called_once()
 
+    def test_phrase_returns_source_range(self):
+        item = self.server.session.scenes[0]
+        item["words"] = [dict(start=.15, end=.3, text="Here"), dict(start=.42, end=.87, text="we go!")]
+        hits = self.call("api/quotes", {"phrase": "Here we go"})
+        self.assertEqual([(h["path"], h["start"], h["end"]) for h in hits], [(item["path"], .15, .87)])
+        self.assertFalse(self.call("api/quotes", {"phrase": "Not here"}))
+        self.call("api/quotes", {"phrase": []}, expected=400)
+
     def test_isolation(self):
         self.call("/api/project", expected=403, prefix=False)
         self.call("api/project", headers={"Host": "invalid.local"}, expected=403)
