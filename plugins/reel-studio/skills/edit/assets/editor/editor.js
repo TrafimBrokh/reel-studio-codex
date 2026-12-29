@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const paths={
+  history:"M3 12a9 9 0 1 1 3 6M3 5v7h7M12 7v5l3 2",
   undo:"M9 5 3 11l6 6M3 11h11a6 6 0 0 1 6 6v2",redo:"M15 5l6 6-6 6m6-6H10a6 6 0 0 0-6 6v2",
   save:"M4 3h12l5 5v13H3V3zM8 3v6h8V3M7 21v-8h10v8",export:"M12 15V3m-5 5 5-5 5 5M4 13v7h16v-7",
   upload:"M12 16V4M7 9l5-5 5 5M4 19h16",download:"M12 3v13m-5-5 5 5 5-5M4 20h16",
@@ -84,6 +85,7 @@ function edit(fn){
 function travel(from,to){
   if(!from.length)return;
   pause();to.push(historyEntry());
+  for(const n of nodes.values())n.removeAttribute("src");nodes.clear();
   const [json,id]=from.pop();project=JSON.parse(json);selected=id;$("download").hidden=true;
   refresh();
 }
@@ -117,6 +119,40 @@ $("render").onclick=async()=>{
   catch(e){exportState({state:"error",error:e.message});}
 };
 $("save").onclick=save;
+const panel=$("historyPanel");
+panel.querySelector("[data-icon=close]").onclick=()=>panel.close();
+async function listVersions(){
+  const target=$("snapshots");
+  target.textContent="Загружаем…";
+  try{
+    const rows=await request("versions");
+    target.textContent=rows.length?"":"Здесь появятся сохранённые версии.";
+    for(const row of rows){
+      const button=document.createElement("button");
+      button.innerHTML="<span>"+esc(row.name)+"</span><small>"+esc(new Date(row.created).toLocaleString("ru"))+"</small>";
+      button.title="Загрузить для просмотра. Можно отменить через ⌘Z";
+      button.onclick=async()=>{
+        try{
+          const previous=await request("restore",{id:row.id});
+          pause();for(const n of nodes.values())n.removeAttribute("src");nodes.clear();
+          edit(()=>{project=previous;selected=null;position=0;});
+          panel.close();toast("Версия загружена · ⌘S сохранить · ⌘Z отменить");
+        }catch(e){target.textContent=e.message;}
+      };
+      target.append(button);
+    }
+  }catch(e){target.textContent=e.message;}
+}
+$("history").onclick=()=>{pause();panel.showModal();listVersions();};
+$("snapshotForm").onsubmit=async e=>{
+  e.preventDefault();
+  const field=e.target.querySelector("input");
+  if(!field.value.trim()||saving)return;
+  await save();
+  if(saved!==snapshot()){$("snapshots").textContent="Сначала сохраните проект";return;}
+  try{await request("snapshot",{name:field.value.trim()});field.value="";await listVersions();}
+  catch(error){$("snapshots").textContent=error.message;}
+};
 $("undo").onclick=()=>travel(undo,redo);$("redo").onclick=()=>travel(redo,undo);
 $("projectName").onchange=e=>edit(()=>project.name=e.target.value.trim()||project.name);
 window.addEventListener("beforeunload",e=>{if(project&&snapshot()!==saved){e.preventDefault();e.returnValue="";}});
@@ -553,7 +589,7 @@ $("divider").onpointerdown=e=>{
   drag(e,ev=>document.documentElement.style.setProperty("--tracks",clamp(h+e.clientY-ev.clientY,134,window.innerHeight-275)+"px"),timeline);
 };
 document.onkeydown=e=>{
-  if(!project||$("shortcuts").open||e.target.matches("input:not([type=range]),select,textarea"))return;
+  if(!project||document.querySelector("dialog[open]")||e.target.matches("input:not([type=range]),select,textarea"))return;
   const cmd=e.metaKey||e.ctrlKey;
   const action=cmd?{KeyZ:e.shiftKey?"redo":"undo",KeyY:"redo",KeyD:"duplicate",KeyS:"save"}[e.code]:
     {Space:"play",KeyS:"split",KeyT:"addText",Backspace:"delete",Delete:"delete"}[e.code];
