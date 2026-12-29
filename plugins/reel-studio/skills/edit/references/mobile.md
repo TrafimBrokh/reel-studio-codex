@@ -22,9 +22,24 @@ Export uses canvas capture, Web Audio for sound and the browser's MediaRecorder 
 
 Open **Текст → Субтитры**. Choose a clip or the audio track and import a UTF-8 SRT timed to that original file. Times are clipped to the selected trim and aligned to the edit at 30 fps. Applying a clip preserves cues outside its range. Applying the background replaces the caption track. Manual titles stay independent. Tap a cue to correct it or clear its text to delete it. Review after trimming or reordering since cue times remain fixed to the timeline. Up to 5,000 cues and 4 MiB per SRT.
 
+## Optional private rendering and transcription
+
+The static app works offline. To use the optional worker, start it from the repository root with a private `REEL_MOBILE_TOKEN` set in the environment. Keep the jobs directory outside the web root.
+
+```sh
+S="$SKILL_DIR/scripts"
+python3 -B "$S/mobile_server.py" --web mobile --jobs private-dir --port 8767
+```
+
+Open the worker on loopback or use a private HTTPS reverse proxy for the phone, serving the app and `/api/mobile/jobs` from the same origin. Only use a trusted origin. No arbitrary server URLs are accepted. Save a draft first and open **Экспорт видео → Экспорт на своём сервере** or **Текст → Субтитры → Автосубтитры на своём сервере**. Select the speech source, enter the token and review the upload list. The request includes the full project JSON and the full original files, even for trimmed clips. Captions upload only the selected source file with that JSON.
+
+Keep the app open during upload. Once accepted, work continues on the server while the phone sleeps. The app polls one selected job, rechecks when it regains connectivity or visibility and never retries the upload automatically. **Включить уведомления** requests browser notifications for this session. Delivery requires an active page and service worker. Suspended or closed pages cannot check results. No push service is used.
+
+Open **… → Свой сервер и задания**, select a saved job and tap **Проверить**. Re-enter the token after a reload. Browser storage holds job IDs, operation names and caption source filenames, sizes and track IDs. The app does not persist the token. Use **Получить видео → Скачать MP4** or reopen the original draft and apply the transcript to the matching source. Verify the source and transcript before exporting. A file with the same name and size can still contain different material. Removing history on the phone leaves server files in place. Manage those files on the host.
+
 ## Optional desktop handoff
 
-In the top-right menu choose **Скачать проект JSON**. Transfer that file and all original video and audio files to one new folder on your Mac without changing the source filenames. Rename the JSON to `project.json` in that folder and run
+For a single file containing source media see [mobile handoff](mobile_handoff.md). For JSON alone, in the top-right menu choose **Скачать проект JSON**. Transfer that file and all original video and audio files to one new folder on your Mac without changing the source filenames. Rename the JSON to `project.json` in that folder and run
 
 ```sh
 S="$SKILL_DIR/scripts"
