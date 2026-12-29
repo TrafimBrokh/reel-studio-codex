@@ -1,4 +1,4 @@
-"""Draft seven Instagram Reels briefs and a private calendar from one product page."""
+"""Draft seven Instagram Reels briefs and a private calendar from a niche or product page."""
 import argparse
 from datetime import date, datetime, time, timedelta, timezone
 from html import escape
@@ -13,6 +13,8 @@ import ssl
 from urllib.parse import urlsplit
 import uuid
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from plan_niche import prompts
 
 
 LIMIT = 2 * 1024 * 1024
@@ -277,32 +279,53 @@ def make_plan(args):
     start = date.fromisoformat(args.start) if args.start else datetime.now(zone).date() + timedelta(days=1)
     dates = [slot(start + timedelta(days=i), hour, zone) for i in range(7)]
     references = inspirations(args.trends) if args.trends else []
-    body = fetch(args.url) if args.url else local_text(args.page)
-    product, evidence = extract(body, args.product, args.page and args.page.suffix.lower() == ".txt")
+    niche = getattr(args, "niche", None)
+    if niche is not None:
+        product = clean(niche)
+        if not 1 <= len(product) <= 120 or not any(c.isalnum() for c in product):
+            raise ValueError("Supply a niche of 1–120 characters with at least one letter or digit")
+        if args.product is not None:
+            raise ValueError("Use --product only with --page or --url")
+        origin = "Тема от автора" if args.lang == "ru" else "Creator's topic"
+        evidence = [{"quote": product, "section": "", "id": "N1", "selector": "niche"}]
+        ideas = prompts(product, args.lang)
+    else:
+        body = fetch(args.url) if args.url else local_text(args.page)
+        product, evidence = extract(body, args.product, args.page and args.page.suffix.lower() == ".txt")
+        origin = args.url or args.page.name
     days = []
     for i, dt in enumerate(dates):
         source = evidence[i % len(evidence)]
-        angle, metric, hook, alternate, *visuals, cta = ANGLES[args.lang][i]
+        if niche is not None:
+            idea, line_two = ideas[i]
+            attribution = line_two if "{p}" in idea[2] else f"{product} · {line_two}"
+        else:
+            idea = ANGLES[args.lang][i]
+            line_two = source["quote"]
+            attribution = (f"Со страницы {product} — «{line_two}»" if args.lang == "ru"
+                           else f"From the {product} page — “{line_two}”")
+        angle, metric, hook, alternate, *visuals, cta = idea
         hook = hook.format(p=product)
         if source["section"]:
             angle += " · " + source["section"]
-        quote = source["quote"]
-        attribution = f"Со страницы {product} — «{quote}»" if args.lang == "ru" else f"From the {product} page — “{quote}”"
         shots = []
         at = 0
-        for visual, line in zip(visuals, [hook, quote, "", cta]):
+        for visual, line in zip(visuals, [hook, line_two, "", cta]):
             duration = max(3, (len(line) + 13) // 14) if line else 6
             shots.append({"start": at, "end": at + duration, "visual": visual, "line": line})
             at += duration
         day = {"date": dt.date().isoformat(), "time": args.time, "angle": angle, "metric": metric,
                "hook": hook, "alternate_hook": alternate.format(p=product), "source_id": source["id"],
                "shots": shots, "duration": at, "cta": cta, "caption": f"{hook}\n{attribution}\n{cta}"}
-        match = match_reference(references, quote + " " + source["section"])
+        match = match_reference(references, source["quote"] + " " + source["section"])
         if match:
             day["inspiration"] = match
         days.append(day)
-    return {"product": product, "source": args.url or args.page.name, "platform": "Instagram Reels",
+    plan = {"product": product, "source": origin, "platform": "Instagram Reels",
             "language": args.lang, "timezone": args.tz, "evidence": evidence, "days": days}
+    if niche is not None:
+        plan["niche"] = product
+    return plan
 
 
 def md(text):
@@ -317,8 +340,11 @@ def brief(plan):
     metric, alt, caption, ref, sources, sec = labels
     notice = ("Черновик. Время предложено для проверки гипотезы. Публикаций нет. Проверьте цитаты и условия."
               if ru else "Draft only. Times are hypotheses. Nothing is scheduled. Check quotes and conditions.")
+    if "niche" in plan:
+        notice = ("Черновик по заданной теме. Показывайте только то, что проверили. Публикаций нет."
+                  if ru else "Draft from your topic. Show only what you verified. Nothing is scheduled.")
     lines = [f"# {md(plan['product'])} · {plan['platform']} · {md(plan['timezone'])}", "", notice, ""]
-    if len(plan["evidence"]) < 7:
+    if "niche" not in plan and len(plan["evidence"]) < 7:
         lines.extend(["Цитаты повторяются в разных сюжетах." if ru else "Some angles reuse the same passage.", ""])
     for day in plan["days"]:
         lines += [f"## {day['date']} · {day['time']} · {md(day['angle'])} · {day['duration']} {sec}", "",
@@ -374,10 +400,11 @@ def calendar(plan):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--page", type=Path, help="Local UTF-8 HTML or .txt file")
     source.add_argument("--url", help="Fetch one direct public HTTPS product page")
+    source.add_argument("--niche", help="Topic for an offline week of original filming prompts")
     parser.add_argument("--product", help="Override the product label")
     parser.add_argument("--lang", choices=["en", "ru"], default="en")
     parser.add_argument("--start", help="First day YYYY-MM-DD (default tomorrow)")
