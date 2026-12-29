@@ -182,3 +182,26 @@ class VideoBatch(unittest.TestCase):
         self.assertEqual(self.call(path, self.data, headers=headers)[0], 409)
         self.assertEqual(self.call(path, self.data, headers={"Idempotency-Key": "no space"})[0], 400)
         self.assertEqual(self.submit.call_count, 2)
+
+    def test_api_notification(self):
+        import secrets
+        import time
+
+        server = api.video_api.VideoServer
+        with self.assertRaises(ValueError):
+            server(self.root / "bad", self.token, webhook_url="https://example.org/hook",
+                   webhook_secret=self.token)
+        job = self.server.create(self.data)
+        with patch("api_notifications.Receiver.send") as send, patch("timeline.render"):
+            configured = server(self.root / "hooks", self.token, webhook_url="https://example.org/hook",
+                                webhook_secret=secrets.token_urlsafe(32))
+            with configured, patch.object(self.server, "ops", configured.ops):
+                self.server.render(job["id"], "mp4")
+                for _ in range(100):
+                    poll = self.call("/v1/videos/" + job["id"])[1]
+                    if poll["notification"] == "sent":
+                        break
+                    time.sleep(.02)
+                self.assertEqual(poll["notification"], "sent")
+                self.assertEqual(poll["notificationAttempts"], 1)
+                send.assert_called_once_with(dict(id=job["id"], state="done", format="mp4"))
