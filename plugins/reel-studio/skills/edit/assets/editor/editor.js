@@ -239,7 +239,7 @@ function paint(){
       const speed=c.speed??1, target=Math.max(0,(c.offset||0)+t*speed);
       n.volume=clamp((c.volume??1)*fade,0,1);n.muted=muted||n.volume===0;
       n.playbackRate=speed;
-      if(n.readyState>=1&&Math.abs(n.currentTime-target)>(playing?.115:.012)&&(!playing||!n.seeking))n.currentTime=target;
+      if(n.readyState>=1&&Math.abs(n.currentTime-target)>(playing?.115:.45/project.fps)&&(!playing||!n.seeking))n.currentTime=target;
       if(playing&&n.paused&&!n.ended)n.play().catch(()=>{});
       if(!playing&&!n.paused)n.pause();
     }
@@ -493,6 +493,19 @@ $("snap").onclick=()=>{snap=!snap;$("snap").classList.toggle("active",snap);};
 
 function inspectChange(c,key,value,t){
   if(!c){
+    if(key==="fps"){
+      const fps=Number(value);
+      const frame=t=>Math.floor(t*fps+.500000001);
+      const spans=project.clips.map(c=>[frame(c.at),frame(c.at+c.duration)]);
+      if(spans.some(([a,b])=>b<=a))return toast("Короткий клип исчезнет. Увеличьте длительность.",true);
+      project.fps=fps;
+      project.clips.forEach((clip,i)=>{
+        const [start,end]=spans[i];
+        clip.at=start/fps;clip.duration=(end-start)/fps;
+        for(const k of clip.keyframes||[])k.t=Math.min(k.t,clip.duration);
+      });
+      position=snapTime(position);return;
+    }
     project[key]=key==="background"?value:Math.round(value/2)*2;return;
   }
   if(key==="track"&&locked.has(value))return toast("Дорожка заблокирована");
@@ -530,7 +543,7 @@ function inspector(){
   let html="";
   if(!c){
     html=group("Холст",pair(field("Ширина","width",64,4096,"px",2),field("Высота","height",64,4096,"px",2))+
-      pair(color("background","Фон"),`<label>Частота<input disabled value="30 кадр/с"></label>`))+
+      pair(color("background","Фон"),`<label>Частота<select data-prop="fps">${[24,25,30,50,60].map(f=>"<option value="+f+(project.fps===f?" selected":"")+">"+f+" кадр/с</option>").join("")}</select></label>`))+
       group("Проект",`<div class="hint">${project.clips.length} клипов · ${clock(length())}</div><div class="hint">Выберите клип на таймлайне, чтобы настроить его. Перетащите файл из медиа на нужную дорожку.</div>`);
   }else{
     const lockedHere=locked.has(c.track);

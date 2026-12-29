@@ -277,27 +277,28 @@ def review(args):
         # Rendered plans use a fixed frame clock. Merge samples on that clock
         # before converting to seconds, including the last frame of the export.
         data = json.loads(local(args.plan).read_text(encoding="utf-8"))
-        last = max(0, round(duration*FPS)-1)
-        indices = {round(t*FPS) for t in times}
+        fps = data.get("fps", FPS) if data.get("version") == 2 else FPS
+        if type(fps) is not int or fps not in (24, 25, 30, 50, 60):
+            raise ValueError("Invalid project frame rate")
+        last = max(0, round(duration*fps)-1)
+        indices = {round(t*fps) for t in times}
         indices.add(last)
         if data.get("version") == 2:
-            if data.get("fps", FPS) != FPS:
-                raise ValueError(f"Expected a {FPS} fps project")
             # Review uses only output times. Original media can be offline.
             overlays = data["clips"]
         else:
             cursor = 0
             for start, end in data["keep"][:-1]:
-                cursor += round(end*FPS)-round(start*FPS)
+                cursor += round(end*fps)-round(start*fps)
                 indices.update((cursor-1, cursor, cursor+1))
             overlays = data.get("inserts", [])
         for clip in overlays:
-            first = round(clip["at"]*FPS)
-            after = first + round(clip["duration"]*FPS)
+            first = round(clip["at"]*fps)
+            after = first + round(clip["duration"]*fps)
             indices.update((first-1, first, after-1, after))
             for key in clip.get("keyframes", []):
-                indices.add(min(after-1, first+round(key["t"]*FPS)))
-        times = {max(0, min(index, last))/FPS for index in indices}
+                indices.add(min(after-1, first+round(key["t"]*fps)))
+        times = {max(0, min(index, last))/fps for index in indices}
     else:
         last_time = max(0, duration-1/FPS)
         times = {min(t, last_time) for t in times} | {last_time}
