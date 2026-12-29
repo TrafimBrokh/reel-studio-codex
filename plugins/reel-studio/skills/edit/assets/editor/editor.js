@@ -314,13 +314,29 @@ function place(a,scene,at=position,track=nextLayer()){
   if(isTimed(a))clip.offset=offset;
   add(clip);
 }
-let dragAsset;
+let dragAsset,semanticEnabled=false,ranked=null;
+$("meaning").onclick=async()=>{
+  const text=$("search").value.trim();
+  if(!text)return toast("Опишите сцену, например: a boat on the lake");
+  const button=$("meaning");
+  button.disabled=true;button.textContent="Ищем в кадрах…";
+  try{
+    const ids=await request("rank",{query:text});
+    if(showScenes&&text===$("search").value.trim()){
+      const lookup=new Map(scenes.map(item=>[item.id,item]));
+      ranked=ids.map(id=>lookup.get(id)).filter(Boolean);library();
+    }
+  }catch(e){toast(e.message,true);}
+  finally{button.disabled=false;button.textContent="Найти по смыслу";}
+};
+$("search").onkeydown=e=>{if(e.key==="Enter"&&showScenes&&semanticEnabled)$("meaning").click();};
 function library(){
   $("filesTab").classList.toggle("active",!showScenes);$("scenesTab").classList.toggle("active",showScenes);
   $("search").placeholder=showScenes?"Слова, сцены, текст":"Поиск по файлам";
-  const q=$("search").value.trim().toLowerCase();
+  $("meaning").hidden=!(showScenes&&semanticEnabled);
+  const q=showScenes&&ranked?"":$("search").value.trim().toLowerCase();
   const root=$("media");root.replaceChildren();
-  for(const item of showScenes?scenes:assets){
+  for(const item of showScenes?(ranked||scenes):assets){
     const scene=showScenes?item:null,a=scene?asset(scene):item;
     if(!a)continue;
     const desc=[a.name,item.ocr,item.speech,item.searchTerms,JSON.stringify(item.labels)].join(" ");
@@ -340,9 +356,9 @@ function library(){
   }
   if(!root.childElementCount)root.innerHTML=`<div class="empty">${q?"Ничего не найдено":showScenes?"Для поиска сцен попросите Codex проиндексировать исходники.":"Импортируйте файлы для монтажа."}</div>`;
 }
-$("filesTab").onclick=()=>{showScenes=false;$("search").value="";library();};
-$("scenesTab").onclick=()=>{showScenes=true;$("search").value="";library();};
-$("search").oninput=library;
+$("filesTab").onclick=()=>{ranked=null;showScenes=false;$("search").value="";library();};
+$("scenesTab").onclick=()=>{ranked=null;showScenes=true;$("search").value="";library();};
+$("search").oninput=()=>{ranked=null;library();};
 $("import").onclick=$("dropPrompt").onclick=()=>$("picker").click();
 async function importFiles(files){
   for(const file of [...files]){
@@ -640,6 +656,7 @@ function refresh(){
 async function start(){
   const response=await request("project");
   project={fps:30,width:1080,height:1920,background:"#10141C",name:"Reel Studio",...response.project};
+  semanticEnabled=!!response.semantic;
   assets=response.assets||[];scenes=response.scenes||[];saved=snapshot();
   $("projectName").disabled=false;
   selected=project.clips.find(c=>c.kind==="video")?.id||project.clips[0]?.id||null;

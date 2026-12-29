@@ -8,6 +8,8 @@ import secrets
 import subprocess
 import tempfile
 import threading
+import sys
+import semantic
 import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -111,6 +113,8 @@ class Project:
         self.lock = threading.RLock()
         self.state = {"state": "idle", "progress": 0}
         self.cache = cache
+        self.semantic_index = None
+        self.semantic_lock = threading.Lock()
         self.storage = directory(directory(self.root/".reel-studio") / self.path.name)
         self.assets, self.scenes, self.files = {}, [], {}
         for clip in self.project["clips"]:
@@ -172,6 +176,8 @@ class Project:
     def load_scenes(self, index):
         if index.is_dir():
             index = index/"index.json"
+        if index.name == "index.json" and (semantic.MODEL/"text_model_quantized.onnx").is_file():
+            self.semantic_index = index.parent
         known = {(self.root/name).resolve(): name for name in self.assets}
         for scene in json.loads(index.read_text(encoding="utf-8"))["scenes"]:
             path = (index.parent/scene["path"]).resolve()
@@ -185,6 +191,23 @@ class Project:
             tokens = set(labels) | set(words(" ".join(labels)))
             synonyms = {item for term in tokens for item in related(term)}
             self.scenes.append(dict(scene, path=name, thumbnail=thumb, searchTerms=" ".join(sorted(synonyms))))
+
+    def rank_scenes(self, query):
+        if not isinstance(query, str) or not query.strip() or len(query) > 400:
+            raise ValueError("Enter a short description")
+        if not self.semantic_index:
+            raise ValueError("Load a scene index and install the local CLIP model")
+        cmd = [sys.executable, "-B", str(Path(semantic.__file__).resolve())]
+        with self.semantic_lock:
+            folder = self.semantic_index
+            if not (folder/"clip.json").is_file():
+                dest = self.cache/"semantic-index"
+                subprocess.run(cmd+["index", str(folder), "--out", str(dest)],
+                               capture_output=True, check=True, timeout=600)
+                self.semantic_index = folder = dest
+            result = subprocess.run(cmd+["search","--limit","50","--json","--",str(folder),query],
+                                    capture_output=True, check=True, timeout=90)
+            return [hit["id"] for hit in json.loads(result.stdout)]
 
     def check(self, project, allow_empty=False):
         for clip in project["clips"]:
@@ -312,6 +335,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"asset": session.upload(name, self.rfile, length)})
             if length > MAX_JSON:
                 return self.reply({"error": "Project is too large"}, 413)
+            if key == "api/rank":
+                query = json.loads(self.rfile.read(length))["query"]
+                return self.reply(session.rank_scenes(query))
             if key == "api/sfx":
                 effect = json.loads(self.rfile.read(length))["id"]
                 if not isinstance(effect, str) or effect not in sfx.LIBRARY:
@@ -341,7 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_file(STATIC / PAGES[key])
         elif key == "api/project":
             with session.lock:
-                snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes)
+                snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes,
+                                semantic=bool(session.semantic_index))
             return self.reply(snapshot)
         elif key == "api/sfx":
             return self.reply(sfx.catalog())

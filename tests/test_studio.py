@@ -89,6 +89,18 @@ class Editor(unittest.TestCase):
         self.call("api/save", self.project, expected=400)
         self.assertEqual(self.file.read_bytes(), original)
 
+    def test_semantic(self):
+        session = self.server.session
+        session.semantic_index = None
+        self.call("api/rank", {"query":"mountain"}, expected=400)
+        session.semantic_index = self.root
+        self.call("api/rank", {"query":" "}, expected=400)
+        (self.root/"clip.json").write_text("{}")
+        result = subprocess.CompletedProcess([], 0, stdout=b'[{"id":"s1"}]')
+        with patch.object(studio.subprocess, "run", return_value=result) as invoke:
+            self.assertEqual(self.call("api/rank", {"query":"lake"}), ["s1"])
+            self.assertEqual(invoke.call_args.args[0][-2:], [str(self.root),"lake"])
+
     def test_add_sound(self):
         sounds = self.call("api/sfx")
         item = self.call("api/sfx", {"id":sounds[0]["id"]})["asset"]
