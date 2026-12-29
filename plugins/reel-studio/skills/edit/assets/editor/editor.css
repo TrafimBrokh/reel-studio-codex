@@ -215,3 +215,4 @@ dd{text-align:right}
 .lane.quiet .clip{opacity:.52}
 .lane.solo .rail{color:var(--accent)}
 @media(max-width:1050px){#markers,#mixer,#sound{font-size:0;gap:0}}
+#meaning{margin:0 12px 8px;color:var(--accent);background:#223531;font-size:12px;flex-shrink:0}
