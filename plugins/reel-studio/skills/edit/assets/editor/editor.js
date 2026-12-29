@@ -34,7 +34,9 @@ const short=t=>pad(Math.floor(t/60))+":"+pad(Math.floor(t)%60);
 const clock=t=>short(t)+"."+pad(Math.floor((t%1)*100+.00001));
 const types={video:"Видео",image:"Изображение",audio:"Звук",text:"Текст"};
 const base={x:.5,y:.5,scale:1,rotation:0,opacity:1,volume:1,strength:1,saturation:1,contrast:1,brightness:1,speed:1,offset:0,fadeIn:0,fadeOut:0,fontSize:64,color:"#ffffff",fit:"cover",mask:"none",effect:"none"};
-const axes=["x","y","scale","rotation","opacity","volume","strength","saturation","contrast","brightness"];
+const positionAxes=["x","y","scale","rotation","opacity"];
+const axes=[...positionAxes,"volume","strength","saturation","contrast","brightness"];
+const isPositionKey=k=>positionAxes.some(field=>k[field]!==undefined);
 let project,assets=[],scenes=[],selected=null,position=0,playing=false,muted=false,anchor=0,lastDraw=0;
 let saved="",saving=false,rendering=false,showScenes=false,extraTrack=0,pps=100,rail=112,snap=true;
 const undo=[],redo=[],locked=new Set(),nodes=new Map();
@@ -164,11 +166,20 @@ $("undo").onclick=()=>travel(undo,redo);$("redo").onclick=()=>travel(redo,undo);
 $("projectName").onchange=e=>edit(()=>project.name=e.target.value.trim()||project.name);
 window.addEventListener("beforeunload",e=>{if(project&&snapshot()!==saved){e.preventDefault();e.returnValue="";}});
 
+// Imported projects can store sparse channels out of order or at the same time.
+// Match project.py's last-value-per-field rule without rewriting a previewed clip.
+function orderedKeys(c){
+  const keys=c.keyframes||[];
+  if(keys.every((k,i)=>!i||k.t>keys[i-1].t))return keys;
+  const points=new Map();
+  for(const key of keys)points.set(key.t,{...points.get(key.t),...key});
+  return [...points.values()].sort((a,b)=>a.t-b.t);
+}
 function transform(c,t){
-  const result={};
+  const result={},keys=orderedKeys(c);
   for(const field of axes){
     let v=c[field]??base[field],last=0;
-    for(const k of c.keyframes||[]){
+    for(const k of keys){
       if(k[field]===undefined)continue;
       if(k.t>t){v+=(k[field]-v)*clamp((t-last)/(k.t-last),0,1);break;}
       last=k.t;v=k[field];
@@ -419,12 +430,16 @@ function trim(c,from,to){
   const result={...c,at:c.at+from,duration};
   if(isTimed(c))result.offset=Math.max(0,(c.offset||0)+from*(c.speed||1));
   if(c.keyframes?.length){
-    const keys=c.keyframes.filter(k=>k.t>=from&&k.t<=to).map(k=>({...k,t:k.t-from}));
+    const keys=orderedKeys(c).filter(k=>k.t>=from&&k.t<=to).map(k=>({...k,t:k.t-from}));
     if(from>0)Object.assign(result,transform(c,from));
     if(to<c.duration&&c.keyframes.some(k=>k.t>to)){
-      const end=keys.find(k=>Math.abs(k.t-duration)<.00001);
-      if(end)Object.assign(end,transform(c,to));
-      else keys.push({t:duration,...transform(c,to)});
+      // Only curves that extend past the cut need a new endpoint.
+      const end=keys.find(k=>Math.abs(k.t-duration)<.00001)||{t:duration};
+      const values=transform(c,to);
+      for(const field of axes){
+        if(c.keyframes.some(k=>k.t>to&&k[field]!==undefined))end[field]=values[field];
+      }
+      if(!keys.includes(end))keys.push(end);
     }
     result.keyframes=keys;
   }
@@ -595,7 +610,10 @@ function inspectChange(c,key,value,t){
     c.keyframes=(c.keyframes||[]).filter(k=>k.t<=c.duration);return;
   }
   if(key==="mask")delete c.maskPath;
-  if(axes.includes(key)&&c.keyframes?.length){
+  // Position uses a shared key button. Volume and each visual effect opt in separately.
+  const animated=positionAxes.includes(key)?isPositionKey:k=>k[key]!==undefined;
+  if(axes.includes(key)&&c.keyframes?.some(animated)){
+    c.keyframes=orderedKeys(c);
     let frame=c.keyframes.find(k=>Math.abs(k.t-t)<.0001);
     if(!frame){frame={t};c.keyframes.push(frame);c.keyframes.sort((a,b)=>a.t-b.t);}
     frame[key]=value;
@@ -628,12 +646,12 @@ function inspector(){
     if(c.kind==="text")html+=group(c.caption?"Субтитры":"Текст",`<textarea maxlength="2000" data-prop="text">${esc(c.text)}</textarea>`+
       pair(field("Размер","fontSize",1,1200,"px",1),color("color","Цвет")));
     if(c.kind!=="audio"){
-      const keys=c.keyframes||[],active=keys.find(k=>Math.abs(k.t-t)<.0001);
+      const keys=orderedKeys(c).filter(isPositionKey),active=keys.find(k=>Math.abs(k.t-t)<.0001);
       const addKey=`<button id="key" class="${active?"active":"subtle"}">${icon("key")}${active?"Удалить":"Ключ"}</button>`;
       html+=group("Положение",pair(field("Центр X","x",-400,500,"%",1,100),field("Центр Y","y",-400,500,"%",1,100))+
         slider("Масштаб","scale",5,500)+slider("Видимость","opacity",0,100)+
         pair(field("Поворот","rotation",-3600,3600,"°",1),c.kind==="text"?"":options("Заполнение","fit",{cover:"Заполнить",contain:"Вписать"}))+
-        (keys.length?`<div class="keyList">${keys.map((k,i)=>`<button data-k="${i}" class="${k===active?"active":""}">${icon("key")}${clock(k.t)}</button>`).join("")}</div><div class="hint">Изменения запишутся в ключ на ${clock(t)} от начала клипа.</div>`:""),addKey);
+        (keys.length?`<div class="keyList">${keys.map(k=>`<button data-k="${k.t}" class="${k===active?"active":""}">${icon("key")}${clock(k.t)}</button>`).join("")}</div><div class="hint">Изменения положения запишутся в ключ на ${clock(t)} от начала клипа.</div>`:""),addKey);
       if(c.kind!=="text")html+=group("Оформление",pair(options("Маска","mask",{none:"Нет",circle:"Круг",ellipse:"Эллипс",rounded:"Скруглить"}),
         options("Эффект","effect",{none:"Нет",mono:"Ч/б",warm:"Тёплый",cool:"Холодный",vivid:"Сочный",blur:"Размытие"}))+
         (c.maskPath?'<div class="hint">Активна маска по контуру. Выбор новой заменит её.</div>':""));
@@ -644,10 +662,17 @@ function inspector(){
   }
   root.innerHTML=html;root.scrollTop=scroll;
   if(c&&locked.has(c.track)){root.querySelectorAll("button,input,textarea,select").forEach(n=>n.disabled=true);return;}
-  root.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>seek(c.at+c.keyframes[+b.dataset.k].t));
+  root.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>seek(c.at+Number(b.dataset.k)));
   if($("key"))$("key").onclick=()=>edit(()=>{
-    const keys=c.keyframes||[],active=keys.find(k=>Math.abs(k.t-t)<.0001);
-    c.keyframes=active?keys.filter(k=>k!==active):[...keys,{t,...transform(c,t)}].sort((a,b)=>a.t-b.t);
+    const keys=orderedKeys(c),active=keys.find(k=>Math.abs(k.t-t)<.0001);
+    if(active&&isPositionKey(active)){
+      for(const field of positionAxes)delete active[field];
+      c.keyframes=Object.keys(active).length===1?keys.filter(k=>k!==active):keys;
+    }else{
+      const point=active||{t},values=transform(c,t);
+      for(const field of positionAxes)point[field]=values[field];
+      c.keyframes=active?keys:[...keys,point].sort((a,b)=>a.t-b.t);
+    }
   });
   root.querySelectorAll("[data-prop]").forEach(input=>{
     const key=input.dataset.prop;
