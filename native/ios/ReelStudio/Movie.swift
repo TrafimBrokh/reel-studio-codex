@@ -62,7 +62,13 @@ struct Movie {
             cursor = span.end
         }
         picture.instructions = cuts
-        mix.inputParameters = [level].compactMap { $0 }
+        var levels: [AVAudioMixInputParameters] = [level].compactMap { $0 }
+        for layer in timeline.audio ?? [] {
+            if let level = try await layer.insert(into: movie, store: store, end: cursor) {
+                levels.append(level)
+            }
+        }
+        mix.inputParameters = levels
         return Movie(asset: movie, picture: picture, mix: mix)
     }
 

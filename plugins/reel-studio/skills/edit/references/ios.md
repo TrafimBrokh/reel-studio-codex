@@ -29,3 +29,8 @@ Output is SDR. No background export or automatic transfer to a Mac is included.
 Use Стиль for a per-clip photo effect, exposure and a fixed rectangle in canvas
 coordinates. Choose solid black, blur or mosaic. Apply and check the whole clip in
 the player. Masks do not follow motion and blur or mosaic may leave details visible.
+
+Звук imports an audio file or a movie's first audio track, or records a voiceover
+after microphone permission. Recording starts at the selected timeline offset with
+playback paused. Adjust the offset and level of each layer. Layers stay at absolute
+timeline times when cuts move. Material after the video ends is excluded.

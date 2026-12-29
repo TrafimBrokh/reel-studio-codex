@@ -94,6 +94,8 @@
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "Reel Studio";
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Записать вашу озвучку к видео.";
+                INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Создать субтитры на устройстве из выбранной дорожки.";
                 INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Сохранить готовое видео в Фото.";
                 INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Найти ролики в доступных видео на устройстве.";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -118,6 +120,8 @@
                 CURRENT_PROJECT_VERSION = 1;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_KEY_CFBundleDisplayName = "Reel Studio";
+                INFOPLIST_KEY_NSMicrophoneUsageDescription = "Записать вашу озвучку к видео.";
+                INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Создать субтитры на устройстве из выбранной дорожки.";
                 INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Сохранить готовое видео в Фото.";
                 INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Найти ролики в доступных видео на устройстве.";
                 INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
