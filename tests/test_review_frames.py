@@ -12,6 +12,19 @@ REEL = Path(__file__).resolve().parents[1] / "plugins/reel-studio/skills/edit/sc
 
 
 class ReviewFrames(unittest.TestCase):
+    def test_sixty_fps_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i",
+                            "color=black:s=64x64:r=60:d=0.5","-c:v","libx264","a.mp4"],
+                           cwd=root,check=True)
+            data = {"version":2,"fps":60,"clips":[{"at":5/60,"duration":12/60}]}
+            (root/"p.json").write_text(json.dumps(data))
+            subprocess.run([sys.executable,"-B",str(REEL),"review","a.mp4","--plan","p.json",
+                            "-o","review"],cwd=root,check=True,stdout=subprocess.DEVNULL)
+            frames = json.loads((root/"review/review.json").read_text())["frames"]
+            self.assertTrue({4,5,16,17,29} <= {round(r["seconds"]*60) for r in frames})
+
     def test_exact_cut_and_insert_frames(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
