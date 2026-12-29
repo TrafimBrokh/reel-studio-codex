@@ -98,6 +98,17 @@ print(json.load(request(f"/v1/videos/{latest}/history")))
 
 History lists the original through the chosen child in order with each job's uploaded media IDs, project path and completed export link when available. It excludes siblings. Other selections and earlier exports stay intact.
 
+## Re-export saved edits
+
+Submit existing IDs with `size`, `format` or both. Each new job keeps the source timeline and links to the selected parent. A change in aspect ratio can affect cropping. Review the new timeline and export before publishing.
+
+```python
+exports = json.load(request("/v1/videos/exports", {
+    "ids": [latest], "size": "1080x1080", "format": "webm"
+}))
+print(exports["jobs"][0])
+```
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.

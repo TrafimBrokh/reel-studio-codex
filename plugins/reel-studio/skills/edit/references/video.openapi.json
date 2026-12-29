@@ -57,6 +57,24 @@
         }
       }
     },
+    "/v1/videos/exports": {
+      "post": {
+        "operationId": "exportVideos", "summary": "Re-export selected versions with another size or format",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["ids"], "additionalProperties": false,
+          "anyOf": [{"required": ["format"]}, {"required": ["size"]}],
+          "properties": {
+            "ids": {"$ref": "#/components/schemas/Selection"},
+            "size": {"$ref": "#/components/schemas/Brief/properties/size"},
+            "format": {"enum": ["mp4", "webm"]}
+          }
+        }}}},
+        "responses": {
+          "202": {"description": "Re-export jobs", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Batch"}}}},
+          "default": {"$ref": "#/components/responses/Error"}
+        }
+      }
+    },
     "/v1/videos/revisions": {
       "post": {
         "operationId": "reviseVideos", "summary": "Apply one instruction to selected versions",

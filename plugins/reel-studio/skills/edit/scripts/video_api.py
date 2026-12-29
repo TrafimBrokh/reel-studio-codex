@@ -216,9 +216,10 @@ class VideoServer(ThreadingHTTPServer):
             return self.enqueue([self.prepare(edit, files, fmt)])[0]
         return {"jobs": self.enqueue(plans)}
 
-    def batch(self, data):
+    def batch(self, data, export=False):
         from revise_project import revise
-        if not isinstance(data, dict) or set(data) - {"ids", "instruction", "media", "references"}:
+        fields = {"size", "format"} if export else {"instruction", "media", "references"}
+        if not isinstance(data, dict) or set(data) - fields - {"ids"} or not fields.intersection(data):
             raise ValueError()
         ids = data["ids"]
         if not isinstance(ids, list) or not 1 <= len(ids) <= 20 or len(ids) != len(set(ids)):
@@ -231,10 +232,16 @@ class VideoServer(ThreadingHTTPServer):
         plans = []
         for key, original, files, fmt in parents:
             self.check_media(files)
-            files = tuple(dict.fromkeys(files + additions))
-            refs = self.references(data, files)
-            edit = revise(original, data["instruction"], media=additions, references=refs,
-                          allowed_sources=set(files + refs))
+            if export:
+                edit = copy.deepcopy(original)
+                if "size" in data:
+                    resize(edit, data["size"])
+                fmt = data.get("format", fmt)
+            else:
+                files = tuple(dict.fromkeys(files + additions))
+                refs = self.references(data, files)
+                edit = revise(original, data["instruction"], media=additions, references=refs,
+                              allowed_sources=set(files + refs))
             plans.append(self.prepare(edit, files, fmt, key))
         return {"jobs": self.enqueue(plans)}
 
@@ -349,8 +356,8 @@ class VideoHandler(render_api.Handler):
         if len(raw) != length:
             raise ValueError()
         data = json.loads(raw.decode("utf-8"))
-        if self.path == "/v1/videos/revisions":
-            return self.reply(202, self.server.batch(data))
+        if self.path in ("/v1/videos/revisions", "/v1/videos/exports"):
+            return self.reply(202, self.server.batch(data, export=self.path.endswith("/exports")))
         self.reply(202, self.server.create(data, parent))
 
     def get(self, key, part):
@@ -389,7 +396,7 @@ class VideoHandler(render_api.Handler):
         match = RESOURCE.fullmatch(self.path)
         key, part = match.groups() if match else (None, None)
         try:
-            posts = ("/v1/media", "/v1/videos", "/v1/videos/revisions")
+            posts = ("/v1/media", "/v1/videos", "/v1/videos/revisions", "/v1/videos/exports")
             if self.command == "POST" and (self.path in posts or part == "/revisions"):
                 if not server.ingest.acquire(blocking=False):
                     raise Rejected(429, "Ingestion busy")
