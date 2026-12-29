@@ -365,6 +365,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply({"asset": session.upload(name, self.rfile, length)})
             if length > MAX_JSON:
                 return self.reply({"error": "Project is too large"}, 413)
+            if key == "api/validate":
+                data = json.loads(self.rfile.read(length))
+                with session.lock:
+                    session.check(data, allow_empty=True)
+                return self.reply({"ok": True})
             if key.startswith("api/tool/"):
                 name = TOOLS.get(key[len("api/tool/"):])
                 if name is None:

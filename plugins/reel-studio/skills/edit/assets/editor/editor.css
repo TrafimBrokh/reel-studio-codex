@@ -232,3 +232,16 @@ dialog.workbench{width:min(540px,95vw);max-height:90dvh;overflow:auto;overscroll
 .tool-catalog button{width:100%;padding:8px 9px;text-align:left;justify-content:flex-start;color:#eee;line-height:1.4;white-space:normal}
 @media(max-width:1020px){#allTools span{display:none}#allTools{padding:0 7px}.toolbar{overflow-x:auto}}
 @media(max-width:500px){.tool-catalog{grid-template-columns:1fr}#scope{font-size:0;gap:0}}
+.chatContext{display:flex;align-items:center;gap:14px}
+.chatContext img{object-fit:contain;background:#101114;width:90px;height:90px;border-radius:7px}
+.chatContext b,.chatContext small{display:block;max-width:min(330px,52vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+.chatContext small,.chatContext label{font-size:12px;color:#b9bbc4}
+.chatHistory{max-height:34vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:12px 0;user-select:text;-webkit-user-select:text}
+.chatHistory p{max-width:94%;background:#272932;align-self:start;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;padding:9px 13px;margin:0}
+.chatHistory .human{align-self:end;color:#d4ffef;background:#214239}
+.chatIdeas{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chatIdeas button{background:#24252c;border-radius:14px;min-height:26px;padding:4px 10px;font-size:12px}
+.chatReview{padding:10px;background:#1f2725;border-radius:8px;border:1px solid #335c51}
+.chatReview p{background:transparent;padding:0 0 8px}
+@media(max-width:1110px){#saved{display:none}}
+@media(max-width:835px){#chatTool span{display:none}#projectName{width:96px}}
