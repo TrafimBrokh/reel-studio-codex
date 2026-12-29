@@ -87,7 +87,7 @@ _WORDS = re.compile(r"""\b(?:
 
 
 def _requirements(brief, count, size, fmt):
-    timeline.string(brief, 2000, "brief")
+    timeline.string(brief, 8000, "brief")
     clean = re.sub(r"\b"+_COPY, lambda m: " "*len(m[0]), brief, flags=re.I)
     unresolved = []
     try:

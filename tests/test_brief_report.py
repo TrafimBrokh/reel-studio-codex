@@ -47,6 +47,15 @@ class BriefReport(unittest.TestCase):
         for secret in ("secret footage", str(self.root), "https", "private id"):
             self.assertNotIn(secret, json.dumps(result))
 
+    def test_director_brief_limit(self):
+        # A directive near the end of an accepted request must survive the audit.
+        brief = "x" * 7996 + ", 2s"
+        report = brief_report.build_report(brief, self.path)
+        self.assertIn("seconds", report["unmet"])
+        self.assertEqual(report["unknown"], ["manualReview"])
+        with self.assertRaises(ValueError):
+            brief_report.build_report(brief + ".", self.path)
+
     def test_export_disagrees(self):
         report = brief_report.build_report("1s, 25fps", self.path, self.clip, format="webm")
         self.assertEqual(set(report["unmet"]), {"export.seconds", "export.audio", "format"})
