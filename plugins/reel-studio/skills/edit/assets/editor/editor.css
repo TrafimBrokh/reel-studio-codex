@@ -200,3 +200,7 @@ dd{text-align:right}
 #effectsList button:hover{color:var(--accent);background:#263a35}
 #effectsList small{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
 #sounds .hint{padding:12px 14px 0}
+#ruler button.cue{position:absolute;bottom:0;min-width:11px;width:11px;padding:0;min-height:14px;background:#ffca81;border-radius:2px;clip-path:polygon(0 0,100% 0,100% 64%,50% 100%,0 64%)}
+#markList{padding:0 12px 12px;max-height:40vh;overflow:auto;color:var(--muted)}
+#markList>div{display:flex;justify-content:space-between}
+#markList button:first-child{max-width:84%;overflow-wrap:anywhere;justify-content:start;text-align:left}

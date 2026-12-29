@@ -28,6 +28,11 @@ def outputs(project, work, destination, duck):
             cues.append((start, end, c["text"]))
     if cues:
         write_srt(cues, work/"captions.srt", fps)
+    if p.get("markers"):
+        lines += ["", "## Markers", ""]
+        for marker in sorted(p["markers"], key=lambda m: m["at"]):
+            label = " ".join(marker["label"].splitlines())
+            lines.append(f"- {timecode(round(marker['at'] * fps), fps)} · {label}")
     if duck:
         lines += ["", "Dialogue ducking enabled for separate audio tracks."]
     (work/"build.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
