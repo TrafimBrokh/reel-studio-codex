@@ -102,7 +102,8 @@ def auto_versions(base, count, scope, seed):
 
 
 class VideoServer(ThreadingHTTPServer):
-    def __init__(self, output, token, port=0, *, model="", import_hosts=()):
+    def __init__(self, output, token, port=0, *, model="", import_hosts=(),
+                 webhook_url=None, webhook_secret=None):
         if not re.fullmatch(r"[a-zA-Z0-9_-]{32,128}", token):
             raise ValueError("Set REEL_API_TOKEN to a random URL-safe token of 32 to 128 characters")
         self.authorization = ("Bearer " + token).encode()
@@ -113,7 +114,9 @@ class VideoServer(ThreadingHTTPServer):
         self.root = root.resolve()
         (self.root / "media").mkdir()
         self.uploads = multipart_upload.UploadStore(self.root / "parts")
-        self.ops = api_ops.ApiOps(self.root)
+        if webhook_url is not None and webhook_secret == token:
+            raise ValueError("Use an independent webhook signing secret")
+        self.ops = api_ops.ApiOps(self.root, webhook_url=webhook_url, webhook_secret=webhook_secret)
         self.media = {}
         self.jobs = {}
         self.projects = {}
@@ -125,6 +128,7 @@ class VideoServer(ThreadingHTTPServer):
     def server_close(self):
         super().server_close()
         self.worker.shutdown(wait=True)
+        self.ops.close()
 
     def upload(self, stream, length, ext):
         key = secrets.token_hex(16)
@@ -391,6 +395,7 @@ class VideoServer(ThreadingHTTPServer):
             self.update(key, state="error")
         else:
             self.update(key, state="done", progress=1, result=f"/v1/videos/{key}/result")
+        self.ops.finished(self.jobs[key].copy())
 
 
 class VideoHandler(render_api.Handler):
@@ -468,7 +473,7 @@ class VideoHandler(render_api.Handler):
             job = server.jobs[key].copy()
             edit, files = server.projects[key]
         if part is None:
-            return self.reply(200, job)
+            return self.reply(200, server.ops.describe(job))
         if part == "/project":
             server.check_media(files)
             return self.reply(200, project.portable(edit, server.root))
@@ -532,6 +537,7 @@ def main():
     parser.add_argument("--offline", action="store_true", help="Ignore REEL_DIRECTOR_MODEL")
     parser.add_argument("--allow-import-host", action="append", default=[], metavar="HOST",
                         help="Allow link imports from this exact host, repeatable")
+    parser.add_argument("--webhook", metavar="URL", help="Optional trusted HTTPS completion receiver")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port from 0 to 65535")
@@ -539,7 +545,8 @@ def main():
         model = "" if args.offline else os.environ.get("REEL_DIRECTOR_MODEL", "")
         token = os.environ.pop("REEL_API_TOKEN", "")
         with VideoServer(args.out, token, args.port, model=model,
-                         import_hosts=args.allow_import_host) as server:
+                         import_hosts=args.allow_import_host, webhook_url=args.webhook,
+                         webhook_secret=os.environ.pop("REEL_WEBHOOK_SECRET", None)) as server:
             print(f"http://127.0.0.1:{server.server_port}/v1", flush=True)
             server.serve_forever()
     except KeyboardInterrupt:

@@ -130,6 +130,10 @@ print(uploads["media"])
 
 Set a single [Idempotency-Key](api_ops.md) header on video creation, markup, revision and export requests. In this session the same key, endpoint and JSON return the original acceptance receipt for 24 hours. Different work with the same key returns HTTP 409. Poll each returned ID for current status. Uploads and imports have separate semantics.
 
+## Completion notifications
+
+Opt in at launch with `--webhook` and an independent `REEL_WEBHOOK_SECRET`. [Signed notification delivery](api_notifications.md) retries up to 12 attempts in total. The receiver gets only the event, job ID and format. Poll the job for notification status and attempt count. Without this option, no webhook is sent.
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.

@@ -245,6 +245,23 @@
       }
     }
   },
+  "webhooks": {
+    "videoFinished": {
+      "post": {
+        "operationId": "videoFinished", "security": [],
+        "parameters": [
+          {"in": "header", "name": "X-Reel-Timestamp", "required": true, "schema": {"type": "string"}},
+          {"in": "header", "name": "X-Reel-Signature", "required": true, "schema": {"type": "string", "pattern": "^sha256=[a-f0-9]{64}$"}}
+        ],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {
+          "type": "object", "required": ["event", "id", "format"], "additionalProperties": false,
+          "properties": {"event": {"enum": ["video.done", "video.error"]},
+            "id": {"$ref": "#/components/schemas/Id"}, "format": {"enum": ["mp4", "webm"]}}
+        }}}},
+        "responses": {"2XX": {"description": "Accepted"}}
+      }
+    }
+  },
   "components": {
     "securitySchemes": {"bearer": {"type": "http", "scheme": "bearer"}},
     "parameters": {
@@ -314,6 +331,8 @@
           "id": {"$ref": "#/components/schemas/Id"},
           "name": {"type": "string"},
           "media": {"type": "array", "items": {"$ref": "#/components/schemas/Id"}},
+          "notification": {"enum": ["pending", "sent", "failed"]},
+          "notificationAttempts": {"type": "integer", "minimum": 0, "maximum": 12},
           "parent": {"$ref": "#/components/schemas/Id"},
           "state": {"type": "string", "enum": ["queued", "running", "done", "error"]},
           "progress": {"type": "number", "minimum": 0, "maximum": 1},
