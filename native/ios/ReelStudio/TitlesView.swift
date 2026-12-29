@@ -4,6 +4,7 @@ struct TitlesView: View {
     @ObservedObject var editor: Editor
     @Environment(\.dismiss) private var dismiss
     @State private var draft: Title?
+    @State private var auto = false
 
     var body: some View {
         NavigationStack {
@@ -13,6 +14,7 @@ struct TitlesView: View {
                     let start = min(editor.position, max(0, end - 0.1))
                     draft = Title(start: start, end: min(end, start + 2.5))
                 }
+                Button("Автосубтитры", systemImage: "captions.bubble") { auto = true }
                 Section("Титры и субтитры") {
                     ForEach(editor.timeline.titles ?? []) { title in
                         Button {
@@ -39,6 +41,7 @@ struct TitlesView: View {
             .navigationTitle("Текст")
             .toolbar { Button("Готово") { dismiss() } }
         }
+        .sheet(isPresented: $auto) { CaptionsView(editor: editor) }
         .sheet(item: $draft) { original in
             TitleDetail(title: original, duration: editor.timeline.duration) { changed in
                 var value = editor.timeline
