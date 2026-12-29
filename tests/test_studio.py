@@ -91,6 +91,21 @@ class Editor(unittest.TestCase):
         self.assertFalse(self.call("api/quotes", {"phrase": "Not here"}))
         self.call("api/quotes", {"phrase": []}, expected=400)
 
+    def test_hd_proxy_keeps_export_original(self):
+        for size in ("1920x1080", "1080x1920"):
+            name = size + ".mp4"
+            original = self.root/name
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s="+size+":d=0.16",
+                            "-c:v", "libx264", "-threads", "2", str(original)], check=True)
+            data = self.server.session.add(name)
+            proxy = self.server.session.files[data["src"]].get()
+            info = studio.media_info(proxy)
+            self.assertEqual(sorted([info["width"], info["height"]]), [720, 1280])
+            self.assertEqual(self.call(data["original"], raw=True)[0], original.read_bytes())
+            self.assertEqual(self.call(data["src"], raw=True)[0], proxy.read_bytes())
+            self.assertEqual(data["path"], name)
+            self.assertEqual([data["width"], data["height"]], list(map(int, size.split("x"))))
+
     def test_isolation(self):
         self.call("/api/project", expected=403, prefix=False)
         self.call("api/project", headers={"Host": "invalid.local"}, expected=403)
