@@ -10,6 +10,7 @@ import re
 import tempfile
 
 import versions
+import sync_attachments as attachments
 from project import MEDIA, media_info, validate
 from studio import MAX_JSON, directory, encoded, replace
 
@@ -126,6 +127,9 @@ def media_fields(project):
                 for key in ("source", "original", "rendered"):
                     if key in state:
                         yield state, key
+    for reference in project.get("referenceLinks", []):
+        if reference.get("path"):
+            yield reference, "path"
 
 
 def imports(storage):
@@ -148,6 +152,7 @@ class Sync:
         self.storage = directory(directory(self.root/".reel-studio")/path.name)
         self.state = self.storage/"sync.json"
         self.key = key
+        self.warnings = set()
         self.cloud = folder()/key
         require(not self.cloud.is_symlink() and self.cloud.parent not in self.path.parents)
         self.records = self.cloud/"records"
@@ -186,10 +191,10 @@ class Sync:
         link = self.linked()
         rows = [dict(id=k, name=r["name"], created=r["created"], head=k in heads) for k, r in records.items()]
         rows.sort(key=lambda r: (r["head"], r["created"]), reverse=True)
-        return dict(key=self.key, linked=bool(link), heads=heads, history=rows,
+        return dict(key=self.key, linked=bool(link), heads=heads, history=rows, warnings=sorted(self.warnings),
                     conflict=len(heads) > 1, incoming=link.get("heads", []) != heads)
 
-    def push(self):
+    def push(self, registered=()):
         records, heads = self.history()
         link = self.linked()
         require(heads == link.get("heads", []) and (heads or not link),
@@ -208,6 +213,13 @@ class Sync:
         known = {self.root/clip["path"] for project in projects for clip in project["clips"]
                  if clip.get("kind") != "text"}
         known.update(self.storage/name for name in local)
+        known.update(self.root/name for name in registered)
+        # A previous cut can be the only remaining record of a dry source after a grade.
+        if any(attachments.GRADE.fullmatch(p.name) for p in known):
+            for meta in snapshots:
+                if meta["id"] in saved:
+                    previous = versions.load_version(self.path, meta["id"])
+                    known.update(self.root/c["path"] for c in previous["clips"] if c.get("path"))
 
         def portable(path):
             clean = Path(os.path.abspath(path))
@@ -220,25 +232,60 @@ class Sync:
                 copies[path] = checksum(clean) + clean.suffix.lower()
             return copies[path]
 
+        def recipe(video):
+            # Do not accept client-supplied settings or source paths in place of a local sidecar.
+            note = json.loads(read(video.with_suffix(".json")))
+            result = attachments.controls(note)
+            source = self.root/note["source"]
+            require(not Path(note["source"]).is_absolute() and source in known
+                    and MEDIA.get(source.suffix.lower()[1:]) == "video")
+            if result["lut"]:
+                table = video.with_suffix(".cube")
+                attachments.cube(regular(table))
+                result["table"] = checksum(table) + ".cube"
+            result["source"] = portable(source)
+            if result["lut"]:
+                copies[table] = result["table"]
+            return result
+
         library = sorted({portable(self.storage/n) for n in local})
+        envelopes = []
         for item in projects:
             fields = list(media_fields(item))
-            for obj, field in fields:
+            references = {id(ref) for ref in item.get("referenceLinks", [])}
+            grades, flattened = {}, False
+            for i, (obj, field) in enumerate(fields):
                 # A reversible effect can retain an unregistered external filename for Reset.
                 # Its approved dry copy is sufficient. Never open an arbitrary metadata path.
                 if field == "original" and self.root/obj[field] not in known:
                     obj[field] = obj["source"]
-                portable(self.root/obj[field])
+                path = self.root/obj[field]
+                if id(obj) in references:
+                    require(path in known and MEDIA.get(path.suffix.lower()[1:]) == "video",
+                            "Добавьте связанное видео в медиатеку перед синхронизацией")
+                portable(path)
+                if path.parent == self.storage and attachments.GRADE.fullmatch(path.name):
+                    try:
+                        grades[str(i)] = recipe(path)
+                    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                        flattened = True
+                        self.warnings.add(attachments.FLAT_GRADE)
             validate(item, self.root, allow_empty=True)
             for obj, field in fields:
                 obj[field] = copies[self.root/obj[field]]
+            file, font = attachments.selected_font(self, item)
+            if font:
+                copies[file] = font
+            # Keep auxiliary data separate from user metadata, including arbitrary extension fields.
+            envelopes.append(dict(format="studio-sidecars-1", project=item, grades=grades,
+                                  font=font, flattened=flattened) if grades or font or flattened else item)
 
         # Publish the small record last. Interrupted transfers can be retried without losing history.
         for path in (self.cloud, self.media, self.timelines, self.records):
             directory(path)
         for src, name in copies.items():
             transfer(Path(os.path.abspath(src)), self.media/name, name[:64])
-        ids = [put(self.timelines, item) for item in projects]
+        ids = [put(self.timelines, item) for item in envelopes]
         for meta, tid in zip(pending, ids[1:]):
             saved[meta["id"]] = dict(id=meta["id"], name=meta["name"], created=meta["created"], timeline=tid)
         history = [saved[meta["id"]] for meta in snapshots]
@@ -271,22 +318,66 @@ class Sync:
                     "Есть местные изменения или выбран откат. Подтвердите замену.")
         checked = {}
 
-        def download(name):
+        def download(name, alias=None):
             require(isinstance(name, str) and MEDIA_ID.fullmatch(name), "Недопустимый путь к медиа")
-            if name not in checked:
-                file = self.storage/("sync-" + name)
+            filename = alias or ("sync-" + name)
+            if filename not in checked:
+                file = self.storage/filename
                 transfer(self.media/name, file, name[:64])
                 media_info(file)
-                checked[name] = file
-            return checked[name]
+                checked[filename] = file
+            return checked[filename]
+
+        def restore_grade(rendered, record):
+            require(isinstance(rendered, str) and rendered.endswith(".mp4"))
+            note = attachments.controls(record)
+            original = download(record["source"])
+            require(media_info(original)["kind"] == "video")
+            incoming.append(original.name)
+            note["source"] = str(original.relative_to(self.root))
+            file = download(rendered, attachments.grade_name(rendered, record))
+            if note["lut"]:
+                key = record["table"]
+                require(isinstance(key, str) and attachments.TABLE.fullmatch(key))
+                src = regular(self.media/key)
+                require(src.stat().st_size <= attachments.MAX_CUBE)
+                dest = file.with_suffix(".cube")
+                transfer(src, dest, key[:64])
+                attachments.cube(dest)
+            sidecar = file.with_suffix(".json")
+            if sidecar.exists() or sidecar.is_symlink():
+                require(json.loads(read(sidecar)) == note)
+            else:
+                replace(sidecar, encoded(note))
+            return file
 
         def restore(tid):
             data = get(self.timelines, tid)
-            for obj, key in media_fields(data):
-                file = download(obj[key])
-                if key != "path":
+            grades, font = {}, None
+            if data.get("format") == "studio-sidecars-1" and "version" not in data:
+                if data.get("flattened"):
+                    self.warnings.add(attachments.FLAT_GRADE)
+                grades, font, data = data["grades"], data["font"], data["project"]
+                require(isinstance(grades, dict))
+            if isinstance(data.get("karaokeEdit"), dict) and data["karaokeEdit"].get("font"):
+                if font and os.environ.get(attachments.FONTS) == "1":
+                    require(isinstance(font, str) and attachments.FONT.fullmatch(font)
+                            and data["karaokeEdit"]["font"] == font)
+                    source = regular(self.media/font)
+                    attachments.font(source, font)
+                    transfer(source, self.storage/("caption-font-" + font), font[:64])
+                else:
+                    self.warnings.add(attachments.FLAT_FONT)
+            references = {id(r) for r in data.get("referenceLinks", [])}
+            for i, (obj, key) in enumerate(media_fields(data)):
+                recipe = grades.pop(str(i), None)
+                file = restore_grade(obj[key], recipe) if recipe else download(obj[key])
+                if id(obj) in references:
+                    require(media_info(file)["kind"] == "video")
+                if key != "path" or id(obj) in references:
                     incoming.append(file.name)
                 obj[key] = str(file.relative_to(self.root))
+            require(not grades)
             defaults = validate(data, self.root, allow_empty=True)
             require(len(encoded(data)) <= MAX_JSON)
             return data, defaults

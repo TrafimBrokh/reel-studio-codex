@@ -2,6 +2,7 @@
   "use strict";
   let activeKey = "", lastNotice = "", queued = Promise.resolve();
   const api = (action, key, extra={}) => request("tool/sync", {action, project, key, ...extra});
+  const warnings = result => (result.warnings || []).join(" ");
   function activate(key) {
     activeKey = key;
     lastNotice = "";
@@ -13,8 +14,9 @@
     queued = queued.then(async () => {
       if (key !== activeKey || json !== saved) return;
       const state = await api("push", key, {project: JSON.parse(json)});
-      toast(state.incoming ? "Есть конфликт версий. Откройте синхронизацию." :
-        "Проект записан в общую папку", state.incoming);
+      const message = state.incoming ? "Есть конфликт версий. Откройте синхронизацию." :
+        "Проект записан в общую папку.";
+      toast(message + " " + warnings(state), state.incoming || !!warnings(state));
     }).catch(error => toast("Сохранено локально. " + error.message, true));
   });
   setInterval(async () => {
@@ -44,7 +46,8 @@
     }
     const d = toolDialog("Синхронизация проекта", `
       <p class="tool-note">В общую папку попадут монтаж, все версии и полные исходники, включая
-        импорты и вырезанные фрагменты. Для получения другого проекта откройте пустой монтаж.</p>
+        импорты, вырезанные фрагменты и LUT. Передавайте только разрешённые материалы.
+        Для получения другого проекта откройте пустой монтаж.</p>
       <div class="tool-fields">
         <label>Общий проект<select data-project></select></label>
         <label>Код проекта<input maxlength="48" placeholder="summer-01" autocomplete="off"></label>
@@ -133,6 +136,7 @@
       activate(auto.checked ? config.linked : "");
       show(result);
       if (!result.incoming) note.textContent = "Записано в общую папку. Дождитесь синхронизации на другом устройстве.";
+      if (warnings(result)) note.textContent += " " + warnings(result);
     });
     pull.onclick = () => perform(async () => {
       requireSaved();
@@ -146,7 +150,7 @@
       buttons();
       activate(auto.checked ? field.value : "");
       d.close();
-      toast("Версия сохранена на этом Mac. Отмена вернёт предыдущий монтаж.");
+      toast("Версия сохранена на этом Mac. Отмена вернёт предыдущий монтаж. " + warnings(result), !!warnings(result));
     });
     await refresh();
   }

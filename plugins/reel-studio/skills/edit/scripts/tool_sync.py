@@ -20,10 +20,10 @@ def handle(session, data):
     require(data["project"] == session.project and read(session.path) == session.raw,
             "Сначала сохраните проект или откройте его заново")
     if action == "push":
-        sync.push()
+        sync.push(registered=session.assets)
         return sync.status()
     if action == "pull":
         require(isinstance(data.get("heads"), list) and isinstance(data.get("revision"), str))
         result = sync.pull(data["revision"], expected=data["heads"], allow_replace=True, session=session)
-        return dict(project=result)
+        return dict(project=result, warnings=sorted(sync.warnings))
     raise ValueError("Неизвестное действие синхронизации")
