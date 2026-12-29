@@ -1,0 +1,376 @@
+"""Edit one Reel Studio project using a browser on the same Mac."""
+import argparse
+import json
+import mimetypes
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+import threading
+import webbrowser
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import timeline
+from project import MEDIA, media_info, validate
+from scenes import related, words
+
+STATIC = Path(__file__).resolve().parents[1] / "assets" / "editor"
+PAGES = {"": "index.html", "index.html": "index.html", "editor.js": "editor.js", "editor.css": "editor.css"}
+IMAGES = {"." + ext for ext, kind in MEDIA.items() if kind == "image"}
+EXTENSIONS = {"." + ext for ext in MEDIA}
+ENCODERS = threading.BoundedSemaphore(3)
+MAX_JSON = 16 * 1024**2
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+       "media-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self'; "
+       "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+
+def directory(path):
+    if path.is_symlink():
+        raise ValueError(f"Refusing a linked directory: {path.name}")
+    path.mkdir(mode=0o700, exist_ok=True)
+    return path
+
+
+def replace(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
+        temp = Path(file.name)
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    try:
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def encoded(value):
+    return (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode()
+
+
+def copy_bytes(src, dest, length):
+    while length:
+        chunk = src.read(min(length, 256 * 1024))
+        if not chunk:
+            raise ValueError("Incomplete file")
+        dest.write(chunk)
+        length -= len(chunk)
+
+
+def bounds(value, length):
+    if value is None:
+        return 0, length
+    match = re.fullmatch(r"bytes=(\d*)-(\d*)", value.strip())
+    if not match or not any(match.groups()):
+        raise ValueError("Invalid byte range")
+    start, last = match.groups()
+    if start:
+        a, b = int(start), min(length, int(last)+1) if last else length
+    else:
+        a, b = max(0, length-int(last)), length
+    if a >= b:
+        raise ValueError("Range outside file")
+    return a, b
+
+
+class Preview:
+    """Lazily generate a browser proxy once, even when two ranges arrive together."""
+    def __init__(self, src, dest, options):
+        self.src, self.dest, self.options = src, dest, options
+        self.lock = threading.Lock()
+
+    def get(self):
+        with self.lock:
+            if not self.dest.exists():
+                with ENCODERS, tempfile.TemporaryDirectory(dir=self.dest.parent) as temp:
+                    target = Path(temp)/self.dest.name
+                    result = subprocess.run(
+                        ["ffmpeg", "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+                         "-i", str(self.src)] + self.options + ["-map_metadata", "-1", str(target)],
+                        stderr=subprocess.PIPE)
+                    if result.returncode or not target.is_file() or not target.stat().st_size:
+                        raise ValueError("Preview failed for " + self.src.name)
+                    target.replace(self.dest)
+            return self.dest
+
+
+class Project:
+    def __init__(self, path, cache, assets=(), index=None):
+        self.path = path.expanduser().resolve(strict=True)
+        if self.path.suffix.lower() != ".json" or self.path.stat().st_size > MAX_JSON:
+            raise ValueError("Expected a Reel Studio project.json")
+        self.root = self.path.parent
+        self.raw = self.path.read_bytes()
+        self.project = json.loads(self.raw)
+        self.lock = threading.RLock()
+        self.state = {"state": "idle", "progress": 0}
+        self.cache = cache
+        self.storage = directory(directory(self.root/".reel-studio") / self.path.name)
+        self.assets, self.scenes, self.files = {}, [], {}
+        for clip in self.project["clips"]:
+            if clip.get("path"):
+                self.add(clip["path"])
+        normalized = self.check(self.project, allow_empty=True)
+        for key in ("fps", "width", "height", "name", "background"):
+            self.project.setdefault(key, normalized[key])
+        for path in assets:
+            self.add(self.relative(path.expanduser().resolve()))
+        if index:
+            self.load_scenes(index.resolve())
+        manifest = self.storage/"imports.json"
+        if manifest.is_file() and not manifest.is_symlink():
+            for name in json.loads(manifest.read_text(encoding="utf-8")):
+                if Path(name).name == name and not (self.storage/name).is_symlink() and (self.storage/name).is_file():
+                    self.add(self.relative(self.storage/name))
+
+    def relative(self, path):
+        return os.path.relpath(path, self.root)
+
+    def serve(self, path, suffix=None, options=None):
+        key = "media/" + secrets.token_hex(12) + (suffix or path.suffix.lower())
+        self.files[key] = Preview(path, self.cache/Path(key).name, options) if options else path
+        return key
+
+    def add(self, name):
+        if name in self.assets:
+            return self.assets[name]
+        file = (self.root/name).resolve(strict=True)
+        if not file.is_file() or file.suffix.lower() not in EXTENSIONS:
+            raise ValueError("Unsupported media file")
+        meta = media_info(file)
+        kind, codec = meta["kind"], meta["codec"]
+        thumb = ""
+        src = self.serve(file)
+        if kind == "video":
+            thumb = self.serve(file, ".jpg", ["-an", "-frames:v", "1", "-vf", "scale=240:-2"])
+            if (codec != "h264" or file.suffix.lower() != ".mp4" or meta.get("alpha")
+                    or meta.get("audioCodec") not in {None, "aac", "mp3"}):
+                opts = ["-map", "0:V:0", "-map", "0:a:0?", "-vf",
+                        "scale='min(960,iw)':'min(960,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2"]
+                if meta.get("alpha"):
+                    src = self.serve(file, ".webm", opts + ["-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p",
+                                    "-deadline", "realtime", "-cpu-used", "5", "-c:a", "libopus"])
+                else:
+                    src = self.serve(file, ".mp4", opts + ["-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                    "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart"])
+        elif kind == "image":
+            if file.suffix.lower() in {".heic", ".avif", ".tif", ".tiff"}:
+                src = self.serve(file, ".png", ["-frames:v", "1"])
+            thumb = src
+        elif file.suffix.lower() not in {".m4a", ".mp3", ".wav", ".flac"}:
+            src = self.serve(file, ".m4a", ["-vn", "-c:a", "aac"])
+        asset = dict(meta, path=name, name=file.name, src=src, thumb=thumb)
+        self.assets[name] = asset
+        return asset
+
+    def load_scenes(self, index):
+        if index.is_dir():
+            index = index/"index.json"
+        known = {(self.root/name).resolve(): name for name in self.assets}
+        for scene in json.loads(index.read_text(encoding="utf-8"))["scenes"]:
+            path = (index.parent/scene["path"]).resolve()
+            name = known.setdefault(path, self.relative(path))
+            asset = self.add(name)
+            image = (index.parent/scene["thumbnail"]).resolve()
+            thumb = asset["thumb"]
+            if index.parent in image.parents and image.is_file() and image.suffix.lower() in IMAGES:
+                thumb = self.serve(image)
+            labels = scene.get("labels", [])
+            tokens = set(labels) | set(words(" ".join(labels)))
+            synonyms = {item for term in tokens for item in related(term)}
+            self.scenes.append(dict(scene, path=name, thumbnail=thumb, searchTerms=" ".join(sorted(synonyms))))
+
+    def check(self, project, allow_empty=False):
+        for clip in project["clips"]:
+            if clip.get("kind") == "text":
+                if clip.get("path"):
+                    raise ValueError("A title cannot reference a file")
+            elif clip.get("path") not in self.assets:
+                raise ValueError("Import the file before adding it to the timeline")
+        return validate(project, self.root, allow_empty=allow_empty)
+
+    def save(self, project):
+        with self.lock:
+            self.check(project, allow_empty=True)
+            data = encoded(project)
+            if self.path.is_symlink() or self.path.read_bytes() != self.raw:
+                raise ValueError("Project changed outside this session. Reopen it before saving.")
+            if data != self.raw:
+                replace(self.storage/"previous.json", self.raw)
+                replace(self.path, data)
+                self.project, self.raw = project, data
+
+    def render(self, project):
+        with self.lock:
+            if self.state["state"] == "running":
+                raise ValueError("An export is already running")
+            self.check(project)
+            folder = directory(self.root/"exports") / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            self.state = {"state": "running", "progress": 0}
+
+        def progress(fraction):
+            self.state = {"state": "running", "progress": max(0, min(fraction, .999))}
+
+        def work():
+            try:
+                result = timeline.render(project, self.root, folder, progress=progress)
+                self.state = {"state": "done", "progress": 1, "url": self.serve(result)}
+            except Exception as exc:
+                self.state = {"state": "error", "progress": 0, "error": str(exc)[:700]}
+
+        threading.Thread(target=work, daemon=False).start()
+
+    def upload(self, name, stream, length):
+        if (not name or name.startswith(".") or re.search(r"[/\\\x00-\x1f]", name)
+                or len(name.encode()) > 205 or Path(name).suffix.lower() not in EXTENSIONS):
+            raise ValueError("Unsupported import filename")
+        dest = self.storage/name
+        with tempfile.TemporaryDirectory(dir=self.storage) as temp:
+            path = Path(temp)/name
+            with path.open("xb") as file:
+                copy_bytes(stream, file, length)
+            media_info(path)
+            with self.lock:
+                if dest.exists() or dest.is_symlink():
+                    dest = self.storage/(secrets.token_hex(4)+"-"+name)
+                os.link(path, dest)
+                asset = self.add(self.relative(dest))
+                names = [(self.root/p).name for p in self.assets if (self.root/p).resolve().parent == self.storage]
+                replace(self.storage/"imports.json", encoded(names))
+                return asset
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        # The URL carries a session capability. Never print it in access logs.
+        pass
+
+    def end_headers(self):
+        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def reply(self, body, code=200):
+        data = encoded(body)
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def send_file(self, file):
+        if isinstance(file, Preview):
+            file = file.get()
+        with file.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            header = self.headers.get("Range")
+            try:
+                start, stop = bounds(header, size)
+            except ValueError:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(206 if header else 200)
+            self.send_header("Content-Type", mimetypes.guess_type(str(file))[0] or "application/octet-stream")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(stop-start))
+            if header:
+                self.send_header("Content-Range", f"bytes {start}-{stop-1}/{size}")
+            self.end_headers()
+            if self.command != "HEAD":
+                stream.seek(start)
+                copy_bytes(stream, self.wfile, stop-start)
+
+    def process(self):
+        server = self.server
+        origin = self.headers.get("Origin")
+        if (self.headers.get("Host") != server.host or not self.path.startswith(server.prefix)
+                or (origin is not None and origin != server.origin)
+                or (self.command == "POST" and origin != server.origin)):
+            return self.reply({"error": "Invalid session or origin"}, 403)
+        url = urlsplit(self.path[len(server.prefix):])
+        key, session = url.path, server.session
+        if self.command == "POST":
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or self.headers.get("Transfer-Encoding"):
+                return self.reply({"error": "Include a Content-Length"}, 411)
+            if key == "api/import":
+                name = parse_qs(url.query).get("name", [""])[0]
+                return self.reply({"asset": session.upload(name, self.rfile, length)})
+            if length > MAX_JSON:
+                return self.reply({"error": "Project is too large"}, 413)
+            if key in ("api/save", "api/render"):
+                project = json.loads(self.rfile.read(length))
+                action = session.save if key == "api/save" else session.render
+                action(project)
+                return self.reply({"ok": True})
+        elif key in PAGES:
+            return self.send_file(STATIC / PAGES[key])
+        elif key == "api/project":
+            with session.lock:
+                snapshot = dict(project=session.project, assets=list(session.assets.values()), scenes=session.scenes)
+            return self.reply(snapshot)
+        elif key == "api/status":
+            return self.reply(session.state)
+        elif key in session.files:
+            return self.send_file(session.files[key])
+        self.reply({"error": "No such resource"}, 404)
+
+    def dispatch(self):
+        try:
+            self.process()
+        except (ConnectionError, TimeoutError):
+            pass  # The player cancelled a range request during a seek.
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, RuntimeError,
+                OverflowError, RecursionError, subprocess.SubprocessError) as error:
+            self.reply({"error": str(error)[:700]}, 400)
+
+    do_GET = do_HEAD = do_POST = dispatch
+
+
+class Server(ThreadingHTTPServer):
+    def __init__(self, session, port=0):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.session = session
+        self.host = f"127.0.0.1:{self.server_port}"
+        self.origin = "http://" + self.host
+        self.prefix = "/" + secrets.token_urlsafe(24) + "/"
+        self.url = self.origin + self.prefix
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--asset", action="append", type=Path, default=[], help="Additional local media")
+    parser.add_argument("--index", type=Path, help="Local scene index.json or its directory")
+    parser.add_argument("--port", type=int, default=0, help="Default selects an available port")
+    parser.add_argument("--open", action="store_true", help="Open the default browser")
+    args = parser.parse_args()
+    if not 0 <= args.port <= 65535:
+        parser.error("Choose a port from 0 to 65535")
+    try:
+        with tempfile.TemporaryDirectory(prefix="reel-preview-") as temp:
+            project = Project(args.project, Path(temp), args.asset, args.index)
+            with Server(project, args.port) as httpd:
+                print(httpd.url, flush=True)
+                if args.open:
+                    webbrowser.open(httpd.url)
+                httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, RuntimeError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
