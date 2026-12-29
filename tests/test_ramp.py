@@ -65,3 +65,43 @@ class RampTest(unittest.TestCase):
             hz = sum(a <= 0 < b for a,b in zip(window, window[1:]))/.4
             self.assertAlmostEqual(hz, 440, delta=8)
             self.assertFalse(render(src, "0:2", Path(tmp)/"muted.mp4", mute=True)["audio"])
+
+    def test_freeze_mapping_and_fitted_duration(self):
+        curve = Curve("0:1:0.1,1:1:0.5,2:1:0.25", 2, target=1.85)
+        self.assertAlmostEqual(curve.ends[-1], 1.85)
+        self.assertEqual(curve.points[1], [1, 2, .5])
+        for output, source in [(.05, 0), (.35, .5), (.7, 1), (1.1, 1), (1.35, 1.5), (1.84, 2)]:
+            self.assertAlmostEqual(curve.source(output), source)
+        self.assertAlmostEqual(Curve("0:20", 2).ends[-1], .1)
+        for invalid in ("0:21", "0:1:-1", "0:1:nan", "0:1:1:2", [[0, True]], [[0, 1, None]]):
+            with self.assertRaises(ValueError):
+                Curve(invalid, 1)
+        for target in (.1, 1, 10):
+            with self.assertRaises(ValueError):
+                Curve("0:1:1", 1, target)
+
+    def test_trimmed_flash_impulses_and_hold(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp)/"source clip.mov", Path(tmp)/"result.mp4"
+            ff("-f", "lavfi", "-i", "color=black:s=128x72:r=25:d=4,"
+               "drawbox=color=white:t=fill:enable='eq(n,70)+eq(n,80)'", "-f", "lavfi", "-i",
+               r"aevalsrc=0.8*(eq(n\,124800)+eq(n\,153600)):s=48000:d=4",
+               "-c:v", "libx264", "-c:a", "pcm_s16le", src)
+            info = render(src, "0:1,0.4:1:0.32", dst, fps=25, offset=2.4, length=1.2)
+            self.assertEqual(info["frames"], 38)
+            self.assertEqual(frames(dst), [0]*10+[1]*9+[0]*9+[1]+[0]*9)
+            samples = array.array('h', ff("-i", dst, "-ac", "1", "-ar", "48000", "-f", "s16le", "-"))
+            for center in (.2, 1.12):
+                start = round((center-.1)*48000)
+                window = samples[start:start+9600]
+                self.assertGreater(max(window), 1000)
+                self.assertAlmostEqual(window.index(max(window))/48000, .1, delta=.002)
+            self.assertLess(max(map(abs, samples[21000:33000])), 30)
+
+    def test_high_speed_freeze_on_unsampled_frame(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp)/"fast.mov", Path(tmp)/"out.mp4"
+            ff("-f", "lavfi", "-i", "color=black:s=128x72:r=30:d=2,"
+               "drawbox=color=white:t=fill:enable='eq(n,15)'", "-c:v", "libx264", src)
+            render(src, "0:20,0.51:20:0.2", dst)
+            self.assertEqual(frames(dst), [0]+[1]*6+[0]*2)
