@@ -153,6 +153,17 @@ class Revisions(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.edit("replace clip 1", media=[movie])  # Too short to replace the two-second shot.
 
+    def test_one_frame_video_as_reference_and_source(self):
+        movie = self.root / "one frame.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x64:r=2",
+                        "-frames:v", "1", "-c:v", "libx264", "-threads", "1", str(movie)], check=True)
+        self.files.add(movie)
+        matched = self.edit("match reference", references=[movie])
+        self.assertEqual(matched["clips"][0]["effect"], "warm")
+        base = director.plan("0.5 seconds", [movie], model="")
+        revision.match_reference(base, [self.ref], allowed_sources=self.files)
+        self.assertEqual(base["clips"][0]["effect"], "mono")
+
     def test_reject_unselected_and_symlink_paths_before_decoder(self):
         shortcut = self.root / "shortcut.png"
         shortcut.symlink_to(self.extra)

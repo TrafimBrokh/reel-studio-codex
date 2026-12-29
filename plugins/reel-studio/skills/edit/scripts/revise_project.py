@@ -47,17 +47,20 @@ def _sample(path, modified, size):
     info = project.media_info(path)
     if info["kind"] not in VISUAL:
         raise ValueError("Use video or still references")
-    seek = ["-ss", str(info["duration"] / 2)] if info["kind"] == "video" else []
+    # A single frame can span the whole movie. An accurate midpoint seek
+    # then succeeds without producing a frame, so retry from the beginning.
+    seeks = [["-ss", str(info["duration"] / 2)], []] if info["kind"] == "video" else [[]]
     with tempfile.TemporaryDirectory() as folder:
         frame = Path(folder) / "frame.png"
-        run(["ffmpeg", "-v", "error", "-nostdin", "-n", "-protocol_whitelist", "file",
-             "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts,mpegvideo,"
-             "image2,png_pipe,jpeg_pipe,webp_pipe,tiff_pipe,bmp_pipe", *seek,
-             "-i", str(path), "-map", "0:V:0", "-frames:v", "1",
-             "-vf", "scale=96:96", "-threads", "1", str(frame)])
-        if not frame.is_file():
-            raise ValueError("Could not sample the middle frame")
-        return stylematch.color_stats(frame)
+        for seek in seeks:
+            run(["ffmpeg", "-v", "error", "-nostdin", "-n", "-protocol_whitelist", "file",
+                 "-format_whitelist", "mov,matroska,webm,avi,mpeg,mpegts,mpegvideo,"
+                 "image2,png_pipe,jpeg_pipe,webp_pipe,tiff_pipe,bmp_pipe", *seek,
+                 "-i", str(path), "-map", "0:V:0", "-frames:v", "1",
+                 "-vf", "scale=96:96", "-threads", "1", str(frame)])
+            if frame.is_file():
+                return stylematch.color_stats(frame)
+        raise ValueError("Could not sample a picture")
 
 
 def _stats(source):

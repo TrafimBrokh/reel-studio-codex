@@ -24,7 +24,7 @@ Instructions use a local grammar, up to 2,000 characters and 16 commands. Separa
 | `append media` · `добавь видео` | Append all new pictures on track 0. Stills last three seconds. Mix supplied audio files in sequence on track 1 from zero at 25%, ending by the last frame. |
 | `replace clip 2` · `замени клип 2` | Replace the second non-blurred picture ordered by time then track. Use one image or a video long enough at the existing speed. |
 | `warm` · `сделай теплее` · `cool` · `mono` · `vivid` · `effect none` | Change the effect on all pictures except blurred layers. |
-| `match reference` · `цвет как в референсе` | Pick an effect per source using mean warmth and saturation from one middle frame per reference. Blur stays intact. Reference timing and audio stay out of the edit. |
+| `match reference` · `цвет как в референсе` | Pick an effect per source using mean warmth and saturation from one middle frame per reference. If a midpoint seek yields no frame, use the first frame. Blur stays intact. Reference timing and audio stay out of the edit. |
 
 For [alternate edits](variations.md), `title` and `CTA` prefer the base layers. `hook` and `outro` prefer the top numbered opening and ending overlays. Either command works when only one layer exists. A recut may split a title into several pieces. Revisions update numbered fragments starting at `-2` that still share the same track and original text.
 
