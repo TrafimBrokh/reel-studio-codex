@@ -135,6 +135,12 @@ async function listVersions(){
       button.onclick=async()=>{
         try{
           const previous=await request("restore",{id:row.id});
+          const known=new Set(assets.map(a=>a.path));
+          if(previous.clips.some(c=>c.kind!=="text"&&!known.has(c.path))){
+            const latest=await request("project");
+            assets=latest.assets;
+            library();
+          }
           pause();for(const n of nodes.values())n.removeAttribute("src");nodes.clear();
           edit(()=>{project=previous;selected=null;position=0;});
           panel.close();toast("Версия загружена · ⌘S сохранить · ⌘Z отменить");

@@ -209,14 +209,35 @@ class Project:
                                     capture_output=True, check=True, timeout=90)
             return [hit["id"] for hit in json.loads(result.stdout)]
 
-    def check(self, project, allow_empty=False):
+    @staticmethod
+    def media_paths(project):
         for clip in project["clips"]:
             if clip.get("kind") == "text":
                 if clip.get("path"):
                     raise ValueError("A title cannot reference a file")
-            elif clip.get("path") not in self.assets:
+            else:
+                yield clip["path"]
+
+    def check(self, project, allow_empty=False):
+        for path in self.media_paths(project):
+            if path not in self.assets:
                 raise ValueError("Import the file before adding it to the timeline")
         return validate(project, self.root, allow_empty=allow_empty)
+
+    def restore_version(self, version_id):
+        """Only an explicit, saved version of this project can reintroduce old media."""
+        previous = versions.load_version(self.path, version_id)
+        if len(encoded(previous)) > MAX_JSON:
+            raise ValueError("Saved version is too large")
+        # Validate the entire snapshot before exposing any new media URLs. Save and render
+        # still require pre-registered assets for all paths supplied by the browser.
+        paths = list(self.media_paths(previous))
+        normalized = validate(previous, self.root, allow_empty=True)
+        for prop in ("fps", "width", "height", "name", "background"):
+            previous.setdefault(prop, normalized[prop])
+        for path in paths:
+            self.add(path)
+        return previous
 
     def save(self, project):
         with self.lock:
@@ -352,12 +373,10 @@ class Handler(BaseHTTPRequestHandler):
                     if key == "api/snapshot":
                         info = versions.snapshot(session.path, data["name"], raw=session.raw)
                         return self.reply(info)
-                    previous = versions.load_version(session.path, data["id"])
                     # Load into the browser as an undoable edit. Only Save writes it to disk.
-                    normalized = session.check(previous, allow_empty=True)
-                    for prop in ("fps", "width", "height", "name", "background"):
-                        previous.setdefault(prop, normalized[prop])
-                    return self.reply(previous)
+                    if not isinstance(data, dict) or set(data) != {"id"}:
+                        raise ValueError("Expected a version ID only")
+                    return self.reply(session.restore_version(data["id"]))
             if key in ("api/save", "api/render"):
                 project = json.loads(self.rfile.read(length))
                 action = session.save if key == "api/save" else session.render

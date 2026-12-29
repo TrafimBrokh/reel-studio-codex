@@ -117,6 +117,41 @@ class Editor(unittest.TestCase):
         self.assertEqual(json.loads(self.file.read_bytes())["name"], "Second")
         self.call("api/restore", {"id": "../"}, expected=400)
 
+    def test_restore_reopens_removed_media_after_restart(self):
+        empty = dict(self.project, clips=[])
+        self.call("api/save", empty)
+        version = self.call("api/versions")[0]["id"]
+        self.server.session = studio.Project(self.file, self.root)
+        self.assertEqual(self.call("api/project")["assets"], [])
+        self.call("api/save", self.project, expected=400)
+        self.call("api/restore", {"id": version, "clips": self.project["clips"]}, expected=400)
+        self.assertEqual(self.call("api/project")["assets"], [])
+
+        restored = self.call("api/restore", {"id": version})
+        self.assertEqual(restored, self.project)
+        view = self.call("api/project")
+        self.assertEqual(view["project"], empty)
+        self.assertEqual(json.loads(self.file.read_bytes()), empty)
+        asset, = view["assets"]
+        self.assertEqual(asset["path"], self.media.name)
+        self.assertEqual(self.call(asset["src"], raw=True)[0], self.media.read_bytes())
+        self.call("api/restore", {"id": version})
+        self.assertEqual(self.call("api/project")["assets"], [asset])
+        self.assertTrue(self.call("api/save", restored)["ok"])
+        self.assertEqual(json.loads(self.file.read_bytes()), self.project)
+
+    def test_failed_restore_does_not_register_any_media(self):
+        original = self.project["clips"][0]
+        offline = dict(original, id="offline", path="absent.mp4")
+        previous = dict(self.project, clips=[original, offline])
+        item = studio.versions.snapshot(self.file, "Old edit", raw=studio.encoded(previous))
+        self.call("api/save", dict(self.project, clips=[]))
+        self.server.session = studio.Project(self.file, self.root)
+        self.call("api/restore", {"id": item["id"]}, expected=400)
+        self.assertEqual(self.call("api/project")["assets"], [])
+        self.assertEqual(self.server.session.files, {})
+        self.call("api/save", self.project, expected=400)
+
     def test_import_and_render(self):
         clip = self.call("api/import?name=new.mp4", self.media.read_bytes())["asset"]
         self.assertEqual(clip["kind"], "video")
