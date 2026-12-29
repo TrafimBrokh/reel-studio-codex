@@ -71,6 +71,7 @@ def _probe(path):
 _COPY = r"""(?:title|hook|intro|cta|outro|end card|captions?|subtitles?|финал\w*|призыв\w*|заголов\w*|надпис\w*|текст\w*|хук|титр\w*|субтитр\w*)\s*[:=]?\s*(?:"[^"]*"|«[^»]*»|“[^”]*”|'[^']*')"""
 _WORDS = re.compile(r"""\b(?:
     cut(?:s)?\s+every|each|every|по|кажды\w*|через|last|последн\w*|
+    (?:vertical|portrait|вертикальн\w*)(?:\s+(?:video|clip|ролик\w*|видео)(?:\s+(?:на|for)(?=\s+\d))?)?|
     square|квадрат\w*|horizontal|landscape|widescreen|горизонтальн\w*|широкоэкран\w*|
     full\s+frame|no\s+crop|contain|без\s+обрезки|целиком|
     monochrome|black\s+and\s+white|b\&w|ч/б|черно[- ]бел\w*|warm|тепл\w*|cool|холодн\w*|
@@ -105,10 +106,14 @@ def _requirements(brief, count, size, fmt):
                 sum(k in requested for k in ("seconds", "shotSeconds")) or
                 len(re.findall(r"\b(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1|4\s*:\s*5)\b", residual)) > 1):
             unresolved.append([0, len(brief)])
+        if (re.search(r"\b(?:vertical|portrait|вертикальн\w*)\b", residual) and
+                (requested.get("aspect") != "9:16" or
+                 re.search(r"\b(?:square|квадрат\w*|horizontal|landscape|widescreen|горизонтальн\w*|широкоэкран\w*)\b", residual))):
+            unresolved.append([0, len(brief)])
         if re.search(r"\b(?:no sound|without sound|silent|mute(?! (?:source|original|video))|muted|no audio|"
                      r"без звука|отключи звук|выключи звук)\b", residual):
             requested["silent"] = True
-        for pattern in (r"\b"+director.TIME, _WORDS, r"\b\d+\s*%"):
+        for pattern in (_WORDS, r"\b"+director.TIME, r"\b\d+\s*%"):
             residual = re.sub(pattern, lambda m: " "*len(m[0]), residual)
         unresolved.extend([m.start(), m.end()] for m in re.finditer(r"\w+(?:\s+\w+)*", residual))
         if not requested and not unresolved:

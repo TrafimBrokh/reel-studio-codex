@@ -131,6 +131,8 @@ def parse(prompt, count):
         edit["aspect"] = "1:1"
     elif has(r"landscape|horizontal|widescreen|горизонтальн\w*|широкоэкран\w*"):
         edit["aspect"] = "16:9"
+    elif has(r"portrait|vertical|вертикальн\w*"):
+        edit["aspect"] = "9:16"
     if has(r"full frame|no crop|contain|без обрезки|целиком"):
         edit["fit"] = "contain"
     if rate := has(r"(\d+(?:[.,]\d+)?)\s*(?:fps|к/с|кадр\w* в секунду)"):
