@@ -15,6 +15,8 @@ The latter two commands opt in to a free [Wikimedia Analytics](https://doc.wikim
 
 ## Additional sources
 
+For public short video examples without a key, open the [PeerTube feed](peertube.md) in this same dialog. Each server has its own trending list.
+
 ```sh
 python3 -B "$S/trends.py" youtube --region GB --category 0
 python3 -B "$S/trends.py" feed --refresh dataset

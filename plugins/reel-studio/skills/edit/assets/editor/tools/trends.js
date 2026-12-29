@@ -2,6 +2,8 @@
   "use strict";
   // This consent lives only in the current editor tab, never in a project.
   let automatic = false, language = "ru", selected = "all";
+  const loadedCharts = new Set();
+  let peerAuto = false, source = "tilvids.com", duration = 180;
   const labels = {views:"просмотров", likes:"отметок «Нравится»", engagement:"лайков и комментариев"};
   const number = n => Number(n).toLocaleString("ru-RU");
   function run() {
@@ -16,6 +18,18 @@
       <div class="tool-actions"><button data-prefer class="primary">Сохранить интересы</button>
         <button data-undo hidden>Отменить оценку</button></div>
       <p class="tool-note" role="status"></p>
+      <h3>Короткие видео в трендах PeerTube</h3>
+      <div class="tool-fields">
+        <label>Сервер<select data-instance><option>tilvids.com</option><option>framatube.org</option></select></label>
+        <label>Длительность<select data-duration>
+          <option value="60">До минуты</option><option value="90">До 90 секунд</option>
+          <option value="180">До трёх минут</option></select></label>
+      </div>
+      <div class="tool-actions"><button data-peer class="secondary">Загрузить без ключа</button></div>
+      <p class="tool-note"><label><input data-peer-auto type="checkbox"> При открытии обновлять раз в 6 часов в этой вкладке</label>
+      Запрашивается список на выбранном сервере. Ниша и длительность фильтруются здесь. Открытие ссылки ведёт на сайт автора или площадки.</p>
+      <p data-peer-status class="tool-note" role="status"></p>
+      <div data-shorts></div>
       <details>
         <summary>Добавить ролики Instagram и TikTok</summary>
         <p class="tool-note">Выберите разрешённый экспорт для этой базы проекта. CSV или JSON до 2 МБ. Метрики и описания останутся на этом устройстве.</p>
@@ -60,7 +74,7 @@
     function card(host, title, caption, url) {
       const block = element(host, "article", "");
       block.style.cssText = "border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text";
-      const link = /^https:\/\/(?:[a-z]{2}\.wikipedia\.org|www\.(?:youtube|tiktok|instagram)\.com)\//.test(url);
+      const link = /^https:\/\/(?:[a-z]{2}\.wikipedia\.org|www\.(?:youtube|tiktok|instagram)\.com|tilvids\.com|framatube\.org)\//.test(url);
       const head = element(block, link ? "a" : "strong", title);
       if (link) {
         head.href = url;
@@ -71,6 +85,44 @@
       element(block, "p", caption, "tool-note");
       return block;
     }
+    get("instance").value = source;
+    get("duration").value = String(duration);
+    get("peer-auto").checked = peerAuto;
+    let generation = 0;
+    async function peer(mode) {
+      const current = ++generation;
+      const info = get("peer-status"), list = get("shorts");
+      list.replaceChildren();
+      info.textContent = "";
+      if (mode === "read" && !loadedCharts.has(source)) { get("peer").disabled = false; return; }
+      info.textContent = "Загрузка списка…";
+      get("peer").disabled = true;
+      try {
+        const data = await request("tool/peertube",{project,mode,source,duration,niche:selected});
+        if (!d.open || current !== generation) return;
+        if (!data.updated_utc) { info.textContent = "Загрузите список заново."; return; }
+        loadedCharts.add(data.source);
+        info.textContent = [data.warning, data.source, data.updated_utc.slice(0,16).replace("T"," ") + " UTC"].filter(Boolean).join(" · ");
+        if (!data.videos.length) element(list,"p","Нет совпадений среди первых 100 видео. Измените нишу, длительность или сервер.", "tool-note");
+        for (const row of data.videos) {
+          const caption = [row.channel,row.seconds + " с",number(row.views) + " просмотров",row.published_utc.slice(0,10),row.licence].join(" · ");
+          card(list,row.title,caption,row.url);
+        }
+      } catch {
+        if (current === generation) info.textContent = "Не удалось получить список PeerTube. Попробуйте позже.";
+      } finally {
+        if (current === generation) get("peer").disabled = false;
+      }
+    }
+    get("peer").onclick = () => peer("refresh");
+    get("instance").onchange = e => {
+      source = e.target.value;
+      get("peer-auto").checked = peerAuto = false;
+      get("peer").disabled = false;
+      return peer("read");
+    };
+    get("duration").onchange = e => { duration = Number(e.target.value); return peer("read"); };
+    get("peer-auto").onchange = e => { peerAuto = e.target.checked; if (peerAuto) return peer("auto"); };
     function render(data) {
       const niche = get("niche");
       if (niche.options.length === 1) {
@@ -142,7 +194,11 @@
       }
     }
     undo.onclick = () => update("vote",{code:lastVote,vote:"clear"});
-    get("niche").onchange = e => { selected = e.target.value; return update("read"); };
+    get("niche").onchange = async e => {
+      selected = e.target.value;
+      await update("read");
+      if (d.open) await peer("read");
+    };
     get("lang").onchange = e => { language = e.target.value; return update(automatic ? "auto" : "read"); };
     get("metric").onchange = () => update("read");
     get("prefer").onclick = () => update("prefer", {terms:get("terms").value});
@@ -160,7 +216,9 @@
         if (d.open) await update("import",{text,csv:/\.csv$/i.test(file.name),observed:file.lastModified/1000});
       } catch { status.textContent = "Не удалось прочитать файл"; }
     };
-    return update(automatic ? "auto" : "read");
+    return update(automatic ? "auto" : "read").then(() => {
+      if (d.open) return peer(peerAuto ? "auto" : "read");
+    });
   }
   registerTool({id:"trends",title:"Лента трендов и идей",group:"Проект",run});
 })();
