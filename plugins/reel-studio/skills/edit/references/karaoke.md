@@ -14,3 +14,15 @@ python3 -B "$S/timeline.py" render highlighted/project.json --out export-01
 - Use `--group 1` for single words. Otherwise the active word stays lit until the next starts within the same phrase. A pause of half a second ends a phrase. Tokens beginning on the same frame are combined. For other scripts use `--font` with a suitable local .ttf file.
 - The new folder contains an editable project with transparent PNG clips, output-timed `words.json`, `style.json` and phrase-level `captions.srt`. Keep the `plates` folder. Use the SRT from this folder for delivery. To correct words, edit `words.json` and rerun on `highlighted/project.json` with `--replace-captions` and a fresh output directory. Omit `--source` for that pass. The flag removes existing caption and karaoke clips in the copy.
 - Reuse the saved settings with `--style highlighted/style.json`. The settings include text color, highlight, stroke, group size, uppercase, position `y` and `size` as a fraction of the shorter canvas dimension.
+
+## Editing phrase boundaries and accents
+
+Add `"breakBefore": true` to a timed word to start a new phrase. Use `"accent": true` for one occurrence of a keyword. To let the highlight end at each word’s own stop time, use `--no-hold`. The phrase stays visible in the base text colour during short gaps. The default `--hold` retains continuous highlighting.
+
+```sh
+S="$SKILL_DIR/scripts"
+printf '%s\n' '[{"start":0,"end":0.3,"text":"Look","accent":true},{"start":0.4,"end":0.8,"text":"closely"},{"start":0.8,"end":1.1,"text":"Here","breakBefore":true}]' > example-words.json
+python3 -B "$S/karaoke.py" project.json example-words.json --no-hold --out word-edit
+```
+
+Project copies now embed the output timestamps and settings in `karaokeEdit` alongside the original sidecars. This includes the text of the transcript. Frame boundaries round to the nearest project frame, with ties rounded up. Words starting on the same frame still share a highlight.
