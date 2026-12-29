@@ -1,0 +1,83 @@
+"""Loopback requests with synthetic images. Keep the render worker paused."""
+import io
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).parent))
+import test_video_api as api
+
+
+class VideoBatch(unittest.TestCase):
+    call = api.VideoAPI.call
+
+    def setUp(self):
+        api.VideoAPI.setUp(self)
+        worker = patch.object(self.server.worker, "submit")
+        self.addCleanup(worker.stop)
+        self.submit = worker.start()
+        self.source = self.upload("blue")
+        self.data = {"media": [self.source], "prompt": "Square, 1 second", "size": "160x160"}
+
+    def upload(self, color):
+        raw = io.BytesIO()
+        Image.new("RGB", (96, 96), color).save(raw, "PNG")
+        status, result = self.call("/v1/media", raw.getvalue(), "image/png")
+        self.assertEqual(status, 201)
+        return result["id"]
+
+    def test_scoped_recut_and_reference_blend(self):
+        refs = [self.upload("red") for _ in range(5)]
+        # Decode reference frames outside the fixture client's short HTTP timeout.
+        batch = self.server.create(dict(self.data, references=refs, variants=20, scope=["cut"], seed=71))
+        jobs = batch["jobs"]
+        self.assertEqual(len(set(j["id"] for j in jobs)), 20)
+        self.assertEqual(self.submit.call_count, 20)
+        durations = set()
+        for job in jobs:
+            status, edit = self.call(job["project"])
+            self.assertEqual(status, 200)
+            self.assertEqual((edit["width"], edit["height"]), (160, 160))
+            self.assertEqual(edit["clips"][0]["effect"], "warm")
+            self.assertIn(self.source, edit["clips"][0]["path"])
+            durations.add(edit["clips"][0]["duration"])
+        self.assertGreater(len(durations), 1)
+
+    def test_manual_versions_and_scope(self):
+        intro = self.upload("green")
+        variants = [{"name": "A", "hook": "Hello"}, {"name": "B", "intro": intro}]
+        status, batch = self.call("/v1/videos", dict(self.data, variants=variants))
+        self.assertEqual(status, 202, batch)
+        a, b = [self.call(job["project"])[1] for job in batch["jobs"]]
+        self.assertEqual(a["clips"][-1]["text"], "Hello")
+        self.assertIn(intro, b["clips"][-1]["path"])
+        self.assertEqual(b["clips"][0]["at"], 2)
+        status, batch = self.call("/v1/videos", dict(self.data, variants=4, scope=["look"]))
+        self.assertEqual(status, 202, batch)
+        clips = [self.call(job["project"])[1]["clips"][0] for job in batch["jobs"]]
+        self.assertEqual({clip["duration"] for clip in clips}, {1})
+        self.assertEqual(len({clip["effect"] for clip in clips}), 4)
+
+    def test_bad_batch_is_atomic(self):
+        for bad in [{"variants": i} for i in (0, 21, [], True, None)] + [
+            {"variants": [{"name": "A"}, {"name": "B", "intro": "../outside"}]},
+            {"variants": [{"name": "A"}, {"name": "A"}]},
+            {"scope": ["size"]}, {"variants": 2, "scope": ["text"]},
+            {"references": [self.source]}, {"references": ["x"] * 6},
+        ]:
+            self.assertEqual(self.call("/v1/videos", dict(self.data, **bad))[0], 400, bad)
+        self.assertFalse(self.server.jobs)
+        self.assertFalse(list(self.root.glob("*.json")))
+        self.submit.assert_not_called()
+
+    def test_spec_links(self):
+        schema = json.loads((api.SKILL / "references/video.openapi.json").read_text())
+        for ref in re.findall(r'"\$ref": "(.*?)"', json.dumps(schema)):
+            current = schema
+            for key in ref[2:].split("/"):
+                current = current[key]

@@ -16,6 +16,7 @@ import markup
 import project
 import render_api
 import timeline
+import variations
 from captions import read_srt
 from reel import dimensions
 
@@ -55,6 +56,42 @@ def inspect_upload(path):
     info = project.media_info(path)  # ffprobe with file-only protocol and demuxer allowlists.
     if info["duration"] > 3600 or max(info["width"], info["height"]) > 8192:
         raise ValueError()
+
+
+def resize(edit, size):
+    if not re.fullmatch("[0-9]{2,4}x[0-9]{2,4}", project.string(size, 9, "size")):
+        raise ValueError()
+    w, h = dimensions({}, size)
+    factor = min(w / edit["width"], h / edit["height"])
+    for clip in edit["clips"]:
+        if clip["kind"] == "text":
+            clip["fontSize"] = min(1200, max(1, round(clip.get("fontSize", 64) * factor)))
+    edit.update(width=w, height=h)
+
+
+def auto_versions(base, count, scope, seed):
+    """Apply just the requested dimensions of the automatic recut."""
+    if (not isinstance(scope, list) or not scope or len(set(scope)) != len(scope)
+            or set(scope) - {"cut", "look", "size"}):
+        raise ValueError()
+    originals = {c["id"]: c for c in base["clips"]}
+    for index, auto in enumerate(variations.automatic(base, count, seed), 1):
+        edit = auto if "cut" in scope else copy.deepcopy(base)
+        look = next((c["effect"] for c in auto["clips"]
+                     if c["kind"] in ("video", "image") and c.get("effect") != "blur"), None)
+        for clip in edit["clips"]:
+            # A recut can split shot-1 into shot-1 and shot-1-2.
+            key = clip["id"]
+            original = originals[key if key in originals else key.rsplit("-", 1)[0]]
+            if clip["kind"] in ("video", "image") and clip.get("effect") != "blur":
+                clip["effect"] = look if "look" in scope and look else original.get("effect", "none")
+            elif clip["kind"] == "text":
+                clip["fontSize"] = original.get("fontSize", 64)
+        canvas = (auto["width"], auto["height"]) if "size" in scope else (base["width"], base["height"])
+        edit.update(width=base["width"], height=base["height"])
+        resize(edit, f"{canvas[0]}x{canvas[1]}")
+        edit["name"] = f"Variant {index:02}"
+        yield edit
 
 
 class VideoServer(ThreadingHTTPServer):
@@ -103,6 +140,20 @@ class VideoServer(ThreadingHTTPServer):
                 raise
         return {"id": key}
 
+    def select(self, ids, maximum, minimum=0):
+        if not isinstance(ids, list) or not minimum <= len(ids) <= maximum:
+            raise ValueError()
+        with self.lock:
+            files = tuple(self.media[i] for i in ids)
+        self.check_media(files)
+        return files
+
+    def references(self, data, files):
+        refs = self.select(data.get("references", []), 5)
+        if set(refs) & set(files) or len(set(refs)) != len(refs):
+            raise ValueError()
+        return refs
+
     def create(self, data, parent=None):
         if not isinstance(data, dict):
             raise ValueError()
@@ -116,30 +167,59 @@ class VideoServer(ThreadingHTTPServer):
                 fmt = self.jobs[parent]["format"]
             self.check_media(files)
             edit = markup.revise(original, data["notes"])
-        else:
-            if set(data) - {"media", "prompt", "size", "format"}:
+            return self.enqueue([self.prepare(edit, files, fmt, parent)])[0]
+
+        if set(data) - {"media", "prompt", "size", "format", "references", "variants", "scope", "seed"}:
+            raise ValueError()
+        files = self.select(data["media"], 16, 1)
+        refs = self.references(data, files)
+        fmt = data.get("format", "mp4")
+        prompt = project.string(data["prompt"], 2000, "prompt")
+        edit = director.plan(prompt, list(files), model=self.model)
+        if "size" in data:
+            resize(edit, data["size"])
+        if refs:
+            from revise_project import match_reference
+            match_reference(edit, refs, allowed_sources=set(files + refs))
+
+        specs = data.get("variants")
+        plans = []
+        if type(specs) is int:
+            default = ["cut"] + ([] if refs else ["look"]) + ([] if "size" in data else ["size"])
+            scope = data.get("scope", default)
+            for variant in auto_versions(edit, specs, scope, data.get("seed", 0)):
+                plans.append(self.prepare(variant, files, fmt))
+        elif "scope" in data or "seed" in data:
+            raise ValueError()
+        elif "variants" in data:
+            if not isinstance(specs, list) or not 1 <= len(specs) <= 20:
                 raise ValueError()
-            ids = data["media"]
-            fmt = data.get("format", "mp4")
-            if (not isinstance(ids, list) or not 1 <= len(ids) <= 16
-                    or fmt not in ("mp4", "webm")):
-                raise ValueError()
-            with self.lock:
-                files = tuple(self.media[i] for i in ids)
-            self.check_media(files)
-            prompt = project.string(data["prompt"], 2000, "prompt")
-            edit = director.plan(prompt, list(files), model=self.model)
-            if "size" in data:
-                size = project.string(data["size"], 9, "size")
-                if not re.fullmatch("[0-9]{2,4}x[0-9]{2,4}", size):
+            names = set()
+            for item in specs:
+                if not isinstance(item, dict):
                     raise ValueError()
-                w, h = dimensions({}, size)
-                factor = min(w / edit["width"], h / edit["height"])
-                for clip in edit["clips"]:
-                    if clip["kind"] == "text":
-                        clip["fontSize"] = min(1200, max(1, round(clip.get("fontSize", 64) * factor)))
-                edit.update(width=w, height=h)
-        # Only the selected, server-owned absolute media filenames may enter validation.
+                spec = item.copy()
+                extra = ()
+                for role in ("intro", "outro"):
+                    if role in spec:
+                        source, = self.select([spec[role]], 1)
+                        if source in refs:
+                            raise ValueError()
+                        extra += (source,)
+                        spec[role] = str(source)
+                variant = variations._variation(edit, spec, self.root, 2)
+                if variant["name"] in names:
+                    raise ValueError()
+                names.add(variant["name"])
+                plans.append(self.prepare(variant, files + extra, fmt))
+        else:
+            return self.enqueue([self.prepare(edit, files, fmt)])[0]
+        return {"jobs": self.enqueue(plans)}
+
+    def prepare(self, edit, files, fmt, parent=None):
+        if fmt not in ("mp4", "webm"):
+            raise ValueError()
+        # Only selected, server-owned absolute media filenames may enter validation.
         allowed = {str(file) for file in files if file.suffix != ".srt"}
         for clip in edit["clips"]:
             if clip["kind"] != "text" and clip["path"] not in allowed:
@@ -148,21 +228,39 @@ class VideoServer(ThreadingHTTPServer):
         if (len(edit["clips"]) > 512 or
                 max(c["at"] + c["duration"] for c in edit["clips"]) > 600 + 1e-9):
             raise ValueError()
-        saved = project.portable(edit, self.root)
+        key = secrets.token_hex(16)
+        job = dict(id=key, state="queued", format=fmt, progress=0, project=f"/v1/videos/{key}/project",
+                   name=edit["name"])
+        if parent:
+            job["parent"] = parent
+        saved = json.dumps(project.portable(edit, self.root), ensure_ascii=False, indent=2)
+        return job, edit, files, saved
+
+    def enqueue(self, plans):
+        """Reserve an entire batch together. Never queue a partial set on bad input."""
         with self.lock:
             busy = sum(j["state"] in ("queued", "running") for j in self.jobs.values())
-            if busy >= 8 or len(self.jobs) >= 128:
+            if busy + len(plans) > 40 or len(self.jobs) + len(plans) > 128:
                 raise Rejected(429, "Queue or session capacity reached")
-            key = secrets.token_hex(16)
-            job = dict(id=key, state="queued", format=fmt, progress=0, project=f"/v1/videos/{key}/project")
-            if parent:
-                job["parent"] = parent
-            with (self.root / (key + ".json")).open("x", encoding="utf-8") as handle:
-                json.dump(saved, handle, ensure_ascii=False, indent=2)
-            self.projects[key] = edit, files
-            self.jobs[key] = job
-            self.worker.submit(self.render, key, fmt)
-            return job.copy()
+            if self.root.is_symlink():
+                raise ValueError()
+            written = []
+            try:
+                for job, _, _, saved in plans:
+                    path = self.root / (job["id"] + ".json")
+                    with path.open("x", encoding="utf-8") as handle:
+                        written.append(path)
+                        handle.write(saved)
+            except Exception:
+                for path in written:
+                    path.unlink(missing_ok=True)
+                raise
+            for job, edit, files, _ in plans:
+                key = job["id"]
+                self.projects[key] = edit, files
+                self.jobs[key] = job
+                self.worker.submit(self.render, key, job["format"])
+            return [job.copy() for job, *_ in plans]
 
     def check_media(self, files):
         if any(p.is_symlink() or p.parent.is_symlink() or self.root.is_symlink()
@@ -212,7 +310,7 @@ class VideoHandler(render_api.Handler):
             return self.reply(201, self.server.upload(self.rfile, length, TYPES[kind]))
         if kind != "application/json":
             raise Rejected(415, "Expected JSON")
-        length = self.length(9 * MIB if parent else 16384)
+        length = self.length(9 * MIB if parent else 256 * 1024)
         raw = self.rfile.read(length)
         if len(raw) != length:
             raise ValueError()

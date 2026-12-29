@@ -64,6 +64,23 @@ revision = json.load(request(video + "/revisions", {"notes": [
 print(revision)
 ```
 
+## Multiple versions in one request
+
+Use the client above and upload any references separately, just like `source`. Supply one to five distinct image or video IDs in `references`. Midpoint colour measurements choose an approximate filter for the base footage. Reference footage and sound stay out of the result. Add `variants` to receive a `jobs` array of 1–20 independent renders in request order. Each has its own editable project. Omitting `variants` preserves the single job response.
+
+```python
+with Path("palette.png").open("rb") as stream:
+    ref = json.load(request("/v1/media", stream, "image/png"))
+brief = {"media": [source["id"]], "references": [ref["id"]], "prompt": "Square, 1 second"}
+automatic = json.load(request("/v1/videos", dict(brief, variants=4, scope=["cut", "size"], seed=7)))
+manual = json.load(request("/v1/videos", dict(brief, variants=[
+    {"name": "First", "hook": "Start here"}, {"name": "Second", "hook": "Watch closely"}
+])))
+print([job["id"] for job in manual["jobs"]])
+```
+
+With a number, `scope` selects which parts can change. Defaults are `cut` (order and speed), `look` (unless references are supplied) and `size` (unless size is specified). Explicitly including `look` or `size` lets automatic choices override those settings. Small selections or restricted scopes can yield repeated results. With a list, use distinct names and the [manual variation fields](variations.md). Supply uploaded image or video IDs for `intro` and `outro`. Use clip IDs for `remove` and `replace`. Invalid entries reject the whole batch before rendering.
+
 ## Contract and limits
 
 Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the session bearer token and a local Host. Browser Origin headers and chunked request bodies are rejected. Only use trusted local clients and media. Keep the token out of URLs, logs and chat. Anyone holding it can submit work and access session results. This service is for one operator on loopback. Keep it off public networks.
@@ -77,6 +94,6 @@ Use the [OpenAPI 3.1 contract](video.openapi.json). Every request needs the sess
 | POST `/v1/videos/{id}/revisions` | Send 1–8 [markup notes](markup.md) as JSON under `notes`. Allow 8 MiB total base64 inside a 9 MiB body. HTTP 202 returns a separate job. |
 | GET `/v1/videos/{id}/result` | Stream the finished export. HTTP 409 means no completed file. |
 
-Upload MP4, MOV, WebM, PNG, JPEG, WAV, MP3 or M4A up to 512 MiB each, 8192 pixels per side and one hour. One UTF-8 SRT per edit can be supplied as `application/x-subrip` up to 1 MiB and 512 cues. Use output timings. The brief body limit is 16 KiB. Projects can contain up to 512 clips and run up to 600 seconds. Only uploaded IDs select files. Requests cannot supply local paths, command arguments, provider settings or remote sources.
+Upload MP4, MOV, WebM, PNG, JPEG, WAV, MP3 or M4A up to 512 MiB each, 8192 pixels per side and one hour. One UTF-8 SRT per edit can be supplied as `application/x-subrip` up to 1 MiB and 512 cues. Use output timings. The brief body limit is 256 KiB. Projects can contain up to 512 clips and run up to 600 seconds. Only uploaded IDs select files. Requests cannot supply local paths, command arguments, provider settings or remote sources.
 
-One session allows 64 uploads, 128 jobs, two concurrent submissions and eight outstanding renders. One worker renders in order. HTTP 429 indicates a capacity limit. Render diagnostics stay in local `{id}.log` files on failure. After all jobs finish, run `kill "$api_pid"` and `unset REEL_API_TOKEN`. Server IDs expire when the process exits. Uploaded files, projects and exports remain in the session directory. Keep it private and unchanged while the server is running.
+One session allows 64 uploads, 128 jobs, two concurrent submissions and 40 outstanding renders. One worker renders in order. HTTP 429 indicates a capacity limit. Render diagnostics stay in local `{id}.log` files on failure. After all jobs finish, run `kill "$api_pid"` and `unset REEL_API_TOKEN`. Server IDs expire when the process exits. Uploaded files, projects and exports remain in the session directory. Keep it private and unchanged while the server is running.
