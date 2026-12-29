@@ -21,6 +21,7 @@ struct Clip: Identifiable, Codable, Equatable {
     var end: Double
     var fill = true
     var gain = 1.0
+    var look: Look?
 
     var duration: Double { end - start }
 
