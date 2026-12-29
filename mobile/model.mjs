@@ -47,7 +47,19 @@ export function split(cuts, frame) {
   return true;
 }
 
-export function project({name, format, cuts, bed}) {
+export function captionAt(edit, frame) {
+  const cues = edit.captions;
+  if (!cues?.length) return;
+  let lo = 0, hi = cues.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cues[mid].to <= frame) lo = mid + 1;
+    else hi = mid;
+  }
+  if (cues[lo]?.from <= frame) return cues[lo];
+}
+
+export function project({name, format, cuts, bed, captions}) {
   valid(typeof name === 'string' && name.trim() && name.length <= 120 && Object.hasOwn(formats, format));
   valid(cuts.length && total(cuts) <= fps * 86400);
   const [width, height] = formats[format];
@@ -90,6 +102,18 @@ export function project({name, format, cuts, bed}) {
     clips.push({kind: 'audio', id: 'a0', track: 2, path: bed.path, at: 0, offset: bed.start / fps,
       duration: Math.min(cursor, bed.frames - bed.start) / fps, volume: bed.volume});
   }
+  if (captions) {
+    valid(Array.isArray(captions) && captions.length <= 5000);
+    let previous = 0;
+    mobile.captions = captions.map(({from,to,text},i) => {
+      valid(Number.isInteger(from) && Number.isInteger(to) && from >= previous && from < to && to <= fps*86400);
+      valid(typeof text === 'string' && text.trim() && text.length <= 1000 && !text.includes('\0'));
+      previous = to;
+      if (from < cursor) clips.push({kind:'text', id:'s'+i, track:3, caption:true,
+        at:from/fps, duration:(Math.min(to,cursor)-from)/fps, text, y:.85, fontSize:56, color:'#ffffff'});
+      return {from,to,text};
+    });
+  }
   return {version: 2, name, width, height, fps, background: '#0A0B0F', clips, mobile};
 }
 
@@ -119,6 +143,7 @@ export function reopen(data) {
     return cut;
   });
   const result = {name: data.name, format, cuts};
+  if (data.mobile.captions) result.captions = data.mobile.captions;
   const audio = items.get('a0');
   if (audio) result.bed = {...soundtrack(audio.path, data.mobile.audioFrames / fps),
     volume: audio.volume, start: Math.round(audio.offset * fps)};

@@ -1,4 +1,4 @@
-import {fadeTime, formats, fps, length, level, paths, project, total} from './model.mjs';
+import {captionAt, fadeTime, formats, fps, length, level, paths, project, total} from './model.mjs';
 
 export function outputSize(format, resolution) {
   return formats[format].map(side => Math.round(side * resolution / 1080));
@@ -70,7 +70,15 @@ export function previewStyle(video, cut) {
     video.style.clipPath = 'inset(' + inset + ' round ' + (cut.mask ? radius * .12 : 0) + 'px)';
 }
 
-export function paint(ctx, video, cut, elapsed) {
+export function writeCaption(ctx, cue) {
+  if (!cue) return;
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = 1;
+  title(ctx, {text:cue.text, y:.85, fontSize:56, color:'#ffffff'});
+  ctx.globalAlpha = alpha;
+}
+
+export function paint(ctx, video, cut, elapsed, cue) {
   const {width, height} = ctx.canvas;
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#0A0B0F';
@@ -95,6 +103,7 @@ export function paint(ctx, video, cut, elapsed) {
   ctx.drawImage(video, (width - w) / 2, (height - h) / 2, w, h);
   if (cut.mask || cut.effect) ctx.restore();
   title(ctx, cut);
+  writeCaption(ctx, cue);
 }
 
 export function mixer(context, video, audio, output) {
@@ -203,7 +212,7 @@ export async function recordMovie(edit, assets, {canvas, video, audio, resolutio
       mix?.(cut, 0, useBed && bed);
       if (cursor) recorder.resume();
       else recorder.start(1000);
-      paint(ctx, video, cut, 0);
+      paint(ctx, video, cut, 0, captionAt(edit, cursor));
       await wait(Promise.all([video.play(), useBed && audio.play()]));
       let lastTime = video.currentTime, advanced = performance.now();
       while (true) {
@@ -216,7 +225,7 @@ export async function recordMovie(edit, assets, {canvas, video, audio, resolutio
         const elapsed = video.currentTime - cut.start / fps;
         if (video.ended || elapsed >= length(cut) / fps) break;
         mix?.(cut, elapsed, useBed && bed);
-        paint(ctx, video, cut, elapsed);
+        paint(ctx, video, cut, elapsed, captionAt(edit, cursor + Math.floor(elapsed * fps)));
         progress((cursor + elapsed * fps) / frames);
         await nextFrame();
       }

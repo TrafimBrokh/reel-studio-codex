@@ -37,6 +37,7 @@
         <div id="canvas">
           <video id="video" playsinline preload="auto"></video>
           <canvas id="overlay" aria-hidden="true"></canvas>
+          <canvas id="subtitles" aria-hidden="true"></canvas>
           <button id="link" data-add hidden>Выбрать исходник</button>
         </div>
       </div>
@@ -68,6 +69,7 @@
         <div class="row"><button id="split">Разрезать</button><button id="fit"></button><button id="mute"></button></div>
       </div>
       <div class="panel" id="titles" hidden>
+        <div class="row"><button id="openCaptions">Субтитры</button></div>
         <textarea id="caption" rows="2" maxlength="120" placeholder="Текст на весь клип" aria-label="Текст на весь клип"></textarea>
         <div class="row">
           <select id="position" aria-label="Позиция текста"><option value="0.2">Сверху</option><option value="0.5">По центру</option><option value="0.72">Снизу</option></select>
@@ -108,6 +110,16 @@
     <button id="openReferences">Референсы</button>
     <button id="reset">Новый монтаж</button>
     <p>На устройстве можно сохранить несколько черновиков вместе с видео и аудио. Для монтажа на Mac перенесите JSON и исходники в одну папку.</p>
+  </dialog>
+  <dialog id="cueDialog" aria-labelledby="cueHeading">
+    <div class="row"><h2 id="cueHeading">Субтитры</h2><button id="closeCues" aria-label="Закрыть">×</button></div>
+    <p>Выберите источник речи. Время в SRT отсчитывается от начала исходного файла.</p>
+    <select id="cueSource" aria-label="Источник речи"></select>
+    <input id="srt" type="file" accept=".srt" hidden>
+    <button id="loadSrt">Выбрать SRT</button>
+    <p>Субтитры привязаны ко времени монтажа. Проверьте их после обрезки и перестановки клипов.</p>
+    <button id="clearCues" class="danger">Убрать все субтитры</button>
+    <div id="cueList"></div>
   </dialog>
   <dialog id="voiceDialog" aria-labelledby="voiceHeading">
     <h2 id="voiceHeading">Озвучка</h2>

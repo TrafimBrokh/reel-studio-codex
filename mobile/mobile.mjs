@@ -1,8 +1,9 @@
+import {captionsFor, parseSrt} from './cues.mjs';
 import {setupVoice} from './voice.mjs';
 import {draftRecord, drafts, resolveFiles} from './drafts.mjs';
 import {setupReferences} from './references.mjs';
-import {clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
-import {previewStyle, mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
+import {captionAt, clip, empty, formats, fps, length, level, locate, paths, project, reopen, soundtrack, split, startOf, total} from './model.mjs';
+import {writeCaption, previewStyle, mixer, opacity, outputSize, recordMovie, title} from './movie.mjs';
 
 const $ = id => document.getElementById(id);
 const $$ = selector => document.querySelectorAll(selector);
@@ -97,11 +98,15 @@ function size() {
   previewStyle(video, current());
 }
 new ResizeObserver(size).observe($('canvas').parentElement);
+let activeCue;
 function overlay() {
   const cut = current();
   const layer = $('overlay');
   [layer.width, layer.height] = outputSize(edit.format, 720);
   title(layer.getContext('2d'), cut);
+  $('subtitles').width = layer.width;
+  $('subtitles').height = layer.height;
+  activeCue = null;
   layer.hidden = !assets.has(cut.path);
   video.style.objectFit = cut.fit;
   previewStyle(video, cut);
@@ -110,6 +115,14 @@ function overlay() {
 function pulse() {
   const cut = current();
   const elapsed = (frame - startOf(edit.cuts, selected)) / fps;
+  const cue = captionAt(edit, frame);
+  if (cue !== activeCue) {
+    activeCue = cue;
+    const layer = $('subtitles'), ctx = layer.getContext('2d');
+    ctx.clearRect(0,0,layer.width,layer.height);
+    writeCaption(ctx,cue);
+    layer.hidden = !assets.has(cut.path);
+  }
   const alpha = opacity(cut, elapsed);
   video.style.opacity = $('overlay').style.opacity = alpha;
   video.muted = !level(cut);
@@ -395,6 +408,64 @@ $('download').onclick = () => {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     notice('Для рендера поместите JSON и исходники в одну папку на Mac.');
   } catch (error) { notice(error.message); }
+};
+
+function sources(select) {
+  select.replaceChildren();
+  edit.cuts.forEach((cut, i) => select.add(new Option('Клип ' + (i+1) + ' · ' + cut.path, 'v'+i)));
+  if (edit.bed) select.add(new Option('Фон · ' + edit.bed.path, 'a0'));
+  select.value = 'v' + selected;
+}
+function applyCaptions(source, segments) {
+  const cues = captionsFor(edit, source, segments);
+  if (edit.captions?.length && !confirm(source === 'a0' ?
+      'Заменить все субтитры?' : 'Заменить субтитры выбранного клипа?')) return false;
+  beforeEdit();
+  edit.captions = cues;
+  refresh();
+  return true;
+}
+function showCues() {
+  stop();
+  sources($('cueSource'));
+  const list = $('cueList');
+  list.replaceChildren();
+  $('clearCues').hidden = !edit.captions?.length;
+  (edit.captions || []).forEach((cue, i) => {
+    const button = document.createElement('button');
+    button.textContent = seconds(cue.from) + ' с · ' + cue.text;
+    button.onclick = () => {
+      const text = prompt('Исправьте текст или очистите, чтобы удалить', cue.text);
+      if (text === null) return;
+      if (text.length > 1000) return alert('Максимум 1000 символов.');
+      beforeEdit();
+      if (text.trim()) cue.text = text.trim();
+      else edit.captions.splice(i,1);
+      refresh(cue.from);
+      showCues();
+    };
+    list.append(button);
+  });
+  if (!$('cueDialog').open) $('cueDialog').showModal();
+}
+$('openCaptions').onclick = showCues;
+$('closeCues').onclick = () => $('cueDialog').close();
+$('clearCues').onclick = () => {
+  beforeEdit();
+  delete edit.captions;
+  $('cueDialog').close();
+  refresh();
+};
+$('loadSrt').onclick = () => $('srt').click();
+$('srt').onchange = async () => {
+  const file = $('srt').files[0];
+  $('srt').value = '';
+  if (!file) return;
+  const source = $('cueSource').value;
+  try {
+    if (file.size > 2 ** 22) throw Error('Слишком большой SRT.');
+    if (applyCaptions(source, parseSrt(await file.text()))) showCues();
+  } catch (error) { alert(error.message); }
 };
 
 const output = $('output');
