@@ -207,6 +207,10 @@ public final class EditorActivity extends Activity {
             if (timeline.audio == null) choose(AUDIO); else editCut(true);
         });
         button(actions, timeline.frame.label, false, this::format);
+        button(actions, "Референсы", false, () -> {
+            if (player != null) player.pause();
+            new ReferenceViewer(this).show();
+        });
         if (!history.isEmpty()) button(actions, "Отменить", false, this::undo);
         if (hasCuts) button(actions, "Удалить клип", false, () -> {
             Timeline next = new Timeline(timeline);
