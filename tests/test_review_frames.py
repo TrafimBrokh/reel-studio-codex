@@ -1,4 +1,4 @@
-"""Verify the JPEGs from v1 review, including the frame immediately before a cut."""
+"""Verify the JPEGs from review, including the frame immediately before a cut."""
 import json
 import subprocess
 import sys
@@ -34,6 +34,32 @@ class ReviewFrames(unittest.TestCase):
                 with self.subTest(index=index), Image.open(root/"check"/frame["file"]) as image:
                     self.assertAlmostEqual(frame["seconds"], index/30, places=5)
                     self.assertEqual(image.convert("L").getpixel((10, 10)) > 128, index % 2 == 0)
+
+    def test_layer_boundaries_and_motion_with_offline_media(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            project = {"version": 2, "fps": 30, "clips": [
+                {"id": "overlay", "kind": "video", "path": "offline.mov", "track": 1,
+                 "at": 4/30, "duration": 13/30, "keyframes": [{"t": 6/30, "scale": .5}]}]}
+            (root/"project.json").write_text(json.dumps(project))
+            for fmt, codec in (("webm", "libvpx-vp9"), ("mp4", "libx264")):
+                with self.subTest(fmt=fmt):
+                    video = f"example.{fmt}"
+                    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                                    "color=black:s=64x64:r=30:d=1", "-vf",
+                                    "drawbox=color=white:t=fill:enable='not(mod(n,2))'",
+                                    "-c:v", codec, video], cwd=root, check=True)
+                    subprocess.run([sys.executable, "-B", str(REEL), "review", video,
+                                    "--plan", "project.json", "-o", fmt], cwd=root,
+                                   check=True, stdout=subprocess.DEVNULL)
+                    frames = json.loads((root/fmt/"review.json").read_text())["frames"]
+                    indices = {round(frame["seconds"]*30) for frame in frames}
+                    self.assertTrue({3, 4, 10, 16, 17, 29}.issubset(indices))
+                    for frame in frames:
+                        i = round(frame["seconds"]*30)
+                        with Image.open(root/fmt/frame["file"]) as image:
+                            self.assertEqual(image.convert("L").getpixel((10, 10)) > 128,
+                                             i % 2 == 0, (fmt, i))
 
 
 if __name__ == "__main__":
