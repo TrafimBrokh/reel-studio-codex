@@ -46,8 +46,14 @@ version and then send it. The CLI equivalent is `pull "My copy.json" summer-01
   versions, full referenced media, generated clips, reversible audio and speed
   sources, and the project's import list including unused imports. Custom fields
   travel unchanged. Only use a trusted shared folder. Hashes check integrity.
-- Exports, caches and installed fonts stay local. Keep external effect recipes
-  separately. Generated media preserves the rendered result. Revision files and
+- Paired reference videos must be registered clips or imports. Links stay
+  bookmarks. Sync copies approved grade originals, settings and associated LUTs.
+  A missing or unsafe recipe leaves the rendered video intact with a warning.
+- Installed fonts stay local. To share privately uploaded karaoke fonts, set
+  `export REEL_STUDIO_SYNC_FONTS=1` before launching on **both** Macs, only
+  where the licence permits it. Otherwise the rendered titles transfer and a
+  warning explains that editing needs the font. No fonts are installed system-wide.
+- Exports, caches and unsupported effect recipes stay local. Revision files and
   deduplicated media remain until the user removes the shared copy.
 - Check provider quota and availability. A local write does not confirm delivery
   to the other Mac. Wait for missing files to arrive and retry an interrupted sync.
