@@ -382,11 +382,28 @@ $("meaning").onclick=async()=>{
   }catch(e){toast(e.message,true);}
   finally{button.disabled=false;button.textContent="Найти по смыслу";}
 };
-$("search").onkeydown=e=>{if(e.key==="Enter"&&showScenes&&semanticEnabled)$("meaning").click();};
+$("phrase").onclick=async()=>{
+  const text=$("search").value.trim();
+  if(!text)return toast("Введи фразу из записи");
+  try{
+    const found=await request("quotes",{phrase:text});
+    if(showScenes&&$("search").value.trim()===text){
+      ranked=found;library();
+      if(!found.length)toast("Точная фраза не найдена в расшифровках");
+    }
+  }catch(err){toast(err.message,true);}
+};
+$("search").onkeydown=e=>{
+  if(e.key==="Enter"&&showScenes){
+    if(e.shiftKey&&!$("phrase").hidden)$("phrase").click();
+    else if(semanticEnabled)$("meaning").click();
+  }
+};
 function library(){
   $("scenesTab").textContent=indexing?"Сцены · анализ…":"Сцены";
   $("filesTab").classList.toggle("active",!showScenes);$("scenesTab").classList.toggle("active",showScenes);
   $("search").placeholder=showScenes?"Слова, сцены, текст":"Поиск по файлам";
+  $("phrase").hidden=!(showScenes&&scenes.some(s=>s.words?.length));
   $("meaning").hidden=!(showScenes&&semanticEnabled);
   const q=showScenes&&ranked?"":$("search").value.trim().toLowerCase();
   const root=$("media");root.replaceChildren();
@@ -403,6 +420,11 @@ function library(){
       ${duration&&a.kind!=="image"?`<small>${clock(duration)}</small>`:""}<button title="Добавить на таймлайн">${icon("plus")}</button></div>
       <div>${scene?short(scene.start)+" · ":""}${esc(a.name)}
       ${scene?.description?`<span style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;color:var(--muted);margin-top:4px">${esc(scene.description)}</span>`:""}</div>`;
+    if(scene?.scene_ids){
+      const speech=document.createElement("span");
+      speech.style.cssText="display:block;white-space:normal";speech.textContent=scene.speech;
+      el.lastElementChild.append(speech);
+    }
     el.querySelector("button").onclick=()=>place(a,scene);
     el.ondblclick=e=>{if(!e.target.closest("button"))place(a,scene);};
     el.ondragstart=e=>{dragAsset={a,scene};e.dataTransfer.effectAllowed="copy";e.dataTransfer.setData("text/plain",a.name);};
