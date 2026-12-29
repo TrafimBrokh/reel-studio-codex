@@ -18,6 +18,10 @@ Open `http://127.0.0.1:8765/` in a current browser. Loopback refers to the curre
 
 Export uses canvas capture, Web Audio for sound and the browser's MediaRecorder encoder. It prefers MP4 when supported and otherwise tries WebM. Recording runs in real time, targets 30 fps and holds the output in memory. Long projects or slow devices can exhaust memory, drop frames or add small timing differences at cuts. Try 720p for lower load. Check the result before sharing. Browser codecs and sharing capabilities vary. Use the desktop handoff if recording is unavailable or you need frame-accurate rendering.
 
+## Select a caption source
+
+Open **Текст → Субтитры**. Choose a clip or the audio track and import a UTF-8 SRT timed to that original file. Times are clipped to the selected trim and aligned to the edit at 30 fps. Applying a clip preserves cues outside its range. Applying the background replaces the caption track. Manual titles stay independent. Tap a cue to correct it or clear its text to delete it. Review after trimming or reordering since cue times remain fixed to the timeline. Up to 5,000 cues and 4 MiB per SRT.
+
 ## Optional desktop handoff
 
 In the top-right menu choose **Скачать проект JSON**. Transfer that file and all original video and audio files to one new folder on your Mac without changing the source filenames. Rename the JSON to `project.json` in that folder and run
