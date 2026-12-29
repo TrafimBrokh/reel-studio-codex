@@ -9,7 +9,7 @@ import random
 import tempfile
 from pathlib import Path
 
-from project import frames, media_info, snap_clip, validate
+from project import BOUNDS, frames, media_info, snap_clip, validate
 
 
 def _unique(clips, stem):
@@ -139,7 +139,7 @@ def _plan(shots, style, take, tempo, rng):
 
 
 def _slice(clip, left, right, length, fps):
-    """Retain the same source interval, including interpolated transform endpoints."""
+    """Retain the same source interval, including interpolated audio and visual keys."""
     item = copy.deepcopy(clip)
     speed = clip.get("speed", 1)
     stretch = length / (right - left)
@@ -150,16 +150,22 @@ def _slice(clip, left, right, length, fps):
         if field in clip:
             item[field] = min(duration, max(0, clip[field] - trimmed / fps) * stretch)
     if clip.get("keyframes"):
-        from compositor import PROPERTIES, _properties, _value
-        curves = _properties(clip)
-        fields = {k for key in clip["keyframes"] for k in key}
+        from compositor import _value
+        # The project schema includes volume, which the visual compositor omits.
+        curves = {}
+        for key in clip["keyframes"]:
+            for field, value in key.items():
+                if field in BOUNDS:
+                    initial = clip.get(field, BOUNDS[field][0])
+                    curves.setdefault(field, {0: initial})[min(key["t"], clip["duration"])] = value
         keys = [dict(key, t=(key["t"] - left / fps)*stretch)
                 for key in item["keyframes"] if left / fps < key["t"] < right / fps]
-        for frame, t in ((left, 0), (right, duration)):
-            point = {k: _value(curve, frame / fps) for k, curve in zip(PROPERTIES, curves)
-                     if k in fields}
-            keys.append(dict(point, t=t))
-        item["keyframes"] = sorted(keys, key=lambda k: k["t"])
+        start, end = {"t": 0}, {"t": duration}
+        for field, samples in curves.items():
+            curve = sorted(samples), samples
+            start[field] = _value(curve, left / fps)
+            end[field] = _value(curve, right / fps)
+        item["keyframes"] = [start, *sorted(keys, key=lambda k: k["t"]), end]
     item["duration"] = duration
     return item
 
