@@ -1,0 +1,15 @@
+{
+  "templateVersion": 1,
+  "project": {
+    "version": 2, "name": "Three views", "width": 1080, "height": 1920, "fps": 30,
+    "background":"#153A48",
+    "clips":[
+      {"id":"arrival","slot":"wide","kind":"visual","track":0,"at":0,"duration":3,"fit":"cover","fadeOut":0.2,"keyframes":[{"t":3,"scale":1.12}]},
+      {"id":"journey","slot":"street","kind":"visual","track":0,"at":3,"duration":2,"fit":"cover","fadeIn":0.1,"fadeOut":0.1,"scale":1.11,"x":0.54,"keyframes":[{"t":2,"x":0.46}]},
+      {"id":"ending","slot":"vista","kind":"visual","track":0,"at":5,"duration":3,"fit":"cover","fadeIn":0.2,"fadeOut":0.4,"scale":1.15,"keyframes":[{"t":3,"scale":1}]},
+      {"id":"place","slot":"place","kind":"text","track":1,"at":0.3,"duration":2.4,"text":"A day away","fontSize":108,"color":"#FFF2D6","y":0.26,"fadeIn":0.2,"fadeOut":0.2},
+      {"id":"season","slot":"season","kind":"text","track":2,"at":0.5,"duration":2.2,"text":"SUMMER","fontSize":45,"color":"#FFFFFF","y":0.33,"fadeIn":0.2,"fadeOut":0.2},
+      {"id":"closing","slot":"closing","kind":"text","track":1,"at":5.3,"duration":2.6,"text":"Until next time","fontSize":77,"color":"#FFF2D6","y":0.67,"fadeIn":0.3,"fadeOut":0.4}
+    ]
+  }
+}

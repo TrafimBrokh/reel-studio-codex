@@ -1,0 +1,13 @@
+{
+  "templateVersion": 1,
+  "project": {
+    "version": 2, "name": "In conversation", "width": 1080, "height": 1920, "fps": 30,
+    "background": "#15202A",
+    "clips": [
+      {"id":"speaker","slot":"speaker","kind":"video","track":0,"at":0,"duration":8,"fit":"cover"},
+      {"id":"cutaway","slot":"detail","kind":"visual","track":1,"at":3.5,"duration":2.5,"fit":"cover","volume":0,"fadeIn":0.2,"fadeOut":0.2},
+      {"id":"name","slot":"name","kind":"text","track":2,"at":0.3,"duration":2.9,"text":"Guest name","fontSize":88,"color":"#FFFFFF","y":0.68,"fadeIn":0.15,"fadeOut":0.25,"keyframes":[{"t":0.25,"y":0.65}]},
+      {"id":"role","slot":"role","kind":"text","track":3,"at":0.55,"duration":2.65,"text":"Guest role","fontSize":43,"color":"#9EF6D0","y":0.71,"fadeIn":0.15,"fadeOut":0.25}
+    ]
+  }
+}
