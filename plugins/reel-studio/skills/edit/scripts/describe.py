@@ -32,6 +32,8 @@ SUBJECTS = (
     "a room", "a city street", "a mountain landscape", "a forest", "a beach",
     "an illustration", "a title card", "a solid color", "a test pattern with color bars",
 )
+VISION_ACTIONS = {"running", "swimming", "skiing", "surfing", "walking", "climbing",
+                  "dancing", "cooking", "cycling", "hiking", "skating", "fishing"}
 
 
 def choose(scores):
@@ -157,6 +159,7 @@ class Observation(NamedTuple):
     text: str
     changed: bool
     flat: bool
+    action: str = ""
 
 
 def motion(paths):
@@ -183,23 +186,26 @@ def motion(paths):
         direction = shift(grayscale[0], grayscale[1])
         if direction and direction != shift(grayscale[1], grayscale[2]):
             direction = ""
+    action = ""
     if len(frames) == 1:
         if not notes:
             tone = "dark" if light[0] < 80 else "bright" if light[0] > 170 else "mid-tone"
             notes.append(f"The sampled frame has a {tone} overall appearance.")
     elif direction:
-        notes.append(f"Visible features move {direction} across the frame.")
+        action = f"Visible features move {direction} across the frame."
     elif light[-1] - light[0] > 40:
-        notes.append("The image gets brighter.")
+        action = "The image gets brighter."
     elif light[0] - light[-1] > 40:
-        notes.append("The image gets darker.")
+        action = "The image gets darker."
     elif change < 4:
         notes.append("The shot appears nearly still.")
     elif change < 22:
         notes.append("Small changes are visible between frames.")
     else:
         notes.append("The image changes substantially between frames.")
-    return Observation(" ".join(notes), change >= 22 and not direction and not flat, flat)
+    if action:
+        notes.append(action)
+    return Observation(" ".join(notes), change >= 22 and not direction and not flat, flat, action)
 
 
 def subject(labels):
@@ -209,8 +215,7 @@ def subject(labels):
             continue
         if name in {"people", "person", "face"}:
             return "a person"
-        if name in {"running", "swimming", "skiing", "surfing", "walking", "climbing",
-                    "dancing", "cooking", "cycling", "hiking", "skating", "fishing"}:
+        if name in VISION_ACTIONS:
             return "someone " + name
         if name.endswith("s") or name in {"food", "water", "coffee", "snow", "grass", "sky",
                                           "bread", "rice", "fruit", "text", "nature", "clothing"}:
@@ -258,12 +263,17 @@ def annotate(scenes, samples, vision, mode, warnings):
     predictions_by_scene = dict(zip(eligible, guesses))
     for i, scene in enumerate(scenes):
         observation = observations[i]
+        scene["actions"] = [observation.action] if observation.action else []
         if observation.flat:
             scene["description"] = observation.text
             continue
         row = rows[i] if rows else {}
+        prediction = predictions_by_scene.get(i, "")
+        if prediction in ACTIONS:
+            scene["actions"].append(prediction)
+        scene["actions"].extend(label for label in row.get("labels", []) if label in VISION_ACTIONS)
         edges = rows[extras[i]:extras[i]+2] if i in extras else None
-        scene["description"] = compose(row, observation.text, predictions_by_scene.get(i, ""), edges)
+        scene["description"] = compose(row, observation.text, prediction, edges)
     return rows[:len(scenes)]
 
 
