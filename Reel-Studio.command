@@ -32,6 +32,15 @@ case "${1:-}" in
             set -- "$@" --index "$dir/index"
         fi
         ;;
+    --showcase)
+        dir="$root/work/showcase"
+        if [ ! -f "$dir/project.json" ]; then
+            echo "Building Wild North with motion transitions and a sound cue…"
+            "$python" -B "$root/demo/make_showcase.py" --out "$dir"
+        fi
+        shift
+        set -- "$dir/project.json" "$@"
+        ;;
     --new)
         mkdir -p "$root/work"
         dir=$(mktemp -d "$root/work/edit.XXXXXXXX")
