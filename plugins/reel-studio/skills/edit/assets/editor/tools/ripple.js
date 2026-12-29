@@ -13,14 +13,7 @@
     part.at = seconds(at);
     part.duration = seconds(to - from);
     if (from) part.fadeIn = 0;
-    if (to < total) {
-      part.fadeOut = 0;
-      // A partial key exactly at the cut can omit axes still in motion.
-      if (original.keyframes?.some(k => k.t > seconds(to))) {
-        const last = part.keyframes.at(-1);
-        Object.assign(last, transform(original, seconds(to)), {t: part.duration});
-      }
-    }
+    if (to < total) part.fadeOut = 0;
     if (isTimed(part) && (part.offset > 86400 || part.offset >= asset(clip)?.duration))
       throw Error("После разреза начало фрагмента выходит за пределы файла.");
     return part;
