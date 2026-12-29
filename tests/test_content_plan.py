@@ -94,6 +94,25 @@ class ContentPlan(unittest.TestCase):
         self.assertEqual(matches, [{"url": "https://www.instagram.com/reel/valid/", "topic": "camera"}])
         self.assertNotIn("EXCLUDED", str(plan))
 
+    def test_override_does_not_make_text_header_evidence(self):
+        text = self.page.with_suffix(".txt")
+        text.write_text("Acme Ltd\nGreat new camera for pets.")
+        self.args[1] = str(text)
+        result = self.generate("--product", "New Name")
+        self.assertEqual(result["product"], "New Name")
+        self.assertEqual([row["selector"] for row in result["evidence"]], ["line 2"])
+        self.assertEqual([d["shots"][1]["line"] for d in result["days"]], ["Great new camera for pets."] * 7)
+        with self.assertRaises(ValueError):
+            planner.extract("Acme Ltd", product="New Name", plain=True)
+
+    def test_html_prefers_product_heading_to_store_name(self):
+        self.page.write_text('<meta property="og:site_name" content="Some Store">'
+                             '<h1>Acme Spark 2</h1><p>Great new camera for pets.</p>')
+        result = self.generate()
+        self.assertEqual(result["product"], "Acme Spark 2")
+        self.assertNotIn("Some Store", str(result))
+        self.assertEqual([row["quote"] for row in result["evidence"]], ["Great new camera for pets."])
+
     def test_sparse_page_and_local_copy(self):
         with self.assertRaises(ValueError):
             planner.extract("<title>Orbit</title><script>hidden secret</script>")
