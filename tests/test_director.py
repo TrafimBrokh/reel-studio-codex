@@ -66,6 +66,22 @@ class Director(unittest.TestCase):
         clips = director.plan("reverse order, 10s", [self.video, self.image], model="")["clips"]
         self.assertEqual([x["duration"] for x in clips], [6, 4])
 
+    def test_paced_cuts_stay_within_the_requested_ending(self):
+        for prompt in ("Last 3 seconds, cut every 1s", "Последние 3 секунды, по 1 секунде"):
+            with self.subTest(prompt=prompt):
+                clips = director.plan(prompt, [self.video], model="")["clips"]
+                self.assertEqual([(c["offset"], c["duration"]) for c in clips], [(1, 1), (2, 1), (3, 1)])
+        clips = director.plan("Last 3s, fast, 0.5x speed", [self.video], model="")["clips"]
+        self.assertEqual([c["offset"] for c in clips], [2.5, 3, 3.5])
+
+    def test_negated_effects(self):
+        for prompt, expected in [("no blur", "none"), ("без размытия", "none"),
+                                 ("without blur, zoom", "none"), ("blur", "blur"),
+                                 ("размытие", "blur"), ("no monochrome, blur", "blur")]:
+            with self.subTest(prompt=prompt):
+                clip, = director.plan(prompt, [self.video], model="")["clips"]
+                self.assertEqual(clip["effect"], expected)
+
     def test_cli_portable_srt_and_no_overwrite(self):
         srt = self.root / "final.srt"
         srt.write_text("1\n00:00:00,500 --> 00:00:02,300\nOpening\n", encoding="utf-8")
