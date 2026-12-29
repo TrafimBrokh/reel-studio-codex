@@ -16,11 +16,13 @@ import subprocess
 import sys
 
 from rank_outliers import normalize
+import trend_sources as sources
 
 DB = Path("marketing/research/trends.sqlite3")
 HANDLE = r"[a-z0-9._]{1,30}"
 CODE = r"[A-Za-z0-9_-]{1,64}"
 LINK = re.compile(r"https://(?:www\.)?instagram\.com/(reels?|p)/(" + CODE + r")/?")
+TIKTOK = re.compile(r"https://(?:www\.)?tiktok\.com/@([A-Za-z0-9._]{1,30})/video/([1-9][0-9]{0,20})/?")
 DAY = 86400
 
 
@@ -57,13 +59,19 @@ def seconds(value):
 def read_export(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         data = list(csv.DictReader(stream)) if path.suffix.lower() == ".csv" else json.load(stream)
-    observed = path.stat().st_mtime
+    return export_rows(data, path.stat().st_mtime)
+
+
+def export_rows(data, observed):
     if isinstance(data, dict):
-        if data.get("fetched_utc"):
-            observed = seconds(data["fetched_utc"])
-        data = data.get("items", data.get("posts"))
+        stamp = data.get("fetched_utc") or data.get("fetchedAt")
+        if stamp:
+            observed = seconds(stamp)
+        if isinstance(data.get("data"), dict) and "videos" in data["data"]:
+            data = data["data"]
+        data = data.get("items", data.get("posts", data.get("videos", data.get("data"))))
     if not isinstance(data, list):
-        raise ValueError("Use CSV, a JSON array or a JSON object with items or posts")
+        raise ValueError("Use CSV, a JSON array or a JSON object with items, posts, videos or data")
     return data, observed
 
 
@@ -77,18 +85,46 @@ def snapshot(row, observed):
                        ("views", "video_view_count")):
         if alias in clean:
             clean.setdefault(key, clean[alias])
+    if "share_url" in clean:
+        clean.setdefault("url", clean["share_url"])
+    url = str(clean.get("url") or "").split("?")[0].split("#")[0].strip()
+    platform = str(row.get("platform") or "").lower()
+    if platform not in ("", "ig", "instagram", "tiktok"):
+        raise ValueError("unsupported platform")
+    clip = TIKTOK.fullmatch(url)
+    tiktok = platform == "tiktok" or (not platform and (clip or "create_time" in row or "videoId" in row))
+    if tiktok:
+        if url and not clip:
+            raise ValueError("invalid TikTok URL")
+        ident = str(row.get("id") or row.get("video_id") or row.get("videoId") or (clip and clip[2]) or "")
+        if not re.fullmatch("[1-9][0-9]{0,20}", ident) or (clip and ident != clip[2]):
+            raise ValueError("invalid or conflicting TikTok ID")
+        code = "tiktok:" + ident
+        if clip and not (clean.get("username") or clean.get("handle")):
+            clean["handle"] = clip[1]
+        clean.setdefault("views", clean.get("view_count"))
+        clean.setdefault("comments", clean.get("comment_count"))
+        clean.setdefault("caption", clean.get("video_description") or clean.get("title"))
+        if "timestamp" not in clean and re.fullmatch("[0-9]{1,11}", str(row.get("create_time"))):
+            clean["timestamp"] = utc(int(row["create_time"]))
     post = normalize(clean, 0)
     if not post or not re.fullmatch(HANDLE, post["ownerUsername"]):
         raise ValueError("invalid handle")
-    link = LINK.fullmatch(post["url"])
-    code = row.get("shortCode") or row.get("shortcode") or (link and link[2])
-    if not isinstance(code, str) or not re.fullmatch(CODE, code):
-        raise ValueError("missing or invalid shortcode")
-    if post["url"] and (not link or link[2] != code):
-        raise ValueError("invalid or conflicting Instagram URL")
-    if post["type"] not in ("reel", "reels") and not (
-            post["type"] == "unknown" and link and link[1] != "p"):
-        raise ValueError("not a Reel or video")
+    if tiktok:
+        if clip and clip[1].lower() != post["ownerUsername"]:
+            raise ValueError("conflicting TikTok handle")
+        if post["type"] not in ("reel", "reels", "unknown", "tiktok"):
+            raise ValueError("not a video")
+    else:
+        link = LINK.fullmatch(post["url"])
+        code = row.get("shortCode") or row.get("shortcode") or (link and link[2])
+        if not isinstance(code, str) or not re.fullmatch(CODE, code):
+            raise ValueError("missing or invalid shortcode")
+        if post["url"] and (not link or link[2] != code):
+            raise ValueError("invalid or conflicting Instagram URL")
+        if post["type"] not in ("reel", "reels") and not (
+                post["type"] == "unknown" and link and link[1] != "p"):
+            raise ValueError("not a Reel or video")
     try:
         published = seconds(post["timestamp"])
     except (ValueError, OverflowError, OSError):
@@ -103,12 +139,24 @@ def snapshot(row, observed):
 
 
 def ingest(db, paths, observed=None):
+    return ingest_batches(db, (read_export(path) for path in paths), observed)
+
+
+def ingest_batches(db, batches, observed=None):
     skipped, added = Counter(), 0
-    for path in paths:
-        rows, fetched = read_export(path)
+    for rows, fetched in batches:
+        stamp = fetched if observed is None else observed
         for row in rows:
+            # tiktok_stats exports only counters. Reuse an earlier verified identity.
+            if (isinstance(row, dict) and "videoId" in row and not row.get("timestamp")
+                    and not row.get("create_time") and not row.get("id") and not row.get("video_id")):
+                prior = db.execute("SELECT handle, published FROM snapshots WHERE shortcode=? AND observed<=? "
+                                   "ORDER BY observed DESC LIMIT 1", ("tiktok:" + str(row["videoId"]), stamp)).fetchone()
+                if prior:
+                    row = dict(row, timestamp=utc(prior[1]))
+                    row.setdefault("handle", prior[0])
             try:
-                values = snapshot(row, fetched if observed is None else observed)
+                values = snapshot(row, stamp)
             except ValueError as error:
                 skipped[str(error)] += 1
                 continue
@@ -161,11 +209,13 @@ def library(db, now):
         post = dict(row)
         post["caption"] = post.pop("text") or ""
         post["topics"] = sorted(set(re.findall(r"#(\w+)", post["caption"].casefold())))
-        post["features"] = set(post["topics"]) | {"@" + post["handle"]}
+        post["platform"] = "tiktok" if post["shortcode"].startswith("tiktok:") else "instagram"
+        post["creator"] = (post["platform"], post["handle"])
+        post["features"] = set(post["topics"]) | {post["creator"]}
         yield post
 
 
-def recommend(db, now, metric="views", days=30, top=12, per_handle=2):
+def recommend(db, now, metric="views", days=30, top=12, per_handle=2, keywords=None):
     if not 1 <= top <= 100 or min(days, per_handle) < 1:
         raise ValueError("Choose positive limits and at most 100 results")
     terms = {row[0] for row in db.execute("SELECT term FROM interests")}
@@ -176,7 +226,7 @@ def recommend(db, now, metric="views", days=30, top=12, per_handle=2):
             for key in post["features"]:
                 weights[key] += post["vote"]
         if post[metric] is not None:
-            baselines[post["handle"]].append((post["published"], post[metric]))
+            baselines[post["creator"]].append((post["published"], post[metric]))
 
     candidates = []
     for post in posts:
@@ -184,14 +234,17 @@ def recommend(db, now, metric="views", days=30, top=12, per_handle=2):
         age = (now - post["published"]) / DAY
         if age > days or post["vote"] or not value:
             continue
-        prior = baselines[owner]
+        prior = baselines[post["creator"]]
         end = bisect_left(prior, (post["published"],))
         start = max(end - 30, bisect_left(prior, (post["published"] - 90 * DAY,)))
         sample = [count for _, count in prior[start:end]]
         baseline = median(sample) if sample else None
         ratio = value / baseline if baseline else None
         weak = len(sample) < 3 or ratio is None
-        matches = terms & (post["features"] | set(re.findall(r"\w+", post["caption"].casefold())))
+        words = set(re.findall(r"\w+", post["caption"].casefold())) | {"@" + owner}
+        if keywords and not (keywords & words):
+            continue
+        matches = terms & words
         affinity = sum(weights[key] for key in post["features"])
         # Limit the influence of tiny baselines, repeated votes and hashtag stuffing.
         lift = 1 if weak else min(5, max(.25, ratio)) ** .75
@@ -199,16 +252,21 @@ def recommend(db, now, metric="views", days=30, top=12, per_handle=2):
         score = (1 + math.log1p(value) / 8) * lift * 2 ** (personal - age / 14)
         reasons = [f"{age:.1f} days old", f"{value:,} {metric}"]
         if ratio is not None:
-            reasons.append(f"{ratio:.2f}× median of {len(sample)} earlier Reels")
+            reasons.append(f"{ratio:.2f}× median of {len(sample)} earlier videos")
         if weak:
             reasons.append("Limited baseline, relative lift omitted")
         if matches:
             reasons.append("Matches " + ", ".join(sorted(matches)))
         if affinity:
-            reasons.append("Similar to liked Reels" if affinity > 0 else "Similar to hidden Reels")
+            reasons.append("Similar to liked videos" if affinity > 0 else "Similar to hidden videos")
         code = post["shortcode"]
+        tiktok = post["platform"] == "tiktok"
+        ident = code.split(":")[-1]
+        link = (f"https://www.tiktok.com/@{owner}/video/{ident}" if tiktok else
+                f"https://www.instagram.com/reel/{code}/")
         candidates.append(dict(shortcode=code, handle=owner, caption=post["caption"],
-                               topics=post["topics"], url=f"https://www.instagram.com/reel/{code}/",
+                               platform=post["platform"], type="video" if tiktok else "reel", id=ident,
+                               views=post["views"], likes=post["likes"], topics=post["topics"], url=link,
                                timestamp=utc(post["published"]), observed_utc=utc(post["observed"]),
                                metric=metric, value=value, score=round(score, 6), reasons=reasons,
                                baseline_count=len(sample), handle_median=baseline, low_confidence=weak,
@@ -216,13 +274,40 @@ def recommend(db, now, metric="views", days=30, top=12, per_handle=2):
 
     used, picks = Counter(), []
     for item in sorted(candidates, key=lambda x: (-x["score"], -x["value"], x["shortcode"])):
-        if used[item["handle"]] < per_handle:
-            used[item["handle"]] += 1
+        creator = item["platform"], item["handle"]
+        if used[creator] < per_handle:
+            used[creator] += 1
             picks.append(dict(item, rank=len(picks) + 1))
             if len(picks) == top:
                 break
     return dict(generated_utc=utc(now), metric=metric, days=days, reels=len(posts),
                 interests=sorted(terms), candidates=len(candidates), recommendations=picks)
+
+
+def feed(db, now, niche="all", lang="ru", top=12, metric="views", refresh=None, automatic=False):
+    if (niche not in ("all", *sources.NICHES) or lang not in sources.LANGUAGES
+            or metric not in ("views", "likes", "engagement") or not 1 <= top <= 100):
+        raise ValueError("Выберите нишу, язык, показатель и размер ленты от 1 до 100")
+    keywords = set(sources.NICHES[niche][1].split()) if niche != "all" else set()
+    report = recommend(db, now, metric, top=top, keywords=keywords)
+    interests = set(report["interests"])
+    ideas = []
+    for key, (label, tags, *prompts) in sources.NICHES.items():
+        if niche in ("all", key):
+            for title, prompt in prompts:
+                ideas.append(dict(niche=key, label=label, title=title, prompt=prompt,
+                                  matches=sorted(interests.intersection(tags.split()))))
+    ideas.sort(key=lambda item: -len(item["matches"]))
+    rows, updated, warning = sources.topics(db, now, lang, refresh == "wiki", automatic)
+    public = []
+    for row in rows:
+        words = set(re.findall(r"\w+", row["title"].casefold()))
+        if not keywords or words & keywords:
+            public.append(dict(row, matches=sorted(words & interests)))
+    public.sort(key=lambda item: -len(item["matches"]))
+    return dict(report, niche=niche, niches={key: row[0] for key, row in sources.NICHES.items()},
+                ideas=ideas[:top], public=public[:top], language=lang,
+                wiki_updated=utc(updated) if updated is not None else None, warning=warning)
 
 
 def html_report(report):
@@ -235,7 +320,7 @@ def html_report(report):
             f'<p>{report["reels"]} saved · {report["candidates"]} eligible · '
             f'{report["days"]} days · {report["metric"]}</p><small>{report["generated_utc"]}</small>']
     if not report["recommendations"]:
-        body.append("<p>No matching Reels. Import recent data or change the metric or time window.</p>")
+        body.append("<p>No matching videos. Import recent data or change the metric or time window.</p>")
     for row in report["recommendations"]:
         body.append(f'<article><b>{row["rank"]}. <a rel="noreferrer" href="{escape(row["url"])}">'
                     f'@{escape(row["handle"])} · {escape(row["shortcode"])}</a></b>'
@@ -300,6 +385,20 @@ def main(argv=None):
     rank.add_argument("--per-handle", type=int, default=2)
     rank.add_argument("--out", type=Path)
     rank.add_argument("--html", type=Path)
+    stream = actions.add_parser("feed", allow_abbrev=False)
+    stream.add_argument("--niche", choices=("all", *sources.NICHES), default="all")
+    stream.add_argument("--lang", choices=sources.LANGUAGES, default="ru")
+    stream.add_argument("--top", type=int, default=12)
+    stream.add_argument("--metric", choices=("views", "likes", "engagement"), default="views")
+    stream.add_argument("--out", type=Path)
+    online = stream.add_mutually_exclusive_group()
+    online.add_argument("--refresh", choices=("wiki", "dataset"))
+    online.add_argument("--auto", action="store_true", help="Update Wikimedia on access after six hours")
+    chart = actions.add_parser("youtube", allow_abbrev=False)
+    chart.add_argument("--region", default="US")
+    chart.add_argument("--category", default="0")
+    chart.add_argument("--top", type=int, choices=range(1, 51), default=12)
+    chart.add_argument("--execute", action="store_true")
     fetch = actions.add_parser("refresh", allow_abbrev=False)
     fetch.add_argument("source", choices=("apify", "insights"))
     fetch.add_argument("targets", nargs="+")
@@ -310,11 +409,29 @@ def main(argv=None):
     fetch.add_argument("--save", type=Path)
     args = cli.parse_args(argv)
     try:
+        if args.action == "youtube":
+            data = dict(source="YouTube", region=args.region, category=args.category, preview=not args.execute)
+            if args.execute:
+                data["videos"] = sources.youtube(args.region, args.category, args.top)
+            print(json.dumps(data, ensure_ascii=False))
+            return
         if args.action == "refresh" and not args.execute:
             print(json.dumps(refresh(args)))
             return
         with closing(database(args.db)) as db, db:
-            if args.action == "ingest":
+            if args.action == "feed":
+                if args.out and (args.out.is_symlink() or args.out.exists()):
+                    raise ValueError("Choose a fresh output path")
+                if not 1 <= args.top <= 100:
+                    raise ValueError("Choose 1–100 results")
+                now = datetime.now(timezone.utc).timestamp()
+                loaded = None
+                if args.refresh == "dataset":
+                    loaded = ingest_batches(db, [export_rows(sources.dataset(), now)])
+                result = feed(db, now, args.niche, args.lang, args.top, args.metric, args.refresh, args.auto)
+                if loaded is not None:
+                    result["imported"] = loaded
+            elif args.action == "ingest":
                 result = ingest(db, args.paths, args.observed)
             elif args.action == "refresh":
                 refresh(args)
@@ -335,13 +452,13 @@ def main(argv=None):
                 if args.html:
                     write_new(args.html, html_report(result))
         output = json.dumps(result, indent=2, ensure_ascii=False)
-        if args.action == "recommend" and args.out:
+        if args.action in ("feed", "recommend") and args.out:
             write_new(args.out, output)
         else:
             print(output)
     except subprocess.CalledProcessError:
         cli.error("Refresh failed. Check the original run and export before retrying.")
-    except (OSError, sqlite3.Error, csv.Error, ValueError, OverflowError) as error:
+    except (OSError, sqlite3.Error, csv.Error, ValueError, OverflowError, RecursionError) as error:
         cli.error(str(error))
 
 
