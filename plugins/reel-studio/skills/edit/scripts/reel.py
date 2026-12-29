@@ -273,23 +273,34 @@ def review(args):
     info["analysis"] = notes
     times = {round(min(.25*i, duration*.9), 3) for i in range(17) if .25*i < duration}
     times.update(round(duration*i/13, 3) for i in range(1, 13))
-    times.add(max(0, duration-1/FPS))
     if args.plan:
+        # Rendered plans use a fixed frame clock. Merge samples on that clock
+        # before converting to seconds, including the last frame of the export.
         data = json.loads(local(args.plan).read_text(encoding="utf-8"))
+        last = max(0, round(duration*FPS)-1)
+        indices = {round(t*FPS) for t in times}
+        indices.add(last)
         cursor = 0
         for start, end in data["keep"][:-1]:
             cursor += round(end*FPS)-round(start*FPS)
-            times.update([(cursor-1)/FPS, cursor/FPS, (cursor+1)/FPS])
+            indices.update((cursor-1, cursor, cursor+1))
         for clip in data.get("inserts", []):
             first = round(clip["at"]*FPS)
             after = first + round(clip["duration"]*FPS)
-            times.update(t/FPS for t in (first-1, first, after-1, after))
+            indices.update((first-1, first, after-1, after))
+        times = {max(0, min(index, last))/FPS for index in indices}
+    else:
+        last_time = max(0, duration-1/FPS)
+        times = {min(t, last_time) for t in times} | {last_time}
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     frames = []
-    for i, t in enumerate(sorted(set(math.floor(max(0,min(t,duration-1/FPS))*100000)/100000 for t in times))):
+    for i, t in enumerate(sorted(times)):
         target = out/f"{i:03}.jpg"
-        run(FF + ["-ss", str(t), "-i", str(src), "-frames:v", "1",
+        # FFmpeg seeks to the first frame at or after -ss. Rounding up by
+        # even one microsecond can skip the frame just before a cut.
+        seek = f"{math.floor(t*1_000_000)}us"
+        run(FF + ["-ss", seek, "-i", str(src), "-frames:v", "1",
                   "-vf", "scale=360:-2", "-q:v", "2", str(target)])
         if target.is_file():
             frames.append({"seconds": t, "file": target.name})
