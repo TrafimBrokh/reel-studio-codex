@@ -1,3 +1,4 @@
+import AVFoundation
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -19,11 +20,16 @@ struct ImportMenu: View {
     @ObservedObject var editor: Editor
     @State private var selection = [PhotosPickerItem]()
     @State private var files = false
+    @State private var search = false
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 8) {
             PhotosPicker(selection: $selection, selectionBehavior: .ordered, matching: .videos) {
                 Label("Фото", systemImage: "photo.on.rectangle")
+            }
+            Button("Поиск", systemImage: "magnifyingglass") {
+                editor.player.pause()
+                search = true
             }
             Button("Файлы", systemImage: "folder") { files = true }
         }
@@ -37,6 +43,18 @@ struct ImportMenu: View {
                         throw EditorError("Видео недоступно.")
                     }
                     try await editor.addMovie(movie.url, temporary: true)
+                }
+            }
+        }
+        .sheet(isPresented: $search) {
+            PhotoSearch { url in
+                guard editor.busy == nil else {
+                    try? FileManager.default.removeItem(at: url)
+                    editor.message = "Дождитесь завершения операции и повторите импорт."
+                    return
+                }
+                editor.perform("Импорт из Фото") {
+                    try await editor.addMovie(url, temporary: true)
                 }
             }
         }
