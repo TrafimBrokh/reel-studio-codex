@@ -50,8 +50,9 @@ def _identifiers(values):
 
 
 def issue_ids(data):
-    if (type(data.get("schemaVersion")) is not int or data["schemaVersion"] != 1
-            or not isinstance(data.get("fixes"), list)):
+    if (not isinstance(data, dict) or type(data.get("schemaVersion")) is not int
+            or data["schemaVersion"] != 1 or not isinstance(data.get("fixes"), list)
+            or any(not isinstance(row, dict) or "id" not in row for row in data["fixes"])):
         raise ValueError("Use a supported review_loop verdict")
     return _identifiers([item["id"] for item in data["fixes"]])
 
@@ -62,32 +63,85 @@ def _cut(value):
     return value
 
 
-def _changes(data, previous, resolved):
+def _previous(data, previous):
+    if previous is None or isinstance(previous, dict):
+        return previous
+    folder = Path(previous).expanduser()
+    path = folder / "verdict.json"
+    if path.exists() or path.is_symlink():
+        return load_json(path)
+    if (data["cut"] and (folder / "delivery.json").is_file()
+            and load_json(folder / "delivery.json").get("cut") == data["cut"]):
+        data["warnings"].append("Previous delivery has no issue history.")
+        return None
+    raise ValueError("Choose a previous folder with verdict.json")
+
+
+def _plans(values):
+    if (not isinstance(values, list) or not 1 <= len(values) <= 5
+            or any(not isinstance(v, str) or not re.fullmatch("[0-9a-f]{20}", v) for v in values)
+            or len(set(values)) != len(values)):
+        raise ValueError("Use one to five distinct verification plan IDs")
+    return list(values)
+
+
+def _prior_issues(old):
+    active = issue_ids(old)
+    changes = old.get("changes")
+    if not isinstance(changes, dict) or "unconfirmed" not in changes:
+        raise ValueError("Missing previous issue history")
+    pending = _identifiers(changes["unconfirmed"])
+    human = _identifiers(changes.get("resolved", []))
+    measured = _identifiers(changes.get("verified", []))
+    # Older verdicts only recorded resolutions from their most recent pass.
+    closed = _identifiers(changes["closed"]) if "closed" in changes else human | measured
+    if (active & pending or (active | pending) & closed or human & measured
+            or (human | measured) - closed):
+        raise ValueError("Inconsistent prior issue history")
+    seen = set()
+    for key in ("new", "open", "reopened"):
+        ids = _identifiers(changes.get(key, []))
+        if ids & seen or ids - active:
+            raise ValueError("Inconsistent prior findings")
+        seen.update(ids)
+    return active | pending, closed
+
+
+def _changes(data, previous, resolved, verified=(), verification_history=None):
     current = issue_ids(data)
-    prior = set()
-    if previous is not None:
-        folder = Path(previous).expanduser()
-        path = folder / "verdict.json"
-        if path.exists() or path.is_symlink():
-            old = load_json(path)
-            data["cut"] = data["cut"] or _cut(old.get("cut"))
-            if old.get("cut") is not None and old["cut"] != data["cut"]:
-                raise ValueError("Use a previous verdict from the same cut")
-            prior = issue_ids(old) | _identifiers(old["changes"]["unconfirmed"])
-        elif (data["cut"] and (folder / "delivery.json").is_file()
-              and load_json(folder / "delivery.json").get("cut") == data["cut"]):
-            data["warnings"].append("Previous delivery has no issue history.")
-        else:
-            raise ValueError("Choose a previous folder with verdict.json")
-    confirmed = _identifiers(resolved)
-    if confirmed - (prior - current):
+    prior, closed, history = set(), set(), []
+    old = _previous(data, previous)
+    if old is not None:
+        prior, closed = _prior_issues(old)
+        cut = _cut(old.get("cut"))
+        data["cut"] = data["cut"] or cut
+        if cut is not None and cut != data["cut"]:
+            raise ValueError("Use a previous verdict from the same cut")
+        if "verificationHistory" in old:
+            history = _plans(old["verificationHistory"])
+    if verification_history is not None:
+        plans = _plans(verification_history)
+        if plans[:len(history)] != history:
+            raise ValueError("Keep all previous verification plans in order")
+        history = plans
+    if history:
+        data["verificationHistory"] = history
+
+    confirmed, measured = _identifiers(resolved), _identifiers(verified)
+    if confirmed & measured:
+        raise ValueError("Keep human and measured resolutions separate")
+    if (confirmed | measured) - (prior - current):
         raise ValueError("Only confirm prior issues that are absent from this review")
+    if measured and measured - {f["id"] for f in old["fixes"] if f.get("source") == "quality"}:
+        raise ValueError("Only active technical findings can receive measured verification")
     # A missing detector, moved timestamp or changed note is not proof of a fix.
-    pending = prior - current - confirmed
+    pending = prior - current - confirmed - measured
     if pending and data["verdict"] == "ready":
         data["verdict"] = "incomplete"
-    return dict(new=sorted(current - prior), open=sorted(current & prior),
-                unconfirmed=sorted(pending), resolved=sorted(confirmed))
+    return dict(new=sorted(current - prior - closed), open=sorted(current & prior),
+                reopened=sorted(current & closed), unconfirmed=sorted(pending),
+                resolved=sorted(confirmed), verified=sorted(measured),
+                closed=sorted((closed - current) | confirmed | measured))
 
 
 def _literal(value):
@@ -118,19 +172,24 @@ def _markdown(data):
         lines += [f"{i}. {stamp} · {status} · {fix['priority']} · {fix['source']} · `{fix['id']}`",
                   f"   {_literal(fix['issue'])} → {_literal(fix['action'])}", ""]
     lines += ["", "## Revision history", ""]
+    if data["changes"]["resolved"] or data["changes"]["verified"]:
+        lines += ["Resolved findings have human confirmation. Verified findings have measured evidence.", ""]
     for state, ids in data["changes"].items():
         lines.append(f"- {state} · " + (", ".join(ids) or "—"))
+    if "verificationHistory" in data:
+        lines += ["", "Verification plans in order · " + " → ".join(data["verificationHistory"])]
     if data["warnings"]:
         lines += ["", "## Review limits", ""] + ["- " + _literal(w) for w in data["warnings"]]
     return "\n".join(lines) + "\n"
 
 
-def record(report, out, *, manual=None, previous=None, cut=None, resolved=()):
-    """Add a verdict to an existing private delivery. A prior finding needs explicit sign-off."""
+def record(report, out, *, manual=None, previous=None, cut=None, resolved=(), verified=(),
+           verification_history=None):
+    """Record human resolutions separately from IDs proven by the recut verifier."""
     data = review_rubric.synthesize(report, manual)
     data["cut"] = _cut(cut)
     data["export"] = {k: report["quality"].get(k) for k in ("width", "height", "fps")}
-    data["changes"] = _changes(data, previous, resolved)
+    data["changes"] = _changes(data, previous, resolved, verified, verification_history)
     body = _markdown(data)
     out = Path(out)
     for path in (out / "verdict.md", out / "verdict.json"):
