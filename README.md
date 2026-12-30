@@ -33,7 +33,7 @@ The interface is in Russian. Drop files into **Медиа** (Media), drag them o
 
 ## Install the Codex plugin
 
-Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the plugin with all eleven skills.
+Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the plugin with all fourteen skills.
 
 ```sh
 codex plugin marketplace add "$PWD"
@@ -48,9 +48,17 @@ Open a new Codex thread in your footage folder. Make sure the Python interpreter
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
 
-## Reel Studio 8.0 · From first line to delivery
+## Reel Studio 9.0 · A library for your next episode
 
-Ask [Producer](plugins/reel-studio/skills/producer/SKILL.md) to handle a short, or call [one of eleven skills](docs/production.md) at the point where you need it.
+Use [Library](plugins/reel-studio/skills/edit/references/production_library.md) to create a private channel. Index selected original clips, save observations with sources and compare your posts at the same age. A new episode retrieves related scripts, visual evidence, previous fixes and approved preferences. The [255 bilingual examples](plugins/reel-studio/skills/edit/references/hook-examples.md) are original writing prompts. Performance comparisons use your own measurements.
+
+> $reel-studio:library Set up a local channel with project roles. Use my authorised post export and the silent originals I selected. Save the findings, show which shots prove each line and use them in the next brief.
+
+The four optional [project roles](plugins/reel-studio/skills/edit/references/channel_workspace.md) handle production, research, cataloguing and review during Codex sessions. Nothing watches your folders in the background. The library stays local. Review the story cut before adding graphics and check the exported result before sharing it.
+
+## From first line to delivery
+
+Ask [Producer](plugins/reel-studio/skills/producer/SKILL.md) to handle a short, or call [one of fourteen skills](docs/production.md) at the point where you need it.
 
 > $reel-studio:producer Make a 30-second pour-over tutorial from my takes. Show me the story cut first. After approval, time the diagram to my explanation, inspect the rendered video, and prepare three covers and publication drafts. Keep everything local.
 
