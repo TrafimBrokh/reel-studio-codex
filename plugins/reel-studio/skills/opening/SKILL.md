@@ -24,6 +24,10 @@ When the creator requests a talking-head check, use the [local face and pacing g
 
 Report visibility and pace separately. Keep ambiguous detections and unavailable checks labelled `unknown`. Confirm each proposed change in playback, including any deliberate pause or insert. Skip the detector for a product-only opening.
 
+## Test a different opening
+
+For a rewrite, use the [bilingual example bank](../edit/references/hook-examples.md) to find a contrasting approach. Try `--max-seconds 1.7` for a short alternative. Time the actual read against the first visible clue. Check [comparable channel results](../edit/references/creator_results.md) only when available and authorised. Give the editor the chosen line, first image, proof time and one metric to test.
+
 ## Give the editor a decision
 
 1. Watch muted. Describe what the first frame communicates and what becomes clear by three seconds. Check whether text competes with the subject at phone size.

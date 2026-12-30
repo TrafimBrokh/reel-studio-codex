@@ -7,6 +7,8 @@ description: "Check approved feedback by production stage, audit saved preferenc
 
 Use only the channel the creator names. If none is specified, ask before reading or saving. For style measured from accepted timelines, use [channel profiles](../edit/references/profiles.md). Leave Codex memory untouched.
 
+For a past experiment, shot or review, consult the authorised [channel notebook](../edit/references/creator_library.md). An entry describes what happened on a particular film. Apply a lasting editing preference only through the approved rule workflow below. If a creator asks to remove both a rule and a note, identify each record and verify each removal separately.
+
 ## Check the current brief
 
 Set `SKILL_DIR` to the absolute path of the sibling `../edit` directory relative to this file. Run [director_memory.py](../edit/scripts/director_memory.py) locally. Replace the example channel with the chosen name.

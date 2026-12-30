@@ -65,3 +65,5 @@ Open `work/layers-preview/index.html`. Use a fresh destination and drop `--html-
 Return the requested movie, `index.html` and editable source (`card.json` for a preset or `animation.json` with its local assets for a composition). Include the derived project and placement if attached. Keep linked media in place.
 
 Record the line, time range, evidence for any values, reason for the graphic, renderer, paths and visual checks in the private project notes. For `compose`, use the generated `animation.md` as a starting point. For a future episode reuse the layout and palette, then verify the new claims and retime the cues.
+
+Give the editor the exact interval on the edited clock for [caption placement](../edit/references/short-captions.md). Mark whether the captions should move above the insert or clear it. For requested reuse, pass the librarian an [animation note](../edit/references/creator_library.md) describing the layout, cue word, duration and what must be verified next time. Keep actual media and editable files in the episode.
