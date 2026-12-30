@@ -31,14 +31,18 @@ def check_manifest():
     prompts = interface["defaultPrompt"]
     require(isinstance(prompts, list) and prompts and all(isinstance(s, str) and s.strip() for s in prompts),
             "Expected non-empty default prompts")
-    for name in ("edit", "producer"):
+    skills = ("edit", "producer", "competitors", "screenplay", "sourcing", "motion-graphics", "opening",
+              "film-review", "editor-memory", "covers", "publish-kit")
+    for name in skills:
         skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         header = re.match(r"^---\n(.+?)\n---\n", skill, re.S)
         require(header and re.search(rf"^name: +{name} *$", header[1], re.M)
                 and re.search(r"^description: +\S", header[1], re.M), f"Invalid {name} skill header")
-    for entry in ("studio", "producer", "hyperframes", "gemini_review", "producer_frames", "film_review"):
+    for entry in ("studio", "producer", "hyperframes", "gemini_review", "producer_frames", "film_review",
+                  "competitors", "screenplay", "scenes", "opening_review", "director_memory",
+                  "covers", "publish_kit", "review_script"):
         require((SKILL / "scripts" / f"{entry}.py").is_file(), f"Missing {entry} entry point")
-    print("Validated Reel Studio", plugin["version"])
+    print("Validated Reel Studio", plugin["version"], "with", len(skills), "skills")
 
 
 def check_links():

@@ -1,6 +1,6 @@
 ---
 name: edit
-description: "Edit videos in Reel Studio for Codex on macOS. Use for Reels, Shorts, TikToks, prompt-based cuts, reference matching, shot search, B-roll, dialogue highlights, clip variations, voice commands, mobile handoff, multicam, project sync, scheduled exports, motion, masks, tracking, captions, sound, timeline edits, video export, visual quality checks, automatic title repair, director notes, audience retention analysis, content planning and approved publishing. Для монтажа видео по описанию или референсам, отбора дублей, перебивок, озвучки, субтитров, голосовых правок, монтажа с нескольких камер, переноса проектов с телефона, экспорта, проверки кадров, анализа удержания и исправления титров."
+description: "Edit recordings and timelines in Reel Studio for Codex on macOS. Use for dialogue cuts, B-roll, captions, voiceover, multicam, masks, motion tracking, sound, mobile handoff, export, repair, audience analytics and approved publishing. Для монтажа видео по описанию, отбора дублей, субтитров, озвучки, голосовых правок, экспорта и исправления титров. For complete productions use producer."
 ---
 
 # Reel Studio
@@ -11,7 +11,19 @@ Keep original recordings. Create a fresh directory for each export, normally und
 
 ## Produce a complete short
 
-For an end-to-end Reel, Short or TikTok, follow [Producer](../producer/SKILL.md) and its [draft and finish commands](references/producer.md). Start with the brand, script and clean story cut. Confirm that version with the creator or use delegated editorial judgment. Add cutaways and [HyperFrames cards](references/hyperframes.md) where they clarify the story. Review the rendered film and revise it before delivery. Use the individual tools below for narrower requests.
+For an end-to-end Reel, Short or TikTok, follow [Producer](../producer/SKILL.md) and its [draft and finish commands](references/producer.md). Start with the brand, script and clean story cut. Confirm that version with the creator or use delegated editorial judgment. Add cutaways and [HyperFrames cards](references/hyperframes.md) where they clarify the story. Review the rendered film and revise it before delivery. For a single stage use the focused guide directly.
+
+| Task | Skill |
+| --- | --- |
+| Find outliers and test patterns | [competitors](../competitors/SKILL.md) |
+| Write the five openings and shooting plan | [screenplay](../screenplay/SKILL.md) |
+| Find and credit a shot | [sourcing](../sourcing/SKILL.md) |
+| Add a timed visual explanation | [motion-graphics](../motion-graphics/SKILL.md) |
+| Check the first eight seconds | [opening](../opening/SKILL.md) |
+| Critique the complete export | [film-review](../film-review/SKILL.md) |
+| Recall or revise channel preferences | [editor-memory](../editor-memory/SKILL.md) |
+| Design and compare cover crops | [covers](../covers/SKILL.md) |
+| Prepare captions, tags and calendar drafts | [publish-kit](../publish-kit/SKILL.md) |
 
 ## Choose a workflow
 
