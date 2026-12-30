@@ -1,0 +1,89 @@
+"""Portable checks. Read only repository sources, without importing plugin code."""
+import ast
+import json
+from pathlib import Path
+import re
+import subprocess
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "plugins/reel-studio"
+SKILL = PLUGIN / "skills/edit"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def check_manifest():
+    catalog = json.loads((ROOT / ".agents/plugins/marketplace.json").read_text(encoding="utf-8"))
+    plugin = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
+    matches = [p for p in catalog["plugins"] if p["name"] == "reel-studio"]
+    require(len(matches) == 1 and plugin["name"] == "reel-studio", "Plugin identity mismatch")
+    source = matches[0]["source"]
+    require(source["source"] == "local" and (ROOT / source["path"]).resolve() == PLUGIN,
+            "Marketplace source must point to the local plugin")
+    require(re.fullmatch(r"\d+\.\d+\.\d+", plugin["version"]), "Expected a numeric plugin version")
+    interface = plugin["extensions"]["com.openai"]["interface"]
+    for field in ("displayName", "shortDescription", "longDescription"):
+        require(isinstance(interface[field], str) and interface[field].strip(), f"Missing {field}")
+    prompts = interface["defaultPrompt"]
+    require(isinstance(prompts, list) and prompts and all(isinstance(s, str) and s.strip() for s in prompts),
+            "Expected non-empty default prompts")
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    header = re.match(r"^---\n(.+?)\n---\n", skill, re.S)
+    require(header and re.search(r"^name: +edit *$", header[1], re.M)
+            and re.search(r"^description: +\S", header[1], re.M), "Invalid edit skill header")
+    require((SKILL / "scripts/studio.py").is_file(), "Missing editor entry point")
+    print("Validated Reel Studio", plugin["version"])
+
+
+def check_links():
+    count = guides = 0
+    docs = [ROOT / "README.md", ROOT / "README.ru.md", SKILL / "SKILL.md",
+            *sorted((SKILL / "references").glob("*.md")), *sorted((ROOT / "docs").glob("*.md"))]
+    for document in docs:
+        body = document.read_text(encoding="utf-8")
+        for raw in re.findall(r"\]\(([^ )\n]+)\)", body):
+            link = urlsplit(raw)
+            if link.scheme or link.netloc or not link.path:
+                continue
+            path = (document.parent / unquote(link.path)).resolve()
+            require(ROOT in path.parents and path.exists(), f"{document.relative_to(ROOT)} links to missing {raw}")
+            count += 1
+            if document == SKILL / "SKILL.md" and path.parent == SKILL / "references":
+                guides += 1
+    require(guides > 0, "The skill has no local guide links")
+    print(f"Checked {count} local Markdown links, including {guides} skill references")
+
+
+def check_sources():
+    total = 0
+    for folder in (".agents", "demo", "mobile", "plugins", "site", "tests"):
+        for path in sorted((ROOT / folder).rglob("*")):
+            if "node_modules" in path.parts or not path.is_file():
+                continue
+            if path.suffix == ".py":
+                source = path.read_bytes()
+                ast.parse(source, str(path), feature_version=9)
+                compile(source, str(path), "exec")
+            elif path.suffix in {".js", ".cjs", ".mjs"}:
+                subprocess.run(["node", "--check", str(path)], check=True)
+            elif path.suffix in {".json", ".webmanifest"}:
+                json.loads(path.read_text(encoding="utf-8"))
+            elif path.suffix == ".sh":
+                subprocess.run(["sh", "-n", str(path)], check=True)
+            else:
+                continue
+            total += 1
+    launcher = ROOT / "Reel-Studio.command"
+    require(launcher.stat().st_mode & 0o111, "Reel-Studio.command must be executable")
+    subprocess.run(["sh", "-n", str(launcher)], check=True)
+    print(f"Checked {total} source files and the macOS launcher")
+
+
+if __name__ == "__main__":
+    check_manifest()
+    check_links()
+    check_sources()
