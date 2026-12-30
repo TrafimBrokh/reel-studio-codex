@@ -53,6 +53,8 @@ def render(data):
             lines.extend(["    " + line for line in str(row).splitlines()] + [""])
     section("Brief", [data[k] for k in ("channel", "episode", "topic", "platform", "language")])
     section("Channel profile", [data["brand"]])
+    if data.get("musicRequest"):
+        section("Requested soundtrack", [lib.encode(data["musicRequest"])])
     section("Prior work by source", [
         f"{r['kind']}  {r['id']}  {r['episode']}  {r['origin']}\n{r['title']}\n{r['excerpt']}"
         for r in data["notes"]])
@@ -88,13 +90,20 @@ def start(args):
                 feedback=director_memory.checklist(channel, m / "feedback", include_notes=True),
                 footage=clips(m / "assets", "video", query), studies=clips(m / "assets", "reference", query),
                 tracks=[])
-    ep.mkdir(mode=0o700)
     tracks = m / "assets/music/index/music-library.json"
+    moods = [lib.clean(m, 96) for m in args.mood]
+    if args.energy is not None and not 0 <= args.energy <= 1:
+        raise ValueError("Use --energy between 0 and 1")
+    if tracks.parent.is_symlink() or tracks.is_symlink():
+        raise ValueError("Check local music catalogue path")
+    if moods or args.energy is not None:
+        if not tracks.is_file():
+            raise ValueError("Index authorized recordings in marketing/assets/music/index first")
+        data["musicRequest"] = dict(moods=moods, energy=args.energy)
+    ep.mkdir(mode=0o700)
     try:
-        if tracks.parent.is_symlink() or tracks.is_symlink():
-            raise ValueError("Check local music catalogue path")
         if tracks.exists():
-            picks = music_library.suggest(tracks, topic, ep / "music", limit=5)
+            picks = music_library.suggest(tracks, topic, ep / "music", moods=moods, energy=args.energy, limit=5)
             data["tracks"] = json.loads(picks.read_text(encoding="utf-8"))["matches"]
         (ep / "research").mkdir(mode=0o700)
         ws.write(ep / "context.md", render(data))
@@ -162,6 +171,8 @@ def cli(argv=None):
     prep.add_argument("--language", choices=("ru", "en"), default="en")
     prep.add_argument("--metric", choices=("views", "retention3"), default="views")
     prep.add_argument("--snapshot")
+    prep.add_argument("--mood", action="append", default=[], help="Local music mood. Repeat as needed.")
+    prep.add_argument("--energy", type=float, help="Local music energy between 0 and 1")
     prep.set_defaults(handler=start)
     save = actions.add_parser("archive", parents=[common], allow_abbrev=False)
     save.add_argument("--include", nargs="+", choices=tuple(FILES), required=True)
