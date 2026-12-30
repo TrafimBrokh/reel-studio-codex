@@ -68,6 +68,8 @@ python3 -B "$S/line_motion.py" --words words.json --line 'Record edit publish' \
 
 ## Render and review
 
+A reserved Producer track named `Graphics` can receive an insert under short captions when the interval is free. An existing lock, conflicting layer or other track setting still blocks the insert. At the end of the edit, the last reveal may use a 0.50 second hold instead of 0.55 seconds if all selected speech still fits. The comparison and progress labels omit trailing punctuation. `line.json` retains the original words.
+
 Omit `--html-only` for the [native HyperFrames renderer](hyperframes.md). A preview has no movie and cannot attach to a project. With `--offline`, Pillow and FFmpeg render the insert locally. Identify the renderer used. For right-to-left text, offline rendering needs Pillow with RAQM. Standalone renders default to 1080 × 1920 at 30 fps. This example uses a 720 × 1280 canvas and contrasting hex colours. Keep the contrast between `--accent` and `--background` at least 3:1.
 
 ```sh

@@ -248,7 +248,13 @@ def attach(source, data, project, out, at, duration):
     if at + duration > max(c["at"]+c["duration"] for c in clips) + 1e-8:
         raise ValueError("Choose an insert that fits inside the existing edit")
     # Do not edit track settings, replace footage, or cover timed dialogue captions.
-    protected = {int(i) for i in project.get("trackSettings", {})}
+    # Producer reserves track 3 for inserts, with only a descriptive name.
+    # Check the raw row too. Mixer validation drops editor-only locks and guards.
+    raw = data.get("trackSettings", {})
+    states = project.get("trackSettings", {})
+    protected = {int(i) for i in (*raw, *states)}
+    if raw.get("3") == states.get("3") == {"name": "Graphics"}:
+        protected.discard(3)
     protected.update(int(i) for i in data.get("lockedTracks", []))
     # A previous silent insert can share its lane outside its own time window.
     occupied = protected | {c["track"] for c in clips if not (

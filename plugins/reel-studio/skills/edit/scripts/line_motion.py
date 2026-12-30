@@ -98,9 +98,11 @@ def build(args):
     if not low <= len(args.beat) <= high:
         raise ValueError(f"Use {low} to {high} --beat arguments for {args.mode}")
     palette = _palette(args.background, args.accent)
-    fps = hyperframes._edit(args.project)[2]["fps"] if args.project else (args.fps or 30)
+    project = hyperframes._edit(args.project)[2] if args.project else None
+    fps = project["fps"] if project else (args.fps or 30)
+    end_limit = max(c["at"] + c["duration"] for c in project["clips"]) if project else None
     line = select(args.words, args.line, args.occurrence, args.beat, fps,
-                  numeric=args.mode in ("compare", "progress"))
+                  numeric=args.mode in ("compare", "progress"), end_limit=end_limit)
     line.update(mode=args.mode, fps=fps, width=args.width, colors=palette)
     if args.occurrence is not None:
         line["occurrence"] = args.occurrence

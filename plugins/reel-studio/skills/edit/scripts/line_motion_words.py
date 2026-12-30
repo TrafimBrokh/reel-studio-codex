@@ -88,7 +88,7 @@ def _find(rows, phrase, occurrence, field):
     return selected
 
 
-def select(words, line, occurrence, beats, fps, *, numeric=False):
+def select(words, line, occurrence, beats, fps, *, numeric=False, end_limit=None):
     """Resolve a line and its ordered beats on the edited recording's frame clock."""
     if type(fps) is not int or fps not in FRAME_RATES:
         raise ValueError(f"Choose fps from {FRAME_RATES}")
@@ -99,8 +99,17 @@ def select(words, line, occurrence, beats, fps, *, numeric=False):
     rows = _find(_words(words), _text(line, 300, "line"), occurrence, "line")
     original = _text(" ".join(row.text for row in rows), 300, "matched line")
     placement = round(frames(rows[0].start, fps) * fps)
-    stop = max(max(row.end for row in rows), rows[-1].start + .55)
+    spoken_end = max(row.end for row in rows)
+    stop = max(spoken_end, rows[-1].start + .55)
     length = max(fps, ceil(stop * fps - 1e-9) - placement)
+    if end_limit is not None:
+        # Only the extra hold may be shortened at the end of the edit. Keep
+        # the whole spoken line and the compositor's half-second final reveal.
+        available = round(end_limit * fps) - placement
+        final_cue = round(frames(rows[-1].start, fps) * fps) - placement
+        if spoken_end > end_limit + 1e-8 or available < max(fps, final_cue + ceil(.5 * fps)):
+            raise ValueError("Choose a line that fits inside the existing edit with a final half-second hold")
+        length = min(length, available)
     if length > 10 * fps:
         raise ValueError("Choose a shorter line. The animation needs to fit within 10 seconds")
 
