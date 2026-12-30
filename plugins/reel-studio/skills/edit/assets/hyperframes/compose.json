@@ -1,0 +1,17 @@
+{
+  "line": "Use one part coffee to sixteen parts water.",
+  "why": "Reveal each side of the recipe when the narrator names it.",
+  "duration": 3,
+  "background": "#122822",
+  "layers": [
+    {"kind":"text", "box":[100,330,880,96], "text":"BREW RATIO", "size":56, "color":"#9FCBB7", "motion":"cut", "cue":0},
+    {"kind":"bar", "box":[106,476,868,5], "color":"#467466", "motion":"wipe", "cue":0},
+    {"kind":"text", "box":[130,610,320,286], "text":"1", "size":238, "color":"#FBD496", "motion":"rise", "cue":0.2},
+    {"kind":"text", "box":[130,944,320,102], "text":"Coffee", "size":62, "color":"#F9F6EE", "motion":"fade", "cue":0.7},
+    {"kind":"text", "box":[480,610,120,286], "text":":", "size":184, "color":"#629985", "motion":"fade", "cue":1.1},
+    {"kind":"text", "box":[630,610,320,286], "text":"16", "size":238, "color":"#9FDCD2", "motion":"rise", "cue":1.4},
+    {"kind":"text", "box":[630,944,320,102], "text":"Water", "size":62, "color":"#F9F6EE", "motion":"fade", "cue":2.1},
+    {"kind":"bar", "box":[106,1160,48,30], "color":"#FBD496", "motion":"wipe", "cue":0.2},
+    {"kind":"bar", "box":[166,1160,768,30], "color":"#9FDCD2", "motion":"wipe", "cue":1.4}
+  ]
+}
