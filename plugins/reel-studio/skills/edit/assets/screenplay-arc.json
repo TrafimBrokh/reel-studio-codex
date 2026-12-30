@@ -1,0 +1,106 @@
+{
+  "title": "Filming framed art through glass",
+  "language": "en",
+  "seconds": 18,
+  "wpm": 150,
+  "brand": "A printmaker talking to a friend at the workbench. Use plain words and let the picture answer the question.",
+  "audience": "Artists filming their own framed prints with a phone and a desk lamp",
+  "goal": "Test whether sliding the lamp sideways clears the reflection from a tiny ink star without moving the phone.",
+  "bucket": "Studio lighting experiments",
+  "keyword": "filming framed art",
+  "facts": [
+    "Planned setup check. Record a side view that shows the lamp, the upright framed print and the phone on its marked tripod position.",
+    "Planned movement check. Record the lamp slide and the phone view together. Compare the reflection against the stationary ink lines throughout the move.",
+    "Planned result check. Inspect both ends of the same take at phone size. Use the reveal only if the star becomes visible. Check the signature and all four corners for displaced glare."
+  ],
+  "setup": [
+    "Use your own drawing with a small ink star just above a chimney and a signature in the lower corner. Stand the glazed frame securely on a clear desk.",
+    "Mount the phone vertically facing the glass. Mark the tripod feet and the starting lamp position. Lock focus and exposure on the print.",
+    "Find a starting angle where the lamp reflection crosses the star. Leave enough desk space to slide the lamp sideways without touching the frame.",
+    "Record the full move at normal speed with two extra seconds at each end. Use a second camera for the side view. Keep the same crop and grade for every comparison.",
+    "Review the take before choosing the opening. If the star stays hidden, use the test opening, keep the actual result and replace the reveal with a description of what remained hidden.",
+    "If the reflection covers the signature, show that corner and say so in the close. Keep all labels clear of the drawing and the reflection."
+  ],
+  "pick": 1,
+  "hooks": [
+    {
+      "angle": "A glimpse of the change",
+      "archetype": "visible-delta",
+      "spoken": "Watch the star as the lamp slides.",
+      "visual": "Open tight on the reflection moving off the star. Cut back to the starting position with the roofline exactly aligned.",
+      "super": "Filming framed art",
+      "emotion": "Surprise at the tiny reveal",
+      "reason": "The fixed roofline gives the eye a reference for the moving patch of light, even with the sound off.",
+      "proof_beat": 2
+    },
+    {
+      "angle": "Choose what moves",
+      "archetype": "prediction-pause",
+      "spoken": "Would you move the phone or the lamp?",
+      "visual": "Freeze the side view with the phone on the left and lamp on the right. Label both and pause for a choice before the hand enters.",
+      "super": "A · Phone / B · Lamp",
+      "emotion": "Playful indecision",
+      "reason": "Both objects fit in one shot. The hand reaching for the lamp answers which option this demonstration will test.",
+      "proof_beat": 1
+    },
+    {
+      "angle": "An uninterrupted test",
+      "archetype": "one-take-test",
+      "spoken": "Can one slide uncover the whole star?",
+      "visual": "Show the starting phone view beside a small live side view. Indicate the star's location above the roof with a fingertip outside the glass.",
+      "super": "One slide · every point visible?",
+      "emotion": "Scepticism about the simple fix",
+      "reason": "A single continuous move and a visible finish condition leave room for a partial result.",
+      "proof_beat": 3
+    },
+    {
+      "angle": "A detail above the roof",
+      "archetype": "quiet-detail",
+      "spoken": "Look just above the chimney.",
+      "visual": "Show the whole drawing. Rest a fingertip just below the chimney, then withdraw it before the lamp moves.",
+      "super": "Just above the chimney",
+      "emotion": "Quiet curiosity",
+      "reason": "The chimney anchors a small search. Holding on the same spot lets the viewer find the ink star unaided.",
+      "proof_beat": 3
+    },
+    {
+      "angle": "The reflection in the way",
+      "archetype": "familiar-friction",
+      "spoken": "Does glare hide your best detail too?",
+      "visual": "Start over the artist's shoulder. Fill the phone preview with the bright patch obscuring the ink above the chimney.",
+      "super": "Glare on the glass",
+      "emotion": "Recognition of a frustrating shot",
+      "reason": "The preview shows the obstacle in the same place an artist would notice it while setting up a phone.",
+      "proof_beat": 2
+    }
+  ],
+  "beats": [
+    {
+      "spoken": "The phone stays here.",
+      "visual": "Show the marked tripod feet, print and lamp from the side. Point to the phone, then grasp the lamp base. Keep this side view as a small inset for the move.",
+      "super": "Phone stays put",
+      "emotion": "Relief at a manageable first step",
+      "fact": 1
+    },
+    {
+      "spoken": "Slide the lamp sideways. Follow that bright patch.",
+      "visual": "Fill the screen with the locked phone view. Keep the inset clear of the star. Show the entire slide in sync as the reflection travels across the glass.",
+      "super": "Slide the lamp sideways",
+      "emotion": "Anticipation as the light moves",
+      "fact": 2
+    },
+    {
+      "spoken": "There's the little ink star.",
+      "visual": "Continue the same take without a cut. Let the lamp settle and hold the star above the chimney long enough to inspect every point.",
+      "super": "Above the chimney",
+      "emotion": "Delight at finding the star",
+      "fact": 3
+    },
+    {
+      "spoken": "Check the corners too.",
+      "visual": "Replay the starting and ending frames at matching scale. Keep the entire print visible and linger on the signed corner.",
+      "super": "Where did the glare go?",
+      "emotion": "Confidence to check the whole print"
+    }
+  ]
+}
