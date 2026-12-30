@@ -92,7 +92,7 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
         optional("vision", critique, "Нет разбора от модели. Проверьте локальный сервер Ollama и поддержку изображений.")
     if gemini:
         # Consent covers only this render, never a repair copy or a retry.
-        optional("gemini", whole_film, "Gemini не вернул разбор. Проверьте GEMINI_API_KEY, доступ к модели "
+        optional("gemini", whole_film, "Gemini не вернул разбор. Проверьте ключ Gemini, доступ к модели "
                  "и формат MP4. Если началась загрузка, проверьте удаление файла в Google.")
         verdict = report["gemini"]
         if verdict and not verdict.get("deleted"):

@@ -152,7 +152,7 @@
         <label><input type="checkbox" class="fr-vision" ${state.model?"":"disabled"}> Разобрать кадры в локальной модели Ollama</label>
         ${note(state.model?"Модель получит выборку кадров для рекомендаций.":"Чтобы включить Ollama, задайте REEL_REVIEW_MODEL перед запуском.")}
         <label><input type="checkbox" class="fr-gemini" autocomplete="off" ${state.geminiReady?"":"disabled"}> Разобрать весь ролик в Google Gemini</label>
-        ${note(state.geminiReady?"После подтверждения редактор отправит в Google новый полный MP4 со звуком. Возможна плата за API.":"Для облачного разбора задайте GEMINI_API_KEY перед запуском. Пока видео остаётся на Mac.")}
+        ${note(state.geminiReady?"После подтверждения редактор отправит в Google новый полный MP4 со звуком. Возможна плата за API.":"Откройте Connect-Gemini.command для подключения через Связку ключей или задайте GEMINI_API_KEY перед запуском. Пока видео остаётся на Mac.")}
         <label>Удержание аудитории · CSV до 2 МиБ, необязательно<input class="fr-file" type="file" accept=".csv,text/csv"></label>
       </div>
       <div role="alert"></div><div class="tool-actions"><button class="primary fr-start">Проверить ролик</button></div>`;

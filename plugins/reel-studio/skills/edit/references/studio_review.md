@@ -15,7 +15,7 @@ The editor defaults to a [contact sheet and viewing checklist](producer_frames.m
 
 ## Optional full-video review with Google Gemini
 
-1. Provide `GEMINI_API_KEY` through the local server environment before launching Studio. Keep the key out of the project, chat and browser. The option remains off by default, even with a configured key.
+1. Run [the Keychain setup](gemini_review.md) on your Mac or provide `GEMINI_API_KEY` through the local server environment before launching Studio. Keep the key out of the project, chat and browser. The option remains off by default, even with a configured key.
 2. Select **Разобрать весь ролик в Google Gemini**, then **Продолжить с Gemini…**. Check the project and duration in the confirmation. Approving sends a fresh full MP4 of the current timeline to Google, including all visible text and the entire mixed audio track if present. API charges may apply. The selected CSV, project JSON and repaired video stay local.
 3. Each confirmation applies to one edit and expires after two minutes if unused. Cancel to return to the local options. Once started, closing the dialog does not stop the job. See [Gemini review](gemini_review.md) for upload limits and the attempt to delete the remote file. Check any deletion warnings.
 4. Open **Gemini** in the results. Click a recommendation to seek the original cut. Verify the observation before making manual changes. Only the local deterministic repair engine can propose changes for **Применить к монтажу**. A failed model call triggers a local frame map when possible. Reviewing a later version requires fresh consent.
