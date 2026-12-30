@@ -269,6 +269,8 @@ def build(args, *, reserve_graphics=False):
     layout, fields = requests(args.brief, args.topic, args.end_with, args.exclude)
     edit = director.parse(layout, len(files))
     director.check(edit, len(files))
+    channel = getattr(args, "channel", None)
+    memory_library = getattr(args, "memory_library", None)
     report = dict(sources=[], retakes=[], cuts=[], warnings=[], requests=fields)
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
@@ -276,6 +278,7 @@ def build(args, *, reserve_graphics=False):
         ordered = [files[i-1] for i in edit["order"]] if "order" in edit else files
         spoken = {p: sources[p] for p in ordered if p in sources}
         if spoken:
+            edit = director.channel_edit(edit, channel, memory_library)
             project, groups = dialogue(spoken, edit, fields, out, report)
             if reserve_graphics:
                 # Reserve lane 3 below captions on new Producer assemblies only.
@@ -288,7 +291,8 @@ def build(args, *, reserve_graphics=False):
         else:
             if fields["topic"] or fields["exclude"]:
                 raise ValueError("Supply a transcript for speech selection or remove the speech filters")
-            project, groups = director.plan(layout, files, model=""), []
+            project, groups = director.plan(layout, files, model="", channel=channel,
+                                            memory_library=memory_library), []
             report["mode"] = "director"
             if extra and not fields["ending"]:
                 report["warnings"].append("No spoken cues to match cutaways")
@@ -331,6 +335,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("media", type=Path, nargs="+")
     parser.add_argument("--brief", required=True, help="Local English or Russian edit brief")
+    director.channel_options(parser)
     parser.add_argument("--srt", action="append", default=[], type=Path,
                         help="Source SRT per primary in order. Use - to transcribe")
     parser.add_argument("--language", help="Spoken language code for local transcription")

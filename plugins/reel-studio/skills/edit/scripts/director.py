@@ -147,6 +147,8 @@ def parse(prompt, count):
         edit["aspect"] = "9:16"
     if has(r"full frame|no crop|contain|без обрезки|целиком"):
         edit["fit"] = "contain"
+    elif has(r"fill (?:the )?frame|fit cover|crop to fill|заполни(?:ть)? кадр"):
+        edit["fit"] = "cover"
     if rate := has(r"(\d+(?:[.,]\d+)?)\s*(?:fps|к/с|кадр\w* в секунду)"):
         edit["fps"] = int(rate[1])
     if speed := has(r"(\d+(?:[.,]\d+)?)\s*[xх×](?: speed)?"):
@@ -288,7 +290,21 @@ def cues(edit, srt, total, fps):
         raise ValueError("Supply an output-timed SRT or quoted captions")
 
 
-def plan(prompt: str, media: list[Path], *, model=None) -> dict:
+def channel_options(parser):
+    parser.add_argument("--channel", help="Opt into this channel's approved director presets")
+    parser.add_argument("--memory-library", type=Path, help="Local director memory directory")
+
+
+def channel_edit(edit, channel, memory_library):
+    if channel is None:
+        if memory_library is not None:
+            raise ValueError("--memory-library requires --channel")
+        return edit
+    from director_memory import apply_defaults, recall
+    return apply_defaults(edit, recall(channel, "edit", memory_library))
+
+
+def plan(prompt: str, media: list[Path], *, model=None, channel=None, memory_library=None) -> dict:
     """Return a checked timeline with absolute paths. model='' always stays offline."""
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 8000 or "\0" in prompt:
         raise ValueError("Supply a brief of 1 to 8000 characters")
@@ -311,6 +327,7 @@ def plan(prompt: str, media: list[Path], *, model=None) -> dict:
     edit = (ollama(model, prompt, visuals, len(audio), bool(srt)) if model
             else parse(prompt, len(visuals)))
     check(edit, len(visuals))
+    edit = channel_edit(edit, channel, memory_library)
     if "order" in edit:
         visuals = [visuals[i-1] for i in edit["order"]]
     fps = edit.get("fps", 30)
@@ -367,12 +384,14 @@ def main():
     parser.add_argument("media", type=Path, nargs="+")
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--offline", action="store_true", help="Ignore REEL_DIRECTOR_MODEL")
+    channel_options(parser)
     parser.add_argument("-o", "--out", required=True, type=Path, help="New .json project")
     args = parser.parse_args()
     if args.out.suffix.lower() != ".json":
         parser.error("Choose a new .json project filename")
     try:
-        project = plan(args.prompt, args.media, model="" if args.offline else None)
+        project = plan(args.prompt, args.media, model="" if args.offline else None,
+                       channel=args.channel, memory_library=args.memory_library)
         data = json.dumps(portable(project, args.out.parent), ensure_ascii=False, indent=2, allow_nan=False)
         args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8") as file:
