@@ -1,0 +1,1787 @@
+[
+  {
+    "id": "visible-delta-01",
+    "archetype": "visible-delta",
+    "en": "That shadow finally grounds the lemon.",
+    "ru": "С тенью лимон перестал висеть в воздухе.",
+    "proof": "Toggle the shadow layer under a drawn lemon and hold on the point where it meets the table."
+  },
+  {
+    "id": "visible-delta-02",
+    "archetype": "visible-delta",
+    "en": "Line up the decimals. See the difference?",
+    "ru": "Выровняем числа по запятой. Видите разницу?",
+    "proof": "Switch a column of sample measurements from centred to decimal alignment, keeping the values and type size fixed."
+  },
+  {
+    "id": "visible-delta-03",
+    "archetype": "visible-delta",
+    "en": "A quarter turn reveals the mug’s handle.",
+    "ru": "Четверть оборота, и ручка кружки видна.",
+    "proof": "Mark two positions ninety degrees apart on the turntable and film the handle emerging from behind the mug."
+  },
+  {
+    "id": "visible-delta-04",
+    "archetype": "visible-delta",
+    "en": "The engraving pops against black velvet.",
+    "ru": "На чёрном бархате гравировку видно гораздо чётче.",
+    "proof": "Slide black velvet behind an etched glass, then compare the finest lines against the original pale backdrop."
+  },
+  {
+    "id": "visible-delta-05",
+    "archetype": "visible-delta",
+    "en": "Move the captions up. There’s the knot!",
+    "ru": "Поднимем субтитры. Вот и узел!",
+    "proof": "Replay the same bow-tying clip with identical captions below and above the fingers, pausing at the crossover."
+  },
+  {
+    "id": "visible-delta-06",
+    "archetype": "visible-delta",
+    "en": "Side light brings out the crust.",
+    "ru": "При боковом свете видна фактура корочки.",
+    "proof": "Move the lamp from front to side at a constant distance and compare shadows in the bread’s cracks."
+  },
+  {
+    "id": "visible-delta-07",
+    "archetype": "visible-delta",
+    "en": "A wider gap separates the words.",
+    "ru": "Увеличим пробел, и слова перестанут сливаться.",
+    "proof": "Keep the hand-drawn sign pinned to its baseline and slide the second word sideways on a transparent sheet."
+  },
+  {
+    "id": "visible-delta-08",
+    "archetype": "visible-delta",
+    "en": "The fish flips when the glass fills.",
+    "ru": "Нальём воды, и рыбка развернётся.",
+    "proof": "Fix a fish drawing behind a cylindrical glass at a tested distance and film its direction through the rising water."
+  },
+  {
+    "id": "visible-delta-09",
+    "archetype": "visible-delta",
+    "en": "Look inside the cuff.",
+    "ru": "Загляните под манжету.",
+    "proof": "Lay the sleeve along a ruler and turn the plain cuff back to expose the striped lining."
+  },
+  {
+    "id": "visible-delta-10",
+    "archetype": "visible-delta",
+    "en": "Lift one eyebrow. Now she’s suspicious.",
+    "ru": "Приподнимем одну бровь. Теперь она что-то подозревает.",
+    "proof": "Overlay both sketches of the same original face, then alternate them with only the left eyebrow raised."
+  },
+  {
+    "id": "visible-delta-11",
+    "archetype": "visible-delta",
+    "en": "Watch the window shadow soften through muslin.",
+    "ru": "За кисеёй тень от рамы становится мягче.",
+    "proof": "Draw muslin across the sunlit window and compare the edge of the frame’s shadow on white paper."
+  },
+  {
+    "id": "visible-delta-12",
+    "archetype": "visible-delta",
+    "en": "A white outline saves the trail.",
+    "ru": "С белой обводкой тропинка больше не теряется.",
+    "proof": "Toggle a narrow white border around the trail on a hand-drawn map where it crosses dense contour lines."
+  },
+  {
+    "id": "visible-delta-13",
+    "archetype": "visible-delta",
+    "en": "Turn the books around to complete the mural.",
+    "ru": "Развернём книги, и картинка сложится.",
+    "proof": "Flip the books in place to reveal matching painted spine labels and follow the skyline across the shelf."
+  },
+  {
+    "id": "visible-delta-14",
+    "archetype": "visible-delta",
+    "en": "Pinch the petals. Now they catch the light.",
+    "ru": "Согнём лепестки. Теперь они ловят свет.",
+    "proof": "Hold the paper flower under a fixed lamp and crease each flat petal lengthwise to reveal alternating highlights."
+  },
+  {
+    "id": "visible-delta-15",
+    "archetype": "visible-delta",
+    "en": "Tilt the mirror. There’s the clasp.",
+    "ru": "Наклоним зеркало. Вот и застёжка.",
+    "proof": "Pivot a small mirror behind a necklace stand until the rear clasp appears beside the pendant in the same frame."
+  },
+  {
+    "id": "missing-step-01",
+    "archetype": "missing-step",
+    "en": "The envelope twists before the glue goes on.",
+    "ru": "Конверт перекашивается ещё до склейки.",
+    "proof": "Compare a freehand fold with a dry run aligning both flap tips to a centre mark before creasing."
+  },
+  {
+    "id": "missing-step-02",
+    "archetype": "missing-step",
+    "en": "Why does the second colour bleed?",
+    "ru": "Почему вторая краска растекается?",
+    "proof": "Paint matching watercolour squares and add the stripe while one still shines and after the other turns matte."
+  },
+  {
+    "id": "missing-step-03",
+    "archetype": "missing-step",
+    "en": "Where did the loop go between stitches?",
+    "ru": "Куда делась петля между стежками?",
+    "proof": "Repeat a chain stitch slowly, first missing the loop, then holding it under the needle tip as the thread pulls through."
+  },
+  {
+    "id": "missing-step-04",
+    "archetype": "missing-step",
+    "en": "Wait before flipping the finished puzzle.",
+    "ru": "Не спеши переворачивать собранный пазл.",
+    "proof": "Show one attempt falling apart, then sandwich the reassembled puzzle between two boards and turn it over intact."
+  },
+  {
+    "id": "missing-step-05",
+    "archetype": "missing-step",
+    "en": "The next fold needs a crease right here.",
+    "ru": "Для следующего сгиба нужна складка вот здесь.",
+    "proof": "Try collapsing the paper roof without a diagonal crease, then unfold it, precrease the diagonal and repeat slowly."
+  },
+  {
+    "id": "missing-step-06",
+    "archetype": "missing-step",
+    "en": "Watch the pattern slip under the roller.",
+    "ru": "Смотрите, как под валиком съезжает узор.",
+    "proof": "Roll over lace on two clay tiles, pressing the leading edge into the second tile before starting."
+  },
+  {
+    "id": "missing-step-07",
+    "archetype": "missing-step",
+    "en": "The label wrinkled under my thumb.",
+    "ru": "Под пальцем этикетка пошла складками.",
+    "proof": "Compare pressing the whole sticker onto a jar with peeling back its liner gradually while smoothing from one edge."
+  },
+  {
+    "id": "missing-step-08",
+    "archetype": "missing-step",
+    "en": "The glaze pools where the brush first lands.",
+    "ru": "В начале мазка собирается лужица глазури.",
+    "proof": "Brush icing onto matching biscuits, drawing the loaded brush against the bowl rim before the second pass."
+  },
+  {
+    "id": "missing-step-09",
+    "archetype": "missing-step",
+    "en": "Why did the last frame go blank?",
+    "ru": "Почему последний кадр пустой?",
+    "proof": "Show the empty final frame in a sample export, snap the range end to the clip boundary and export again."
+  },
+  {
+    "id": "missing-step-10",
+    "archetype": "missing-step",
+    "en": "Why does this corner bookmark slide off?",
+    "ru": "Почему закладка соскальзывает с уголка страницы?",
+    "proof": "Compare loose paper flaps with flaps tucked into the triangular pocket, then turn the same page twice."
+  },
+  {
+    "id": "missing-step-11",
+    "archetype": "missing-step",
+    "en": "The letters printed backwards.",
+    "ru": "Буквы отпечатались зеркально.",
+    "proof": "Print two foam plates side by side, showing how to reverse the lettering on the second plate before tracing."
+  },
+  {
+    "id": "missing-step-12",
+    "archetype": "missing-step",
+    "en": "The ribbon twists underneath the box.",
+    "ru": "Под коробкой лента перекручивается.",
+    "proof": "Replay the crossover from underneath, keeping a fingertip on the printed face until both ends lie flat."
+  },
+  {
+    "id": "missing-step-13",
+    "archetype": "missing-step",
+    "en": "The dots drift apart at the join.",
+    "ru": "На стыке узор в горошек сбивается.",
+    "proof": "Align two patterned paper strips by their edges, then slide one repeat into register before taping the seam."
+  },
+  {
+    "id": "missing-step-14",
+    "archetype": "missing-step",
+    "en": "See the little car jump between photos?",
+    "ru": "Видите, как машинка дёргается от кадра к кадру?",
+    "proof": "Replay the uneven stop motion, then reveal a removable spacing guide beside the wheels and reshoot the same stretch."
+  },
+  {
+    "id": "missing-step-15",
+    "archetype": "missing-step",
+    "en": "The last bead won’t fit the gap.",
+    "ru": "Для последней бусины не хватило места.",
+    "proof": "Lay out a sample mosaic with and without a spacer bead marking the closing gap before fixing the border."
+  },
+  {
+    "id": "prediction-pause-01",
+    "archetype": "prediction-pause",
+    "en": "Pick the pen that survives the highlighter.",
+    "ru": "Какая ручка не размажется под маркером?",
+    "proof": "Label two ink samples on the same sheet. Pause, then sweep one highlighter across both after equal drying time."
+  },
+  {
+    "id": "prediction-pause-02",
+    "archetype": "prediction-pause",
+    "en": "Pleats or rolls? Guess which towel fits.",
+    "ru": "Гармошкой или рулоном? Какое полотенце поместится?",
+    "proof": "Show matching towels folded each way beside the drawer. Let viewers choose, then try closing it with each towel inside."
+  },
+  {
+    "id": "prediction-pause-03",
+    "archetype": "prediction-pause",
+    "en": "Which shadow belongs to this little jug?",
+    "ru": "Какая тень от этого кувшинчика?",
+    "proof": "Hold both silhouette cards beside the jug. Switch on the side lamp and match the handle to the actual shadow."
+  },
+  {
+    "id": "prediction-pause-04",
+    "archetype": "prediction-pause",
+    "en": "Wide blades or narrow? Which lands last?",
+    "ru": "Широкие лопасти или узкие? Кто приземлится последним?",
+    "proof": "Pause on both paper helicopters at the same height. Release together and keep both landing spots in frame."
+  },
+  {
+    "id": "prediction-pause-05",
+    "archetype": "prediction-pause",
+    "en": "Guess which stamp printed this crooked star.",
+    "ru": "Угадай, каким штампом сделали эту кривую звёздочку.",
+    "proof": "Present both carved stamps face up. Pause, print each beside the sample and compare the short point."
+  },
+  {
+    "id": "prediction-pause-06",
+    "archetype": "prediction-pause",
+    "en": "Will the marble take the left fork?",
+    "ru": "На развилке шарик свернёт налево или направо?",
+    "proof": "Frame the entire cardboard track and label both exits. Wait a beat, then release the marble without pushing."
+  },
+  {
+    "id": "prediction-pause-07",
+    "archetype": "prediction-pause",
+    "en": "Red thread or blue? Which disappears in grey?",
+    "ru": "Красная нить или синяя? Какая сольётся с серым?",
+    "proof": "Lay equal stitches against grey cloth. Pause before switching the whole image to monochrome and comparing both edges."
+  },
+  {
+    "id": "prediction-pause-08",
+    "archetype": "prediction-pause",
+    "en": "Which room gives the louder echo?",
+    "ru": "Где эхо громче? Выбирай комнату.",
+    "proof": "Show both rooms, then play the same click at matched distances. Compare the reflected peaks with recording gain locked."
+  },
+  {
+    "id": "prediction-pause-09",
+    "archetype": "prediction-pause",
+    "en": "Which tile comes next?",
+    "ru": "Какая плитка следующая?",
+    "proof": "Hold two rotated motifs beside the gap. Pause, then try each and trace the stripe across both seams."
+  },
+  {
+    "id": "prediction-pause-10",
+    "archetype": "prediction-pause",
+    "en": "Pick a knot. Which one slides first?",
+    "ru": "Выбирай узел. Какой поползёт первым?",
+    "proof": "Mark two identical cords at the knots. Allow a guess, then add matching wooden beads in pairs and watch both marks."
+  },
+  {
+    "id": "prediction-pause-11",
+    "archetype": "prediction-pause",
+    "en": "Can you spot the mirror image?",
+    "ru": "Угадаешь, где зеркальное отражение?",
+    "proof": "Pair a sketch with its flipped copy. After a beat, reveal the original page and compare the lopsided chimney."
+  },
+  {
+    "id": "prediction-pause-12",
+    "archetype": "prediction-pause",
+    "en": "Which paper drinks up the colour faster?",
+    "ru": "Какая бумага быстрее впитает краску?",
+    "proof": "Label equal strips above one tray of tinted water. Pause, lower together and track both fronts to the pencil lines."
+  },
+  {
+    "id": "prediction-pause-13",
+    "archetype": "prediction-pause",
+    "en": "Blue trail or orange? Pick the longer route.",
+    "ru": "Синяя тропа или оранжевая? Какая длиннее?",
+    "proof": "Display two marked paths on the same grid. Give guessing time, then straighten each trail’s thread against a ruler."
+  },
+  {
+    "id": "prediction-pause-14",
+    "archetype": "prediction-pause",
+    "en": "Guess which bowl holds more popcorn.",
+    "ru": "Угадай, в какую миску войдёт больше попкорна.",
+    "proof": "Hold on a shallow bowl and a deep one. Fill both level, then pour into identical transparent cylinders without packing."
+  },
+  {
+    "id": "prediction-pause-15",
+    "archetype": "prediction-pause",
+    "en": "Will the stripes run across or down?",
+    "ru": "Полоски пойдут поперёк или вдоль?",
+    "proof": "Show both possible prints beside folded dyed cloth. Pause, unfold fully and trace a stripe back to the crease."
+  },
+  {
+    "id": "one-take-test-01",
+    "archetype": "one-take-test",
+    "en": "Will this postcard fit without bending?",
+    "ru": "Влезет ли открытка, если её не сгибать?",
+    "proof": "Show the flat card beside the envelope. Keep both corners visible while inserting it and folding the flap in one take."
+  },
+  {
+    "id": "one-take-test-02",
+    "archetype": "one-take-test",
+    "en": "Will it wobble?",
+    "ru": "Миска будет качаться?",
+    "proof": "Fix a pointer close to the rim. Film the gap through a complete turn of the marked wheel without cutting."
+  },
+  {
+    "id": "one-take-test-03",
+    "archetype": "one-take-test",
+    "en": "Will the rug cross that chalk line?",
+    "ru": "Сдвинется ли коврик за меловую черту?",
+    "proof": "In one wide shot, align the rug with the chalk mark, slide a cushion across and show any gap."
+  },
+  {
+    "id": "one-take-test-04",
+    "archetype": "one-take-test",
+    "en": "Can this clip hold the book open?",
+    "ru": "Удержит ли зажим книгу раскрытой?",
+    "proof": "Show the pages springing shut. Reopen to the same spread, attach the clip and withdraw both hands without cutting."
+  },
+  {
+    "id": "one-take-test-05",
+    "archetype": "one-take-test",
+    "en": "One stroke. Can I close the circle?",
+    "ru": "Замкну круг одним движением?",
+    "proof": "Lock the camera over the starting dot. Keep the nib visible throughout the stroke and hold on the join."
+  },
+  {
+    "id": "one-take-test-06",
+    "archetype": "one-take-test",
+    "en": "Will the last domino reach the bell?",
+    "ru": "Достанет ли последняя костяшка до колокольчика?",
+    "proof": "Keep the whole row and bell in shot from the first tap until everything settles. Retain the live sound."
+  },
+  {
+    "id": "one-take-test-07",
+    "archetype": "one-take-test",
+    "en": "Can I fold this map along every crease?",
+    "ru": "Получится сложить карту точно по старым сгибам?",
+    "proof": "Show the crease grid flat. Film each fold from above in real time, ending on the stacked edges."
+  },
+  {
+    "id": "one-take-test-08",
+    "archetype": "one-take-test",
+    "en": "Does the date stamp clear that border?",
+    "ru": "Поместится ли дата внутри рамки?",
+    "proof": "Start with a blank bordered label. Keep the frame fixed as the stamp comes down and lifts clear of the print."
+  },
+  {
+    "id": "one-take-test-09",
+    "archetype": "one-take-test",
+    "en": "Will the cork float with a passenger?",
+    "ru": "Удержится ли пробка на воде с пассажиром?",
+    "proof": "Frame the empty cork at water level. Add a clay mouse and hold the unbroken shot until the water settles."
+  },
+  {
+    "id": "one-take-test-10",
+    "archetype": "one-take-test",
+    "en": "Can this pencil shade the whole strip?",
+    "ru": "Хватит ли карандаша на всю полоску?",
+    "proof": "Show the short exposed lead and blank strip together. Keep the entire shading attempt and final coverage in view."
+  },
+  {
+    "id": "one-take-test-11",
+    "archetype": "one-take-test",
+    "en": "Will the paper flower open in water?",
+    "ru": "Раскроется ли бумажный цветок в воде?",
+    "proof": "Frame the folded petals beside a shallow dish. Lower the flower and leave the camera running with a visible stopwatch."
+  },
+  {
+    "id": "one-take-test-12",
+    "archetype": "one-take-test",
+    "en": "Can the drawer close with the whisk inside?",
+    "ru": "Закроется ли ящик с венчиком внутри?",
+    "proof": "Show the empty drawer closing flush. In the same shot, add the whisk and follow the front edge during closure."
+  },
+  {
+    "id": "one-take-test-13",
+    "archetype": "one-take-test",
+    "en": "Does this eraser leave a pink streak?",
+    "ru": "Оставит ли ластик розовый след?",
+    "proof": "Keep a pencil mark and clean margin in one close shot. Erase across both and brush away the crumbs."
+  },
+  {
+    "id": "one-take-test-14",
+    "archetype": "one-take-test",
+    "en": "Can I pour without wetting the saucer?",
+    "ru": "Получится налить чай и не намочить блюдце?",
+    "proof": "Set a cup on dry white paper inside the saucer. Pour cold tea and lift the cup without breaking the shot."
+  },
+  {
+    "id": "wrong-tool-01",
+    "archetype": "wrong-tool",
+    "en": "This colander is tonight’s planetarium.",
+    "ru": "Сегодня у нас планетарий из дуршлага.",
+    "proof": "Aim a small torch through the holes at a dark wall. Rotate the colander and follow the moving dots."
+  },
+  {
+    "id": "wrong-tool-02",
+    "archetype": "wrong-tool",
+    "en": "Stamp a bunch of grapes with a cork.",
+    "ru": "Напечатаем виноградную гроздь пробкой.",
+    "proof": "Dip the flat end in purple paint and stamp overlapping circles down to a single grape at the tip."
+  },
+  {
+    "id": "wrong-tool-03",
+    "archetype": "wrong-tool",
+    "en": "Bows with a fork?",
+    "ru": "Бантики на вилке?",
+    "proof": "Wrap ribbon around the tines, knot through the middle gap and slide the bow onto a gift tag."
+  },
+  {
+    "id": "wrong-tool-04",
+    "archetype": "wrong-tool",
+    "en": "Listen to this sock walk through snow.",
+    "ru": "Послушайте, как этот носок скрипит по снегу.",
+    "proof": "Show dry cornflour inside a tied sock. Squeeze it by the microphone in time with silent footage of boots."
+  },
+  {
+    "id": "wrong-tool-05",
+    "archetype": "wrong-tool",
+    "en": "An ice tray for mixing watercolours.",
+    "ru": "Смешаем акварель в форме для льда.",
+    "proof": "Use a retired tray. Tint neighbouring wells with different amounts of blue and brush the resulting shades onto paper."
+  },
+  {
+    "id": "wrong-tool-06",
+    "archetype": "wrong-tool",
+    "en": "A trouser hanger holds my sketchbook open.",
+    "ru": "Вешалка для брюк держит альбом открытым.",
+    "proof": "Clip a lightweight open sketchbook by its top edge. Hang it on a desk hook beside the drawing in progress."
+  },
+  {
+    "id": "wrong-tool-07",
+    "archetype": "wrong-tool",
+    "en": "A tea strainer makes it snow on brownies.",
+    "ru": "Снег на брауни? Берём чайное ситечко.",
+    "proof": "Tap icing sugar through the mesh over a paper star. Lift the star to reveal its bare outline."
+  },
+  {
+    "id": "wrong-tool-08",
+    "archetype": "wrong-tool",
+    "en": "Turn this cardboard tube into a heart stamp.",
+    "ru": "Сделаем из картонной втулки штамп в форме сердца.",
+    "proof": "Pinch one side of the rim, dent the opposite side and show both folds in the stamped heart."
+  },
+  {
+    "id": "wrong-tool-09",
+    "archetype": "wrong-tool",
+    "en": "A clothes peg keeps score at table football.",
+    "ru": "Счёт в настольном футболе ведёт прищепка.",
+    "proof": "Frame the goal beside a numbered cardboard strip. Move the peg one space as the ball crosses the line."
+  },
+  {
+    "id": "wrong-tool-10",
+    "archetype": "wrong-tool",
+    "en": "Let’s draw a skyline with a loyalty card.",
+    "ru": "Нарисуем город на закате скидочной картой.",
+    "proof": "Drag the edge of a blank plastic card through dark paint, varying building heights against an orange wash."
+  },
+  {
+    "id": "wrong-tool-11",
+    "archetype": "wrong-tool",
+    "en": "Turn a pillowcase into a puppet screen.",
+    "ru": "Превратим наволочку в экран для театра теней.",
+    "proof": "Stretch the white fabric over a frame. Move a paper bird between a cool LED light and the fabric."
+  },
+  {
+    "id": "wrong-tool-12",
+    "archetype": "wrong-tool",
+    "en": "That pastry brush is grooming a lion.",
+    "ru": "Причешем льва кондитерской кисточкой.",
+    "proof": "Pull the silicone bristles through soft modelling dough around a toy lion’s face. Hold on the grooves in its mane."
+  },
+  {
+    "id": "wrong-tool-13",
+    "archetype": "wrong-tool",
+    "en": "Can a rolling pin print a whole forest?",
+    "ru": "Можно ли скалкой напечатать целый лес?",
+    "proof": "Stick foam trees around a retired rolling pin. Ink the shapes and roll across scrap paper to reveal repeating rows."
+  },
+  {
+    "id": "wrong-tool-14",
+    "archetype": "wrong-tool",
+    "en": "This egg carton sorts my puzzle pieces.",
+    "ru": "Разложим детали пазла в коробку для яиц.",
+    "proof": "Show the empty pockets of a clean carton, then separate straight edges, sky and leaves into labelled rows."
+  },
+  {
+    "id": "constraint-clock-01",
+    "archetype": "constraint-clock",
+    "en": "Ten seconds to pair these socks.",
+    "ru": "Десять секунд, чтобы разобрать носки по парам.",
+    "proof": "Start a ten-second countdown beside the shuffled socks. At zero, turn each pair to show both heel colours."
+  },
+  {
+    "id": "constraint-clock-02",
+    "archetype": "constraint-clock",
+    "en": "Can this card tower survive the buzzer?",
+    "ru": "Продержится карточный домик до сигнала?",
+    "proof": "Frame the first leaning cards and a running timer together. Take hands away before the bell and hold the shot."
+  },
+  {
+    "id": "constraint-clock-03",
+    "archetype": "constraint-clock",
+    "en": "A paper boat before the sand runs out?",
+    "ru": "Успею сложить кораблик, пока сыплется песок?",
+    "proof": "Turn a short sand timer beside a flat sheet. Keep every fold in view and check the hull at the last grain."
+  },
+  {
+    "id": "constraint-clock-04",
+    "archetype": "constraint-clock",
+    "en": "Fifteen seconds. How many planets can you name?",
+    "ru": "Сколько планет назовёшь за пятнадцать секунд?",
+    "proof": "Record spoken guesses alongside a fifteen-second timer. After the beep, cross off unique correct names on a prepared answer sheet."
+  },
+  {
+    "id": "constraint-clock-05",
+    "archetype": "constraint-clock",
+    "en": "Will the toy train beat the timer?",
+    "ru": "Успеет поезд доехать до сигнала?",
+    "proof": "Place the countdown inside the track loop. Release the train as it starts and freeze at zero against the finish flag."
+  },
+  {
+    "id": "constraint-clock-06",
+    "archetype": "constraint-clock",
+    "en": "Twenty seconds to wrap this odd-shaped gift.",
+    "ru": "Как упаковать такой подарок за двадцать секунд?",
+    "proof": "Start with an unwrapped toy dinosaur and a twenty-second timer. At the bell, rotate the parcel to expose any gaps."
+  },
+  {
+    "id": "constraint-clock-07",
+    "archetype": "constraint-clock",
+    "en": "Find the missing letter.",
+    "ru": "Найди пропущенную букву!",
+    "proof": "Fan alphabet tiles in order beside the ticking timer. Mark the guess before zero and uncover the withheld tile afterwards."
+  },
+  {
+    "id": "constraint-clock-08",
+    "archetype": "constraint-clock",
+    "en": "Can I thread every loop before time’s up?",
+    "ru": "Успею продеть шнурок во все петли?",
+    "proof": "Keep the countdown and an unlaced boot in one overhead shot. Point out any skipped loops when the timer stops."
+  },
+  {
+    "id": "constraint-clock-09",
+    "archetype": "constraint-clock",
+    "en": "Eight seconds. Can your spiral reach the edge?",
+    "ru": "Успеешь довести спираль до края за восемь секунд?",
+    "proof": "Run an eight-second clock beside the sketchpad. Lift the pen on the beep and check whether the spiral reaches the border."
+  },
+  {
+    "id": "constraint-clock-10",
+    "archetype": "constraint-clock",
+    "en": "The clock starts when the jigsaw lands.",
+    "ru": "Высыпаю пазл и сразу запускаю таймер.",
+    "proof": "Tip a small puzzle onto the mat as a helper starts the clock. Count empty spaces when the alarm sounds."
+  },
+  {
+    "id": "constraint-clock-11",
+    "archetype": "constraint-clock",
+    "en": "Whose word is longer after twelve seconds?",
+    "ru": "Кто за двенадцать секунд составит слово длиннее?",
+    "proof": "Show the shared letter pool and twelve-second timer throughout. Compare the lengths of both valid entries visible at zero."
+  },
+  {
+    "id": "constraint-clock-12",
+    "archetype": "constraint-clock",
+    "en": "How many cups can I stack before the bell?",
+    "ru": "Сколько стаканчиков успею поставить в пирамиду до звонка?",
+    "proof": "Start with loose paper cups beside the countdown. At the bell, count only cups still standing in the pyramid."
+  },
+  {
+    "id": "constraint-clock-13",
+    "archetype": "constraint-clock",
+    "en": "Sketch this mug before the timer rings.",
+    "ru": "Набросай эту кружку до звонка таймера.",
+    "proof": "Keep the striped mug, page and timer together at normal speed. Compare the handle and stripes when drawing stops."
+  },
+  {
+    "id": "constraint-clock-14",
+    "archetype": "constraint-clock",
+    "en": "Five seconds. Which button has no match?",
+    "ru": "Пять секунд. Какая пуговица осталась без пары?",
+    "proof": "Show pairs of patterned buttons and one unmatched button beside a five-second countdown. Reveal matching pairs only after zero."
+  },
+  {
+    "id": "familiar-friction-01",
+    "archetype": "familiar-friction",
+    "en": "The zip's caught the lining again.",
+    "ru": "Молния опять зажевала подкладку.",
+    "proof": "Frame the snag inside the pouch. Smooth the lining away from the teeth, then unzip and close the pouch again."
+  },
+  {
+    "id": "familiar-friction-02",
+    "archetype": "familiar-friction",
+    "en": "Let go and the cookbook snaps shut.",
+    "ru": "Отпускаешь руки, и книга с рецептами захлопывается.",
+    "proof": "Show the page closing. Clip the open pages to a stand and take both hands away to roll dough."
+  },
+  {
+    "id": "familiar-friction-03",
+    "archetype": "familiar-friction",
+    "en": "There goes the spoon into the soup.",
+    "ru": "Ложка опять утонула в супе.",
+    "proof": "Catch the handle sliding below the rim. Repeat with a longer spoon in the same bowl, then let go."
+  },
+  {
+    "id": "familiar-friction-04",
+    "archetype": "familiar-friction",
+    "en": "Why's this pencil always on the floor?",
+    "ru": "Почему этот карандаш вечно на полу?",
+    "proof": "Follow the pencil rolling off the sloped board. Wrap a rubber band near the eraser and repeat from the same spot."
+  },
+  {
+    "id": "familiar-friction-05",
+    "archetype": "familiar-friction",
+    "en": "The bow comes loose halfway through tying it.",
+    "ru": "Пока завязываешь бант, узел уже расползается.",
+    "proof": "Shoot down over the gift. Pinch the first knot with a clip, tie the bow, then remove the clip."
+  },
+  {
+    "id": "familiar-friction-06",
+    "archetype": "familiar-friction",
+    "en": "Chasing your yarn under the sofa again?",
+    "ru": "Опять достаёшь клубок из-под дивана?",
+    "proof": "Track the rolling ball to the sofa. Set it in a deep bowl and pull another arm's length of yarn."
+  },
+  {
+    "id": "familiar-friction-07",
+    "archetype": "familiar-friction",
+    "en": "Where's the cap for this blue marker?",
+    "ru": "А где колпачок от синего маркера?",
+    "proof": "Pan across the desk to the missing cap. Repeat the colour change, parking each cap on its marker's other end."
+  },
+  {
+    "id": "familiar-friction-08",
+    "archetype": "familiar-friction",
+    "en": "Flatten one corner, another curls up.",
+    "ru": "Прижмёшь один угол, другой тут же загибается.",
+    "proof": "Keep all corners of the paper backdrop visible. Clip each edge to the board and slide the product into place."
+  },
+  {
+    "id": "familiar-friction-09",
+    "archetype": "familiar-friction",
+    "en": "One swipe of my sleeve, half the sky gone.",
+    "ru": "Одно движение рукавом, и полнеба как не бывало.",
+    "proof": "Show the smeared pastel sky and blue cuff together. Roll up the sleeve and reach across a fresh swatch."
+  },
+  {
+    "id": "familiar-friction-10",
+    "archetype": "familiar-friction",
+    "en": "Where’s my cursor?",
+    "ru": "Где мой курсор?",
+    "proof": "Record the pointer crossing a busy map. Enlarge it in settings and repeat the route at the same zoom."
+  },
+  {
+    "id": "familiar-friction-11",
+    "archetype": "familiar-friction",
+    "en": "The subtitles are covering the stitch again.",
+    "ru": "Субтитры опять закрыли стежок.",
+    "proof": "Pause on the hidden needle. Move the captions into empty space and replay the entire stitch with captions enabled."
+  },
+  {
+    "id": "familiar-friction-12",
+    "archetype": "familiar-friction",
+    "en": "Can't hear yourself over that rustling scarf?",
+    "ru": "Из-за шороха шарфа голоса не слышно?",
+    "proof": "Record a head turn. Move the microphone clear of the scarf and repeat the line and turn at unchanged gain."
+  },
+  {
+    "id": "familiar-friction-13",
+    "archetype": "familiar-friction",
+    "en": "The whole stack comes out with the napkin.",
+    "ru": "Тянешь одну салфетку, а вылезает вся пачка.",
+    "proof": "Film the dispenser opening. Remove a few folded napkins, refill loosely and pull again without holding the stack."
+  },
+  {
+    "id": "familiar-friction-14",
+    "archetype": "familiar-friction",
+    "en": "Which lid fits this tub?",
+    "ru": "Какая крышка подходит к этому контейнеру?",
+    "proof": "Show the mismatched rims. Mark each matching pair with a different shape, shuffle the lids and close the tub."
+  },
+  {
+    "id": "hidden-cost-01",
+    "archetype": "hidden-cost",
+    "en": "How much clay came off this mug?",
+    "ru": "Сколько глины срезали с этой кружки?",
+    "proof": "Weigh the mug just before trimming. Weigh it again alongside the collected trimmings and mark what can be reclaimed."
+  },
+  {
+    "id": "hidden-cost-02",
+    "archetype": "hidden-cost",
+    "en": "How much footage went into this tiny loop?",
+    "ru": "Сколько отсняли ради этого короткого повтора?",
+    "proof": "Show every take from the loop shoot. Compare their combined duration with one cycle and mark clips saved for later."
+  },
+  {
+    "id": "hidden-cost-03",
+    "archetype": "hidden-cost",
+    "en": "Even the gaps between stickers take up paper.",
+    "ru": "На промежутки между наклейками тоже уходит бумага.",
+    "proof": "Lay out the cut sheet and peeled border on a grid. Count sticker squares, gaps and usable blank space separately."
+  },
+  {
+    "id": "hidden-cost-04",
+    "archetype": "hidden-cost",
+    "en": "Where did the rest of the dough go?",
+    "ru": "Куда делось остальное тесто?",
+    "proof": "Weigh the dough before cutting stars, then weigh the stars and scraps separately. Show which scraps go into the next batch."
+  },
+  {
+    "id": "hidden-cost-05",
+    "archetype": "hidden-cost",
+    "en": "The hem hides quite a bit of fabric.",
+    "ru": "Сколько же ткани спрятано в подгибке!",
+    "proof": "Measure the curtain panel flat and again after folding the hem. Show the hidden allowance against a ruler before stitching."
+  },
+  {
+    "id": "hidden-cost-06",
+    "archetype": "hidden-cost",
+    "en": "How many takes?",
+    "ru": "Сколько ушло дублей?",
+    "proof": "Show the recording session with false starts intact. Tally complete reads and restarts separately, then play the chosen take."
+  },
+  {
+    "id": "hidden-cost-07",
+    "archetype": "hidden-cost",
+    "en": "How much air did these boxes carry?",
+    "ru": "Сколько воздуха везли в этих коробках?",
+    "proof": "Open the sample shipment overhead. Measure empty headroom in each box and identify the space reserved for protective padding."
+  },
+  {
+    "id": "hidden-cost-08",
+    "archetype": "hidden-cost",
+    "en": "Here’s what got trimmed off this bouquet.",
+    "ru": "Вот сколько срезали со стеблей для этого букета.",
+    "proof": "Line up each trimmed stem beside its offcut before arranging. Total the discarded lengths and set usable cuttings aside."
+  },
+  {
+    "id": "hidden-cost-09",
+    "archetype": "hidden-cost",
+    "en": "How much pencil disappears with each sharpening?",
+    "ru": "Насколько карандаш укорачивается после каждой заточки?",
+    "proof": "Lay the same pencil against a ruler before and after each pass. Record the length lost, including any snapped tips."
+  },
+  {
+    "id": "hidden-cost-10",
+    "archetype": "hidden-cost",
+    "en": "How many sketches for one tiny icon?",
+    "ru": "Сколько эскизов понадобилось для одной маленькой иконки?",
+    "proof": "Flip through the actual project sketchbook. Count distinct drafts, flag reused elements and match the chosen sketch to the finished icon."
+  },
+  {
+    "id": "hidden-cost-11",
+    "archetype": "hidden-cost",
+    "en": "How heavy was this puzzle before cutting?",
+    "ru": "Сколько весил этот пазл до вырубки?",
+    "proof": "Weigh the uncut puzzle sheet. Show the finished pieces and leftover frame on separate scales, excluding the box."
+  },
+  {
+    "id": "hidden-cost-12",
+    "archetype": "hidden-cost",
+    "en": "Which took longer, cooking or packing?",
+    "ru": "Что заняло больше времени, готовка или упаковка?",
+    "proof": "Time preparation and packing separately for the same picnic. Show both full intervals from the recording and check which ran longer."
+  },
+  {
+    "id": "hidden-cost-13",
+    "archetype": "hidden-cost",
+    "en": "The model train needs room to turn.",
+    "ru": "Модели поезда ещё нужно место для поворота.",
+    "proof": "Measure the train beside the assembled oval. Mark the full outer width needed to complete a circuit on this tabletop."
+  },
+  {
+    "id": "hidden-cost-14",
+    "archetype": "hidden-cost",
+    "en": "How many notebook pages disappeared under the covers?",
+    "ru": "Сколько страниц блокнота скрылось под обложкой?",
+    "proof": "Count folded pages in the sample book. Open both covers and distinguish glued endpapers, blank flyleaves and usable writing pages."
+  },
+  {
+    "id": "reverse-trail-01",
+    "archetype": "reverse-trail",
+    "en": "Who put pinstripes on these bread rolls?",
+    "ru": "Откуда на булочках такие ровные полоски?",
+    "proof": "Match the stripes to the proofing cloth, then bake dough from the same batch rested on a smooth cloth."
+  },
+  {
+    "id": "reverse-trail-02",
+    "archetype": "reverse-trail",
+    "en": "That crescent keeps turning up in the clay.",
+    "ru": "На глине опять этот полумесяц.",
+    "proof": "Show each slab before and after rolling. Turn the roller half a turn and track where the crescent lands."
+  },
+  {
+    "id": "reverse-trail-03",
+    "archetype": "reverse-trail",
+    "en": "Where did those blue specks sneak in?",
+    "ru": "Откуда взялись эти синие крапинки?",
+    "proof": "Trace flecks in handmade paper back to the pulp. Pull another sheet with the blue envelope scraps left out."
+  },
+  {
+    "id": "reverse-trail-04",
+    "archetype": "reverse-trail",
+    "en": "Even the capital letters have that little fork.",
+    "ru": "Даже у заглавных букв штрихи раздваиваются.",
+    "proof": "Enlarge the split strokes, inspect the brush tip and repeat the same letters after reshaping the bristles."
+  },
+  {
+    "id": "reverse-trail-05",
+    "archetype": "reverse-trail",
+    "en": "How did the moon get into every portrait?",
+    "ru": "Откуда на каждом портрете луна?",
+    "proof": "Find the bright disc in each eye reflection. Keep the sitter still and swap the round light for a rectangular one."
+  },
+  {
+    "id": "reverse-trail-06",
+    "archetype": "reverse-trail",
+    "en": "The scarf has a ladder down the middle.",
+    "ru": "Посередине шарфа тянется целая лесенка.",
+    "proof": "Follow the open loops back to the first gap. Drop a stitch on a labelled test swatch and compare."
+  },
+  {
+    "id": "reverse-trail-07",
+    "archetype": "reverse-trail",
+    "en": "Every bookmark bends in exactly the same place.",
+    "ru": "Все закладки согнулись в одном и том же месте.",
+    "proof": "Align the creases with the storage clip. Leave equal stacks overnight with and without the clip and inspect both edges."
+  },
+  {
+    "id": "reverse-trail-08",
+    "archetype": "reverse-trail",
+    "en": "Fingerprints under the varnish?",
+    "ru": "Отпечатки под лаком?",
+    "proof": "Check side-lit photos of the box before sealing. Compare painted scraps handled before and after the paint dried."
+  },
+  {
+    "id": "reverse-trail-09",
+    "archetype": "reverse-trail",
+    "en": "See that extra petal on every ribbon flower?",
+    "ru": "Видишь лишний лепесток на каждом цветке из лент?",
+    "proof": "Unfold a sample bloom back to the final tuck. Repeat the fold with the ribbon tail tucked inside."
+  },
+  {
+    "id": "reverse-trail-10",
+    "archetype": "reverse-trail",
+    "en": "Something left a grid on these peaches.",
+    "ru": "Что за сеточка отпечаталась на персиках?",
+    "proof": "Compare the fruit before and after packing. Line half the basket with smooth paper and check both groups for marks."
+  },
+  {
+    "id": "reverse-trail-11",
+    "archetype": "reverse-trail",
+    "en": "This little comet follows the marble around.",
+    "ru": "За шариком всё время тянется хвост кометы.",
+    "proof": "Scrub the rolling marble footage frame by frame. Repeat the same ramp release with a shorter exposure and compare trails."
+  },
+  {
+    "id": "reverse-trail-12",
+    "archetype": "reverse-trail",
+    "en": "When did the postcard edges turn pink?",
+    "ru": "Когда края открыток успели порозоветь?",
+    "proof": "Compare postcards before and after wrapping. Rub the pink tissue and a plain sheet separately against matching white card."
+  },
+  {
+    "id": "reverse-trail-13",
+    "archetype": "reverse-trail",
+    "en": "Who left train tracks in the modelling clay?",
+    "ru": "Откуда на пластилине следы рельсов?",
+    "proof": "Match the grooves to the toy cart's wheels. Roll it over fresh clay with a wider axle and compare track spacing."
+  },
+  {
+    "id": "reverse-trail-14",
+    "archetype": "reverse-trail",
+    "en": "Why does that balcony appear twice?",
+    "ru": "Почему этот балкон на снимке виден дважды?",
+    "proof": "Line up the panorama with its source frames. Move the stitch boundary away from the balcony and compare both joins."
+  },
+  {
+    "id": "two-good-options-01",
+    "archetype": "two-good-options",
+    "en": "Pocket sketchbook or room for sweeping lines?",
+    "ru": "Блокнот в карман или простор для широких штрихов?",
+    "proof": "Slip each book into the same coat pocket, then draw the same skyline with a single sweep across each page."
+  },
+  {
+    "id": "two-good-options-02",
+    "archetype": "two-good-options",
+    "en": "Want crisp edges or a soft cookie centre?",
+    "ru": "Любишь хрустящие края или мягкую серединку печенья?",
+    "proof": "Bake equal dough portions at different thicknesses on one tray. Break an edge and press the centre of each after cooling."
+  },
+  {
+    "id": "two-good-options-03",
+    "archetype": "two-good-options",
+    "en": "Shade or sea views?",
+    "ru": "Тень или море?",
+    "proof": "Walk both paths at the same hour. Mark stretches with open water views and shaded stretches on the same map."
+  },
+  {
+    "id": "two-good-options-04",
+    "archetype": "two-good-options",
+    "en": "More dates on screen or bigger appointment notes?",
+    "ru": "Больше дней на экране или крупнее текст заметок?",
+    "proof": "Open the same sample calendar in both layouts. Count visible dates and compare the lettering of a matching entry."
+  },
+  {
+    "id": "two-good-options-05",
+    "archetype": "two-good-options",
+    "en": "Do you want the footwork or the expression?",
+    "ru": "Что важнее показать, шаги или выражение лица?",
+    "proof": "Crop one silent dance take both ways. Freeze each version on the heel turn and again on the raised eyebrow."
+  },
+  {
+    "id": "two-good-options-06",
+    "archetype": "two-good-options",
+    "en": "Fast setup or a tent you can stand in?",
+    "ru": "Быстрая сборка или палатка в полный рост?",
+    "proof": "Time the same camper pitching each tent on level ground, then show their headroom standing in the centre of each."
+  },
+  {
+    "id": "two-good-options-07",
+    "archetype": "two-good-options",
+    "en": "Keep the paper grain or the fine lettering?",
+    "ru": "Сохранить фактуру бумаги или чёткость мелких букв?",
+    "proof": "Show textured and smooth proofs of the same invitation under raking light, then magnify the smallest lettering on each."
+  },
+  {
+    "id": "two-good-options-08",
+    "archetype": "two-good-options",
+    "en": "A longer game or more chances to start over?",
+    "ru": "Одну длинную партию или несколько коротких?",
+    "proof": "Give both versions of the homemade tile game equal play time. Log round lengths and completed restarts for the same players."
+  },
+  {
+    "id": "two-good-options-09",
+    "archetype": "two-good-options",
+    "en": "Save shelf space or see every spice label?",
+    "ru": "Сэкономить место или видеть все названия специй?",
+    "proof": "Arrange identical jars in rows and on steps. Measure shelf width used and count readable labels from the doorway."
+  },
+  {
+    "id": "two-good-options-10",
+    "archetype": "two-good-options",
+    "en": "For subtitles, bigger type or fewer line breaks?",
+    "ru": "В субтитрах важнее крупный шрифт или меньше переносов?",
+    "proof": "Overlay the same sentence at two sizes inside fixed margins. Compare letter height and count line breaks on one phone."
+  },
+  {
+    "id": "two-good-options-11",
+    "archetype": "two-good-options",
+    "en": "A pencil case that opens flat or packs small?",
+    "ru": "Пенал раскладной или покомпактнее?",
+    "proof": "Load each case with the same pencils. Measure closed thickness and show which colours are visible when fully open."
+  },
+  {
+    "id": "two-good-options-12",
+    "archetype": "two-good-options",
+    "en": "Keep the ribbon intact or hide the knot?",
+    "ru": "Оставить ленту целой или спрятать узел?",
+    "proof": "Wrap matching boxes with a continuous tie and a cut bow. Inspect each knot, then unwrap and lay out the pieces."
+  },
+  {
+    "id": "two-good-options-13",
+    "archetype": "two-good-options",
+    "en": "On a call, daylight or a quiet room?",
+    "ru": "Для видеозвонка важнее дневной свет или тишина?",
+    "proof": "Record the same introduction by the window and in the study. Lock exposure and microphone gain, then compare faces and pauses."
+  },
+  {
+    "id": "two-good-options-14",
+    "archetype": "two-good-options",
+    "en": "More sewing space or supplies within reach?",
+    "ru": "Больше места для шитья или всё под рукой?",
+    "proof": "Try each tool layout on the same desk. Spread out a jacket pattern and reach for the chalk from your seat."
+  },
+  {
+    "id": "earned-reversal-01",
+    "archetype": "earned-reversal",
+    "en": "I picked gloss. Then I saw the glare.",
+    "ru": "Я выбрала глянец. А потом увидела блики.",
+    "proof": "Tilt the original glossy menu and its matte reprint under the same lamp. Hold on the soup names."
+  },
+  {
+    "id": "earned-reversal-02",
+    "archetype": "earned-reversal",
+    "en": "I cut the pause. The joke went with it.",
+    "ru": "Я вырезал паузу. А с ней и шутку.",
+    "proof": "Play both edits of your own sketch. Point out where the expression changes before the punchline."
+  },
+  {
+    "id": "earned-reversal-03",
+    "archetype": "earned-reversal",
+    "en": "I loved those stripes until I folded the pleats.",
+    "ru": "Мне нравились эти полоски, пока я не заложила складки.",
+    "proof": "Open the original skirt sample flat. Fold it along the chalk marks beside the finer stripe you chose."
+  },
+  {
+    "id": "earned-reversal-04",
+    "archetype": "earned-reversal",
+    "en": "One letter settled it.",
+    "ru": "Всё решила одна буква.",
+    "proof": "Display the original code sample and the revision at identical size. Compare lowercase L with the digit one."
+  },
+  {
+    "id": "earned-reversal-05",
+    "archetype": "earned-reversal",
+    "en": "White plates were my pick. Where's the rice?",
+    "ru": "Я выбрала белые тарелки. А рис где?",
+    "proof": "Recreate the white plate shot on blue with the same portion, angle and exposure. Trace the rice outline."
+  },
+  {
+    "id": "earned-reversal-06",
+    "archetype": "earned-reversal",
+    "en": "I wanted symmetry until the page met the spine.",
+    "ru": "Я хотел симметрии, пока не увидел разворот в переплёте.",
+    "proof": "Open both bound proofs to the illustrated spread. Compare the inner margins where the river disappears into the gutter."
+  },
+  {
+    "id": "earned-reversal-07",
+    "archetype": "earned-reversal",
+    "en": "I put the wind back. Listen to those reeds.",
+    "ru": "Я вернула шум ветра. Послушайте, как шуршит камыш.",
+    "proof": "Replay your field recording with the original noise filter on and off at fixed gain as the reeds bend."
+  },
+  {
+    "id": "earned-reversal-08",
+    "archetype": "earned-reversal",
+    "en": "I nearly cropped out the winning move.",
+    "ru": "После обрезки решающий ход чуть не остался за кадром.",
+    "proof": "Overlay the first vertical crop on your tabletop footage. Follow the decisive piece across its edge, then show the wider cut."
+  },
+  {
+    "id": "earned-reversal-09",
+    "archetype": "earned-reversal",
+    "en": "That shadow convinced me to keep the wrinkles.",
+    "ru": "Из-за этой тени я оставила ткань мятой.",
+    "proof": "Compare your pressed and crumpled backdrop tests under fixed side lighting. Point to the ridge that echoes the vase."
+  },
+  {
+    "id": "earned-reversal-10",
+    "archetype": "earned-reversal",
+    "en": "Two trips for ribbon ended my alphabetical system.",
+    "ru": "Дважды сходил за лентой и отменил сортировку по алфавиту.",
+    "proof": "Use your original shelf plan and a redacted packing list. Trace both trips for ribbon before showing the rearranged bins."
+  },
+  {
+    "id": "earned-reversal-11",
+    "archetype": "earned-reversal",
+    "en": "My favourite stamp lost its whiskers on linen.",
+    "ru": "Оттиск на льне оставил моего любимого кота без усов.",
+    "proof": "Show the chosen cat stamp on paper and linen, then compare the bolder carving on the same fabric."
+  },
+  {
+    "id": "earned-reversal-12",
+    "archetype": "earned-reversal",
+    "en": "I went back to dots after drawing this curve.",
+    "ru": "После этой кривой я вернулась к бумаге в точку.",
+    "proof": "Lay your original graph paper sketch beside the dotted redraw. Follow the pencil where it crosses a printed line."
+  },
+  {
+    "id": "earned-reversal-13",
+    "archetype": "earned-reversal",
+    "en": "The lid changed my vote on tall cupcakes.",
+    "ru": "Я передумала делать высокие капкейки, когда закрыла коробку.",
+    "proof": "Show the icing mark inside the trial box. Close an identical box over the shorter swirl and inspect the lid."
+  },
+  {
+    "id": "earned-reversal-14",
+    "archetype": "earned-reversal",
+    "en": "I wanted rain in every frame. Watch the subtitles.",
+    "ru": "Я хотел дождь в каждом кадре. Посмотрите на субтитры.",
+    "proof": "Play the same caption over both animation drafts. Pause where a falling streak blends into a letter."
+  },
+  {
+    "id": "first-person-stakes-01",
+    "archetype": "first-person-stakes",
+    "en": "I'm binding my first sketchbook all over again.",
+    "ru": "Я заново переплетаю свой первый альбом для набросков.",
+    "proof": "Open your earliest dated drawing, show the loose signatures and return to that drawing after sewing the spine."
+  },
+  {
+    "id": "first-person-stakes-02",
+    "archetype": "first-person-stakes",
+    "en": "Grandma's handwriting belongs on my recipe cards.",
+    "ru": "Хочу сохранить бабушкин почерк на своих карточках с рецептами.",
+    "proof": "With permission, match a handwritten ingredient on the family recipe to its facsimile on the finished card."
+  },
+  {
+    "id": "first-person-stakes-03",
+    "archetype": "first-person-stakes",
+    "en": "This button outlasted my school coat.",
+    "ru": "Эта пуговица пережила моё школьное пальто.",
+    "proof": "Match the unusual rim to your cropped school photo. Explain saving the button and sew it onto a pencil case."
+  },
+  {
+    "id": "first-person-stakes-04",
+    "archetype": "first-person-stakes",
+    "en": "I'm taking my childhood kitchen with me.",
+    "ru": "Заберу с собой кухню из детства.",
+    "proof": "Show your own close-up of the old tiles. Recreate their pattern on a miniature wall and pack the model."
+  },
+  {
+    "id": "first-person-stakes-05",
+    "archetype": "first-person-stakes",
+    "en": "My first market stall fits in this suitcase.",
+    "ru": "Мой первый прилавок на ярмарке помещается в этот чемодан.",
+    "proof": "Show the dated debut layout sketch, unpack the entire display and repeat the camera angle once the stand is assembled."
+  },
+  {
+    "id": "first-person-stakes-06",
+    "archetype": "first-person-stakes",
+    "en": "I’m keeping this typo.",
+    "ru": "Я оставлю эту опечатку.",
+    "proof": "Open your original dated draft. Explain the accidental character name and follow it into the finished speech bubble."
+  },
+  {
+    "id": "first-person-stakes-07",
+    "archetype": "first-person-stakes",
+    "en": "This mug still has my thumbprint from school.",
+    "ru": "Мой отпечаток на кружке сохранился ещё со школы.",
+    "proof": "Turn the school pottery date toward the lens. Recall pressing the handle on and trace the surviving indentation."
+  },
+  {
+    "id": "first-person-stakes-08",
+    "archetype": "first-person-stakes",
+    "en": "I want to hear this door after we move.",
+    "ru": "Хочу и после переезда слышать, как скрипит эта дверь.",
+    "proof": "Frame the hinge without identifying the home. Record the creak alone and replay your saved clip beside the packed boxes."
+  },
+  {
+    "id": "first-person-stakes-09",
+    "archetype": "first-person-stakes",
+    "en": "These tickets are becoming my travel diary.",
+    "ru": "Из этих билетов я сделаю дневник путешествий.",
+    "proof": "Cover all codes and personal details. Pair a dated ticket with your drawing from that journey on the finished spread."
+  },
+  {
+    "id": "first-person-stakes-10",
+    "archetype": "first-person-stakes",
+    "en": "I promised myself I'd finish this crooked scarf.",
+    "ru": "Я обещала себе довязать этот кривой шарф.",
+    "proof": "Show your original project note and uneven starting rows. Cast off on camera and unfurl the scarf from that edge."
+  },
+  {
+    "id": "first-person-stakes-11",
+    "archetype": "first-person-stakes",
+    "en": "My first game deserves a proper box.",
+    "ru": "Хочу сделать настоящую коробку для своей первой настолки.",
+    "proof": "Show your dated prototype in its paper bag. Fit those same handmade pieces into the new tray and close the box."
+  },
+  {
+    "id": "first-person-stakes-12",
+    "archetype": "first-person-stakes",
+    "en": "I'm moving my balcony garden in envelopes.",
+    "ru": "Свой балконный сад я перевезу в конвертах.",
+    "proof": "Match your balcony marigolds to their dried heads. Collect the seeds into labelled envelopes for the local move."
+  },
+  {
+    "id": "first-person-stakes-13",
+    "archetype": "first-person-stakes",
+    "en": "I want my old bike on this patch.",
+    "ru": "Хочу вышить на нашивке свой старый велосипед.",
+    "proof": "Trace the bent basket from your own bicycle photo. Match its silhouette to the stitched outline on the finished patch."
+  },
+  {
+    "id": "first-person-stakes-14",
+    "archetype": "first-person-stakes",
+    "en": "This pencil made the final stroke on my thesis.",
+    "ru": "Этим огрызком карандаша я закончил дипломный рисунок.",
+    "proof": "Match the stub to footage of your final pencil stroke on the degree show drawing, then frame them together."
+  },
+  {
+    "id": "expert-hesitation-01",
+    "archetype": "expert-hesitation",
+    "en": "Why turn the sketch upside down?",
+    "ru": "Зачем вы перевернули рисунок?",
+    "proof": "Hold over the illustrator's shoulder as they indicate an uneven eye line and decide which eye to move."
+  },
+  {
+    "id": "expert-hesitation-02",
+    "archetype": "expert-hesitation",
+    "en": "What are you feeling along that seam?",
+    "ru": "Что вы нащупываете вдоль шва?",
+    "proof": "Follow the tailor's fingers to the snag and let them turn the seam out to explain the next stitch."
+  },
+  {
+    "id": "expert-hesitation-03",
+    "archetype": "expert-hesitation",
+    "en": "That tap made you stop. What changed?",
+    "ru": "После этого стука вы остановились. Что изменилось?",
+    "proof": "Keep the potter's taps audible as they compare the clay bowls and explain which one to inspect."
+  },
+  {
+    "id": "expert-hesitation-04",
+    "archetype": "expert-hesitation",
+    "en": "How do you know the brush is ready?",
+    "ru": "Как понять, что кисть уже готова?",
+    "proof": "Frame the calligrapher checking the loaded tip, then show the test stroke that settles their choice."
+  },
+  {
+    "id": "expert-hesitation-05",
+    "archetype": "expert-hesitation",
+    "en": "What kept you from trimming that stem?",
+    "ru": "Почему вы оставили этот стебель длинным?",
+    "proof": "Show the florist testing the stem against the vase rim and explaining its place in the finished arrangement."
+  },
+  {
+    "id": "expert-hesitation-06",
+    "archetype": "expert-hesitation",
+    "en": "You put the whisk down. Why now?",
+    "ru": "Почему вы отложили венчик именно сейчас?",
+    "proof": "Catch the peak as the baker lifts the whisk and keep their explanation over the settling cream."
+  },
+  {
+    "id": "expert-hesitation-07",
+    "archetype": "expert-hesitation",
+    "en": "Which fold are you checking against the light?",
+    "ru": "Какой сгиб вы проверяете на просвет?",
+    "proof": "Stay behind the bookbinder as they point to the offset page corners and realign the folded sheets."
+  },
+  {
+    "id": "expert-hesitation-08",
+    "archetype": "expert-hesitation",
+    "en": "Why keep that pause?",
+    "ru": "Зачем оставили паузу?",
+    "proof": "Record the editor auditioning both cuts of a consented excerpt and explaining their choice at the breath."
+  },
+  {
+    "id": "expert-hesitation-09",
+    "archetype": "expert-hesitation",
+    "en": "That letter again. What's bothering you?",
+    "ru": "Снова эта буква. Что вас смущает?",
+    "proof": "Show the sign painter stepping back to judge the gap around the letter before moving the pencil guide."
+  },
+  {
+    "id": "expert-hesitation-10",
+    "archetype": "expert-hesitation",
+    "en": "Where did you lose the thread count?",
+    "ru": "На какой нитке вы сбились со счёта?",
+    "proof": "Let the weaver retrace the row with a fingertip and explain where to resume the pattern."
+  },
+  {
+    "id": "expert-hesitation-11",
+    "archetype": "expert-hesitation",
+    "en": "What made you switch to the smaller stamp?",
+    "ru": "Почему вы взяли штамп поменьше?",
+    "proof": "Keep the printmaker's first impression beside the border as they explain the space left for the next motif."
+  },
+  {
+    "id": "expert-hesitation-12",
+    "archetype": "expert-hesitation",
+    "en": "Why wait for that cloud to pass?",
+    "ru": "Зачем ждать, пока уйдёт это облако?",
+    "proof": "Hold the photographer's composition through the light change as they describe the shadow they want before shooting."
+  },
+  {
+    "id": "expert-hesitation-13",
+    "archetype": "expert-hesitation",
+    "en": "You nearly kept that rhyme. What happened?",
+    "ru": "Вы чуть не оставили эту рифму. Что помешало?",
+    "proof": "Have the poet read both endings of their own draft aloud and identify the word that changed the meaning."
+  },
+  {
+    "id": "expert-hesitation-14",
+    "archetype": "expert-hesitation",
+    "en": "Is that wheel still rubbing?",
+    "ru": "Колесо всё ещё задевает корпус?",
+    "proof": "Film the toy maker pausing the wooden car, checking wheel clearance and explaining whether to add a spacer."
+  },
+  {
+    "id": "quiet-detail-01",
+    "archetype": "quiet-detail",
+    "en": "Watch the window in that soap bubble.",
+    "ru": "Видите окошко в мыльном пузыре?",
+    "proof": "Keep the bubble wand in view and replay the window reflection bending as the bubble grows."
+  },
+  {
+    "id": "quiet-detail-02",
+    "archetype": "quiet-detail",
+    "en": "There's a second boat under the bridge.",
+    "ru": "Под мостом видна ещё одна лодка.",
+    "proof": "Frame the whole canal and crop the arch to reveal the smaller boat passing behind the first."
+  },
+  {
+    "id": "quiet-detail-03",
+    "archetype": "quiet-detail",
+    "en": "Keep an eye on the bookmark tassel.",
+    "ru": "Следите за кисточкой закладки.",
+    "proof": "Show the book closing on the desk, then isolate the tassel still swinging below the edge."
+  },
+  {
+    "id": "quiet-detail-04",
+    "archetype": "quiet-detail",
+    "en": "See that purple line along the puddle?",
+    "ru": "Видите фиолетовую полоску у края лужи?",
+    "proof": "Include the purple umbrella overhead and replay its reflected edge breaking into ripples with each drop."
+  },
+  {
+    "id": "quiet-detail-05",
+    "archetype": "quiet-detail",
+    "en": "The last domino just misses that marble.",
+    "ru": "Последняя костяшка едва не задевает шарик.",
+    "proof": "Hold the full domino run, then crop the narrow gap between the last tile and the untouched marble."
+  },
+  {
+    "id": "quiet-detail-06",
+    "archetype": "quiet-detail",
+    "en": "Look inside the handle of the mug.",
+    "ru": "Посмотрите в просвет между кружкой и ручкой.",
+    "proof": "Frame the whole tabletop railway and replay the moment the train appears inside the handle."
+  },
+  {
+    "id": "quiet-detail-07",
+    "archetype": "quiet-detail",
+    "en": "That fern has a tiny spiral.",
+    "ru": "У папоротника спряталась крошечная спираль.",
+    "proof": "Frame the entire fern, then replay the breeze lifting a frond to reveal a curled new shoot."
+  },
+  {
+    "id": "quiet-detail-08",
+    "archetype": "quiet-detail",
+    "en": "Notice the blue thread at the cuff.",
+    "ru": "Видите синюю нитку на манжете?",
+    "proof": "Keep the sleeve visible while hands wrap a parcel and replay the wrist turning to expose the blue mend."
+  },
+  {
+    "id": "quiet-detail-09",
+    "archetype": "quiet-detail",
+    "en": "Where does that little footprint end?",
+    "ru": "Где обрывается этот крошечный след?",
+    "proof": "Establish a tray of flour and replay the toy dinosaur lifting its foot to reveal the last toe mark."
+  },
+  {
+    "id": "quiet-detail-10",
+    "archetype": "quiet-detail",
+    "en": "The shadow reaches the flag first.",
+    "ru": "Тень добирается до флажка первой.",
+    "proof": "Show a model cyclist rolling towards a paper flag and replay the leading shadow crossing its base."
+  },
+  {
+    "id": "quiet-detail-11",
+    "archetype": "quiet-detail",
+    "en": "Find the star.",
+    "ru": "Найдите звезду.",
+    "proof": "Film the whole card opening, then replay the gap where the star appears between the unfolding trees."
+  },
+  {
+    "id": "quiet-detail-12",
+    "archetype": "quiet-detail",
+    "en": "Follow the stripe on the spinning top.",
+    "ru": "Проследите за полоской на волчке.",
+    "proof": "Keep the tabletop and spinning top in frame until the painted stripe becomes distinct as the spin slows."
+  },
+  {
+    "id": "quiet-detail-13",
+    "archetype": "quiet-detail",
+    "en": "Something flickers behind the puppet's ear.",
+    "ru": "За ухом у куклы что-то мелькает.",
+    "proof": "Hold the entire puppet stage and replay the silver ribbon catching light as the puppet bows."
+  },
+  {
+    "id": "quiet-detail-14",
+    "archetype": "quiet-detail",
+    "en": "See the gap in that trail of sand?",
+    "ru": "Замечаете разрыв в песчаной дорожке?",
+    "proof": "Show sand sprinkled over a stencil and replay the thin strip lifting away to reveal the break."
+  },
+  {
+    "id": "audience-spotlight-01",
+    "archetype": "audience-spotlight",
+    "en": "Could you crochet that border left-handed?",
+    "ru": "Покажете, как вязать эту кайму левой рукой?",
+    "proof": "Paraphrase the request anonymously. Film over the left shoulder with the hook in the left hand and mirroring disabled."
+  },
+  {
+    "id": "audience-spotlight-02",
+    "archetype": "audience-spotlight",
+    "en": "What if my desk faces the wall?",
+    "ru": "А если стол стоит у стены?",
+    "proof": "Sketch the requested room layout, then show the lamp position and actual webcam view at a wall-facing desk."
+  },
+  {
+    "id": "audience-spotlight-03",
+    "archetype": "audience-spotlight",
+    "en": "Can we see the footwork from behind?",
+    "ru": "Покажете шаги со спины?",
+    "proof": "Place the camera behind the dancer and mark the starting foot with coloured tape for the requested angle."
+  },
+  {
+    "id": "audience-spotlight-04",
+    "archetype": "audience-spotlight",
+    "en": "I only have a round cake tin.",
+    "ru": "У меня только круглая форма для выпечки.",
+    "proof": "Quote the baker with permission. Measure the round tin and show how the paper template fits inside."
+  },
+  {
+    "id": "audience-spotlight-05",
+    "archetype": "audience-spotlight",
+    "en": "Without a mouse?",
+    "ru": "А без мышки?",
+    "proof": "Show the requested editor action with a keyboard inset and visible focus moving through each control."
+  },
+  {
+    "id": "audience-spotlight-06",
+    "archetype": "audience-spotlight",
+    "en": "Could you slow down the final fold?",
+    "ru": "Можно последний сгиб помедленнее?",
+    "proof": "Replay the requested paper fold at half speed with a playback label and a dot on the moving corner."
+  },
+  {
+    "id": "audience-spotlight-07",
+    "archetype": "audience-spotlight",
+    "en": "Would the pattern work in black and white?",
+    "ru": "А как узор выглядит в чёрно-белом варианте?",
+    "proof": "Print the same pattern in colour and greyscale at equal size. Check whether adjacent shapes remain distinct."
+  },
+  {
+    "id": "audience-spotlight-08",
+    "archetype": "audience-spotlight",
+    "en": "Please show the back of the embroidery.",
+    "ru": "Покажите, пожалуйста, изнанку вышивки.",
+    "proof": "Use a permitted request. Turn the hoop over in one shot and trace the thread behind the flower."
+  },
+  {
+    "id": "audience-spotlight-09",
+    "archetype": "audience-spotlight",
+    "en": "Can I fit this into a weekend bag?",
+    "ru": "А это поместится в небольшую дорожную сумку?",
+    "proof": "Label the requested bag dimensions, pack the full painting kit on camera and try closing the zip."
+  },
+  {
+    "id": "audience-spotlight-10",
+    "archetype": "audience-spotlight",
+    "en": "How would you say that to a friend?",
+    "ru": "А как сказать то же самое другу?",
+    "proof": "Keep the original sentence visible while two consenting speakers act out the same invitation in a casual setting."
+  },
+  {
+    "id": "audience-spotlight-11",
+    "archetype": "audience-spotlight",
+    "en": "Could the subtitles go above the knitting?",
+    "ru": "Можно поднять субтитры выше спиц?",
+    "proof": "Show the requested caption placement on a phone. Play the busiest stitch sequence and check that both needles stay visible."
+  },
+  {
+    "id": "audience-spotlight-12",
+    "archetype": "audience-spotlight",
+    "en": "My balcony's tiny. Where would the easel go?",
+    "ru": "У меня крошечный балкон. Куда поставить мольберт?",
+    "proof": "With permission, quote the question and tape out the supplied dimensions indoors. Check clearance with the easel open."
+  },
+  {
+    "id": "audience-spotlight-13",
+    "archetype": "audience-spotlight",
+    "en": "Could you zoom in on the pen grip?",
+    "ru": "Покажете крупно, как держать ручку?",
+    "proof": "Answer the request with a side close-up that keeps thumb, nib and paper contact visible through a full stroke."
+  },
+  {
+    "id": "audience-spotlight-14",
+    "archetype": "audience-spotlight",
+    "en": "How can renters display these photos?",
+    "ru": "А как разместить фото в съёмной квартире?",
+    "proof": "Paraphrase the renter's display question and show a freestanding photo arrangement from front and side without wall fixings."
+  },
+  {
+    "id": "repaired-mistake-01",
+    "archetype": "repaired-mistake",
+    "en": "Can this ink blot become a shadow?",
+    "ru": "Можно превратить эту кляксу в тень?",
+    "proof": "Hold on the original blot, draw the shadow around it and check the light direction against the other objects."
+  },
+  {
+    "id": "repaired-mistake-02",
+    "archetype": "repaired-mistake",
+    "en": "The ribbon’s too short.",
+    "ru": "Лента слишком короткая.",
+    "proof": "Show the gap around the box, join the same ribbon with contrasting cord and test whether the bow holds."
+  },
+  {
+    "id": "repaired-mistake-03",
+    "archetype": "repaired-mistake",
+    "en": "The horizon's crooked. Will the lighthouse survive?",
+    "ru": "Горизонт завален. Маяк останется в кадре?",
+    "proof": "Overlay the crop boundary as the image rotates. Inspect the lighthouse roof and base in the exported frame."
+  },
+  {
+    "id": "repaired-mistake-04",
+    "archetype": "repaired-mistake",
+    "en": "That dropped stitch is six rows down.",
+    "ru": "Петля спустилась на шесть рядов.",
+    "proof": "Count the six loose strands on camera, lift each with a hook and stretch the repaired column gently."
+  },
+  {
+    "id": "repaired-mistake-05",
+    "archetype": "repaired-mistake",
+    "en": "Can we rescue this out-of-sync interview?",
+    "ru": "В интервью рассинхрон. Получится исправить?",
+    "proof": "Use a consented clip. Align the recorded clap, then check lip movement near the beginning and end."
+  },
+  {
+    "id": "repaired-mistake-06",
+    "archetype": "repaired-mistake",
+    "en": "My stamp landed upside down.",
+    "ru": "У меня оттиск вверх ногами.",
+    "proof": "Show the upside-down stamp on a greeting card. Cover it with a fresh stamped panel and inspect the edges."
+  },
+  {
+    "id": "repaired-mistake-07",
+    "archetype": "repaired-mistake",
+    "en": "The paint bled under the stencil.",
+    "ru": "Краска затекла под трафарет.",
+    "proof": "Lift the stencil in close-up, touch up the dry edge and revisit the same corner under side light."
+  },
+  {
+    "id": "repaired-mistake-08",
+    "archetype": "repaired-mistake",
+    "en": "I merged the wrong layers. Now what?",
+    "ru": "Я объединил не те слои. Что теперь?",
+    "proof": "Record the merged layer in a sample file. Reopen an earlier version and toggle the shapes independently."
+  },
+  {
+    "id": "repaired-mistake-09",
+    "archetype": "repaired-mistake",
+    "en": "Can we still use these cracked biscuits?",
+    "ru": "Что сделать с этим поломанным печеньем?",
+    "proof": "Show the clean broken pieces on the baking tray, crumble them into a dessert cup and reveal the layers."
+  },
+  {
+    "id": "repaired-mistake-10",
+    "archetype": "repaired-mistake",
+    "en": "This buttonhole's too wide for the button.",
+    "ru": "Пуговица выскальзывает из слишком широкой петли.",
+    "proof": "Show the button slipping through. Shorten the opening with stitches and repeat the same gentle tug."
+  },
+  {
+    "id": "repaired-mistake-11",
+    "archetype": "repaired-mistake",
+    "en": "I put the page numbers inside the fold.",
+    "ru": "У меня номера страниц ушли в сгиб.",
+    "proof": "Open the folded proof, adjust the inner margins and refold a fresh print to check every number."
+  },
+  {
+    "id": "repaired-mistake-12",
+    "archetype": "repaired-mistake",
+    "en": "There's a jump in the puppet's walk.",
+    "ru": "Кукла при ходьбе вдруг дёргается.",
+    "proof": "Step through the uneven poses, add the missing movement and replay both stop-motion sequences at the same frame rate."
+  },
+  {
+    "id": "repaired-mistake-13",
+    "archetype": "repaired-mistake",
+    "en": "Can we save the rim on this cup?",
+    "ru": "Получится выровнять край этой чашки?",
+    "proof": "Show the dent in soft clay, reshape the rim and check the rim against a circular template from above."
+  },
+  {
+    "id": "repaired-mistake-14",
+    "archetype": "repaired-mistake",
+    "en": "I sorted the titles without their authors.",
+    "ru": "Я отсортировал названия книг отдельно от авторов.",
+    "proof": "Show the mismatched sample catalogue, restore the saved rows and compare each title and author against the original."
+  },
+  {
+    "id": "scale-in-hand-01",
+    "archetype": "scale-in-hand",
+    "en": "Could this crane land on a thumbnail?",
+    "ru": "Этот журавлик поместится на ногте?",
+    "proof": "Widen from the paper wings to a thumbnail, then rest both folded feet on the nail."
+  },
+  {
+    "id": "scale-in-hand-02",
+    "archetype": "scale-in-hand",
+    "en": "That landscape fits under a postage stamp.",
+    "ru": "Эту картину закроет почтовая марка.",
+    "proof": "Hold the watercolour flat and slide a loose stamp over it until all four painted edges disappear."
+  },
+  {
+    "id": "scale-in-hand-03",
+    "archetype": "scale-in-hand",
+    "en": "How much did this sunflower grow today?",
+    "ru": "Как подрос подсолнух за день?",
+    "proof": "Show dated morning and evening side views with a ruler fixed at soil level beside the same stem."
+  },
+  {
+    "id": "scale-in-hand-04",
+    "archetype": "scale-in-hand",
+    "en": "This chessboard takes up a whole table.",
+    "ru": "Эта шахматная доска занимает весь стол.",
+    "proof": "Pull back from a painted square to reveal both table edges, then set a dinner plate beside a pawn."
+  },
+  {
+    "id": "scale-in-hand-05",
+    "archetype": "scale-in-hand",
+    "en": "Is that teacup smaller than a thimble?",
+    "ru": "Эта чашка меньше напёрстка?",
+    "proof": "Align both bases on the same tile and compare the rims before checking whether the cup nests inside."
+  },
+  {
+    "id": "scale-in-hand-06",
+    "archetype": "scale-in-hand",
+    "en": "Can a pencil lie flat in here?",
+    "ru": "Карандаш сюда поместится целиком?",
+    "proof": "Place an unsharpened pencil across the pouch opening, tuck both ends inside and try closing the zip."
+  },
+  {
+    "id": "scale-in-hand-07",
+    "archetype": "scale-in-hand",
+    "en": "A single stitch spans this whole petal.",
+    "ru": "Один стежок на весь лепесток.",
+    "proof": "Show both needle holes in macro, widen to include the embroidery hoop, then turn the fabric over."
+  },
+  {
+    "id": "scale-in-hand-08",
+    "archetype": "scale-in-hand",
+    "en": "Look how wide this paw print is.",
+    "ru": "Смотрите, какой широкий след лапы.",
+    "proof": "Frame the print from directly above with a centimetre ruler flat across its widest toe marks, zero visible."
+  },
+  {
+    "id": "scale-in-hand-09",
+    "archetype": "scale-in-hand",
+    "en": "This scarf reaches across the sofa.",
+    "ru": "Этот шарф длиной с диван.",
+    "proof": "Pan from the knit pattern to both armrests with the scarf lying loose and its fringes visible."
+  },
+  {
+    "id": "scale-in-hand-10",
+    "archetype": "scale-in-hand",
+    "en": "How small can a working easel get?",
+    "ru": "Насколько маленьким может быть мольберт?",
+    "proof": "Start tight on the wooden ledge, widen to a pencil alongside it and prop up a postcard."
+  },
+  {
+    "id": "scale-in-hand-11",
+    "archetype": "scale-in-hand",
+    "en": "A whole village on a biscuit tin.",
+    "ru": "Целая деревня на коробке из-под печенья.",
+    "proof": "Move out from the model bakery until the round lid appears, then lift the village with the lid."
+  },
+  {
+    "id": "scale-in-hand-12",
+    "archetype": "scale-in-hand",
+    "en": "Would your keys fit through this handle?",
+    "ru": "Пролезет ли связка ключей в эту ручку?",
+    "proof": "Show the handle opening beside a ring of blank keys, then pass the ring and keys through without a cut."
+  },
+  {
+    "id": "scale-in-hand-13",
+    "archetype": "scale-in-hand",
+    "en": "Bigger than the saucer!",
+    "ru": "Больше блюдца!",
+    "proof": "Slide the saucer alongside the cookie for an overhead comparison, then centre the cookie to show the overhang."
+  },
+  {
+    "id": "scale-in-hand-14",
+    "archetype": "scale-in-hand",
+    "en": "This trail map folds into a shirt pocket.",
+    "ru": "Карта всего маршрута помещается в этот карман.",
+    "proof": "Follow the drawn route from start to finish, then widen to show the map folding into a shirt pocket."
+  },
+  {
+    "id": "unresolved-sound-01",
+    "archetype": "unresolved-sound",
+    "en": "What clicks when the mug turns?",
+    "ru": "Что щёлкает, когда поворачиваешь кружку?",
+    "proof": "Turn the mug with the teaspoon loose, then hold its handle clear of the rim and repeat."
+  },
+  {
+    "id": "unresolved-sound-02",
+    "archetype": "unresolved-sound",
+    "en": "Where’s that squeak on every pencil stroke?",
+    "ru": "Откуда скрип при каждом штрихе?",
+    "proof": "Film the drawing board rocking against its stand, then steady the board through a matching pencil stroke."
+  },
+  {
+    "id": "unresolved-sound-03",
+    "archetype": "unresolved-sound",
+    "en": "Something jingles halfway up the zip.",
+    "ru": "Почему молния звенит ровно посередине?",
+    "proof": "Track the metal pull past the pocket buckle, then hold the buckle aside during the same zip movement."
+  },
+  {
+    "id": "unresolved-sound-04",
+    "archetype": "unresolved-sound",
+    "en": "Hear that second tap?",
+    "ru": "Слышите второй стук?",
+    "proof": "Show a loose divider shifting at the stop, then secure it and close the drawer from the same mark."
+  },
+  {
+    "id": "unresolved-sound-05",
+    "archetype": "unresolved-sound",
+    "en": "Why does that chair creak going backwards?",
+    "ru": "Почему стул скрипит, когда его отодвигают?",
+    "proof": "Track an empty chair across the seam between floorboards, then repeat alongside the seam and compare the creak."
+  },
+  {
+    "id": "unresolved-sound-06",
+    "archetype": "unresolved-sound",
+    "en": "There’s a buzz behind this fan.",
+    "ru": "Что-то жужжит за вентилятором.",
+    "proof": "Film a paper calendar vibrating on the wall, then pin its corner down with the fan speed unchanged."
+  },
+  {
+    "id": "unresolved-sound-07",
+    "archetype": "unresolved-sound",
+    "en": "What’s rolling inside this drawing tube?",
+    "ru": "Что катается внутри тубуса?",
+    "proof": "Tilt the tube, reveal a loose bead in the hollow cap and repeat with the bead removed."
+  },
+  {
+    "id": "unresolved-sound-08",
+    "archetype": "unresolved-sound",
+    "en": "The suitcase clatters on every turn.",
+    "ru": "Чемодан гремит на каждом повороте.",
+    "proof": "Follow the luggage tag hitting the shell around a marked corner and repeat with the tag tucked away."
+  },
+  {
+    "id": "unresolved-sound-09",
+    "archetype": "unresolved-sound",
+    "en": "Which key makes the desk ring?",
+    "ru": "От какой клавиши звенит стол?",
+    "proof": "Press neighbouring keys in sequence, then repeat the loudest keystroke with a rattling metal pen tray held still."
+  },
+  {
+    "id": "unresolved-sound-10",
+    "archetype": "unresolved-sound",
+    "en": "Listen for the scrape between pages.",
+    "ru": "Слышите, как что-то царапает страницу?",
+    "proof": "Show the bookmark clip dragging across textured paper, remove it and turn that same page again."
+  },
+  {
+    "id": "unresolved-sound-11",
+    "archetype": "unresolved-sound",
+    "en": "Why does this tote bag chirp?",
+    "ru": "Откуда этот писк в сумке?",
+    "proof": "Swing the tote past a fixed microphone, then immobilise the strap ring and repeat the same arc."
+  },
+  {
+    "id": "unresolved-sound-12",
+    "archetype": "unresolved-sound",
+    "en": "What keeps ticking after the curtain stops?",
+    "ru": "Что тикает, когда штора уже остановилась?",
+    "proof": "Catch the pull wand tapping the window frame after closing, then steady the wand on a second pass."
+  },
+  {
+    "id": "unresolved-sound-13",
+    "archetype": "unresolved-sound",
+    "en": "One floor tile makes the trolley rattle.",
+    "ru": "На одной плитке тележка начинает дребезжать.",
+    "proof": "Show the wheels crossing that joint with the basket loose and clipped in, keeping the route and speed steady."
+  },
+  {
+    "id": "unresolved-sound-14",
+    "archetype": "unresolved-sound",
+    "en": "That hollow knock follows every brushstroke.",
+    "ru": "После каждого мазка слышен глухой стук.",
+    "proof": "Frame the canvas stretcher bouncing against the easel, then brace it and repeat the stroke with equal pressure."
+  }
+]
