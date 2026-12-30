@@ -1,0 +1,37 @@
+# Producer workflow
+
+Use this for end-to-end short films and talking-head edits. Start in the working project, with `S` set to the absolute path of the edit skill’s `scripts` folder. Choose a new output directory for each command. A trusted local v2 project and its original files must remain available. No account is needed to cut and export.
+
+## Before the edit
+
+Read `brand.md` if present. A [brief template](../assets/brand.example.md) covers the audience, promise, visual treatment, restrictions and closing action. Check the facts with the supplied material. Write a short `script.md` with spoken lines, times, shots and on-screen words. Mark missing evidence. These documents guide the Codex producer. The Python cutter only interprets the supported [edit brief](auto_edit.md), never arbitrary prose in the brand file.
+
+## Make the first cut
+
+```sh
+python3 -B "$S/producer.py" draft take.mp4 --language en \
+  --brief '30 seconds, 9:16, title "A day at sea"' --broll detail.mp4 \
+  --out work/story
+```
+
+The speech workflow transcribes locally or accepts `--srt`. Use `--no-speech` for a visual montage. Pass optional `--topic`, `--exclude`, `--end-with`, `--basic` or `--size` as in auto edit. Use `--project previous/project.json` instead of recordings to start from a hand edit. In that case the brief is a note, with no automatic recut.
+
+- Watch `cut/export.mp4` with the creator. Read `cut.md` for retained source spans, narration when available and the cut ID. Check names, numbers, the words on either side of every cut, pauses worth keeping and the promise of the opening.
+- The preview contains one primary picture lane with its source audio and voice-role clips. The lowest picture lane is selected unless `--track N` specifies another zero-based lane. Use `--keep-audio` to include other audio tracks. Text, visual cutaways and other picture lanes are withheld from the preview. In-camera and baked-in effects remain visible. Review complex multicam edits in Studio.
+- `assembly/project.json` retains the complete proposed timeline. For media-based cuts, read `assembly/review.json` and `assembly/brief.json` for unmet requests. Edit the assembly in Studio. If the story needs a different order or timing, save the changes and run `draft --project` again to show a new preview.
+
+## Finish that cut
+
+After accepting the story, use [HyperFrames](hyperframes.md) for a visual explanation if needed. The example assumes an edit long enough to contain this card. Change the wording, placement and colors for the project.
+
+```sh
+python3 -B "$S/hyperframes.py" create --brand 'AT SEA' --value 'Dawn' \
+  --label 'The first crossing' --duration 2 --at 4 \
+  --project work/story/assembly/project.json --out work/insert
+python3 -B "$S/producer.py" finish work/story --approved-cut "$CUT_ID" \
+  --project work/insert/project.json --out work/v1
+```
+
+Set `CUT_ID` to the `cut` value from the reviewed draft. Omit the insert command and `--project` to render the existing assembly. The ID is a version check, not an authorization mechanism. It binds the preview, the selected story lane, its source file contents and the narration mix. The tool rejects a stale cut. It allows changes to other layers such as cutaways, titles, new audio beds and effects, so always review the final export in full. A user may delegate editorial approval up front. Never infer approval to upload media or spend money from that delegation.
+
+The final folder keeps an editable `project.json`, `export/export.mp4`, `export/build.md` and available subtitles. Keep the assembly, insert media and originals in place. Publication is a separate action.
