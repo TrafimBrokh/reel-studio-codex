@@ -6,6 +6,7 @@ import math
 import re
 
 from project import frames
+from adaptive_opening import apply_opening, choose, propose
 from talking_head_words import match_keywords
 
 
@@ -66,7 +67,8 @@ def union(spans):
     return merged
 
 
-def plan(project, words, scenes, report, *, track=1, rapid=False, intimate=False):
+def plan(project, words, scenes, report, *, track=1, rapid=False, intimate=False,
+         adaptive=False, faces=True):
     """Use seconds at the boundary, integer frames for all placement decisions."""
     clips, fps = project["clips"], project["fps"]
     settings = project.get("trackSettings", {}).get(str(track), {})
@@ -88,7 +90,21 @@ def plan(project, words, scenes, report, *, track=1, rapid=False, intimate=False
     minimum = math.ceil(.5*fps)
     inserted, cues, serial = [], [], 0
     aliases = {}
-    for start, hit, shot, source in interleave(candidates(words, scenes, fps), fps, rapid, intimate):
+    rows = candidates(words, scenes, fps)
+    early, pair = None, []
+    if adaptive:
+        rows = list(rows)
+        early, pair = choose(project, words, rows, used, identity, track, rapid, intimate,
+                             total, occupied, remaining)
+        report["opening"] = early
+        rapid = rapid and not intimate
+    ranked = interleave(rows, fps, rapid, intimate)
+    if pair:
+        # Resolve the selected pair first so a later, lower-ranked cue cannot
+        # consume its file or the precise frame where its word is spoken.
+        priority = {item: i for i, item in enumerate(pair)}
+        ranked = sorted(ranked, key=lambda row: priority.get((row[0], row[2]["id"], row[3]), 2))
+    for start, hit, shot, source in ranked:
         record = dict(at=start/fps, wordAt=hit["start"], text=hit["text"],
                       keyword=hit["keyword"], scene=shot["id"], evidence=source)
         cues.append(record)
@@ -98,19 +114,29 @@ def plan(project, words, scenes, report, *, track=1, rapid=False, intimate=False
         if start < 3*fps or start >= total-fps:
             record["skip"] = "speaker bookend"
             continue
+        if early and start < 5*fps and (early["mode"] == "calm" or
+                                      (pair and (start, shot["id"], source) not in pair)):
+            record["skip"] = "adaptive speaker hold"
+            continue
         if aliases[path] in used:
             record["skip"] = "used path"
             continue
         if remaining < minimum:
             record["skip"] = "coverage budget"
             continue
-        fast = rapid and start < 7*fps
+        auto_fast = bool(pair) and start < 5*fps
+        fast = auto_fast or (rapid and start < 7*fps)
         gap = 0 if fast else fps
         pos = bisect_left(occupied, (start,))
         if pos and occupied[pos-1][1]+gap > start:
             record["skip"] = "spacing"
             continue
         stop = total-fps
+        if auto_fast:
+            if start == pair[0][0]:
+                stop = min(stop, pair[1][0], start+remaining-minimum)
+            else:
+                stop = min(stop, 5*fps)
         if pos < len(occupied):
             next_start = occupied[pos][0]
             stop = min(stop, next_start-(0 if rapid and next_start < 7*fps else fps))
@@ -147,4 +173,6 @@ def plan(project, words, scenes, report, *, track=1, rapid=False, intimate=False
                   intimate=intimate, cues=sorted(cues, key=lambda c: c["at"]),
                   coverage=dict(insertSeconds=count/fps, insertFraction=count/total,
                                 budgetFraction=fraction, longGaps=gaps))
+    if early:
+        propose(project, words, inserted, early, track, faces)
     return sorted(inserted, key=lambda clip: clip["at"])
