@@ -6,6 +6,12 @@ marketing/
 *.zip
 *.mov
 *.mp4
+# Original, public Reel Studio demo films only
+!/site/media/panorama.mp4
+!/site/media/orbit.mp4
+!/site/media/form.mp4
+!/site/media/north.mp4
+!/site/media/review-demo.mp4
 *.m4a
 *.wav
 *.webm
