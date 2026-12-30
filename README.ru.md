@@ -58,6 +58,15 @@ codex plugin add reel-studio@reel-studio-local
 
 > $reel-studio:edit Отдели ведущего от фона, поставь на задний план studio.png и сохрани вертикальный MP4 1080×1920. Проверь края маски и склейки.
 
+## Reel Studio 7.0 · Producer
+
+> $reel-studio:producer Собери вертикальный ролик на 30 секунд из записей в этой папке. Сначала покажи монтаж с голосом без графики. После согласования выдели главную цифру анимацией HyperFrames, проверь экспорт и покажи правки.
+
+1. [Producer](plugins/reel-studio/skills/producer/SKILL.md) читает [описание канала](plugins/reel-studio/skills/edit/assets/brand.example.md), пишет сценарий и подбирает дубли. Посмотри [черновик](plugins/reel-studio/skills/edit/references/producer.md) и список исходных фрагментов с таймкодами. Если хочешь доверить выбор монтажа Codex, укажи это в запросе.
+2. К согласованной речи добавляются перебивки и субтитры. [HyperFrames](plugins/reel-studio/skills/edit/references/hyperframes.md) создаёт анимированные заголовки и карточки с числами или индикатором прогресса. Сохраняет редактируемый HTML и вертикальный MP4 без звука. Для рендера нужны Node 22.19+, npm и Chrome. Один раз выполни `python3 -B plugins/reel-studio/skills/edit/scripts/hyperframes.py setup`. Для прозрачной графики доступен [Remotion](plugins/reel-studio/skills/edit/references/motion.md).
+3. После экспорта открой `review.md`, посмотри [карту кадров](plugins/reel-studio/skills/edit/references/producer_frames.md) и прослушай отмеченные фрагменты. Автоматические правки можно проверить на отдельной копии. При следующем экспорте той же версии параметр `--compare` покажет, как изменилось число технических замечаний.
+4. Для [разбора в Gemini](plugins/reel-studio/skills/edit/references/gemini_review.md) задай `GEMINI_API_KEY` в окружении сервера до запуска редактора. В [панели проверки](plugins/reel-studio/skills/edit/references/studio_review.md) выбери **Разобрать весь ролик в Google Gemini**. Подтверждение разрешает отправить в Google выбранный MP4 целиком, включая речь и текст в кадре. Возможна плата за API. Каждую отправку нужно подтвердить отдельно. Без ключа доступны локальные проверки и карта кадров.
+
 ## Reel Studio 6.0
 
 В редакторе открой **Инструменты → Проект → Проверка ролика**. Можно начать с текущего монтажа или нажать **Проверить** после полного экспорта. Клик по замечанию перемещает плеер к нужному кадру. Сравни версии, нажми **Применить к монтажу** и сохрани результат. Клавиши **⌘Z** отменяют все правки проверки за один шаг.

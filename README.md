@@ -33,7 +33,7 @@ The interface is in Russian. Drop files into **Медиа** (Media), drag them o
 
 ## Install the Codex plugin
 
-Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the skill.
+Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the plugin with both skills.
 
 ```sh
 codex plugin marketplace add "$PWD"
@@ -47,6 +47,15 @@ Open a new Codex thread in your footage folder. Make sure the Python interpreter
 > $reel-studio:edit Cut long pauses from interview.mov and retime my transcript.srt. Find close-ups of the phone in demo.mp4, mute those inserts and open the 9:16 timeline for review.
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
+
+## Reel Studio 7.0 · Producer
+
+> $reel-studio:producer Make a 30-second vertical short from the recordings in this folder. Let me hear the clean cut first. After approval, illustrate the main figure with HyperFrames, check the export and show me the changes.
+
+1. [Producer](plugins/reel-studio/skills/producer/SKILL.md) reads the [brand brief](plugins/reel-studio/skills/edit/assets/brand.example.md), plans the script and uses the actual takes. Review the [clean cut](plugins/reel-studio/skills/edit/references/producer.md) and its source timecodes. To delegate editorial choices, say so in the prompt.
+2. Keep the approved dialogue while adding cutaways and captions. [HyperFrames](plugins/reel-studio/skills/edit/references/hyperframes.md) renders editable title and progress cards as silent vertical MP4 inserts. For local rendering install Node 22.19+, npm and Chrome, then run `python3 -B plugins/reel-studio/skills/edit/scripts/hyperframes.py setup` once. [Remotion](plugins/reel-studio/skills/edit/references/motion.md) remains available for transparent graphics.
+3. After export, open `review.md`, inspect the [frame map](plugins/reel-studio/skills/edit/references/producer_frames.md) and listen at the marked cuts. Review any automatic repairs in a separate copy. Use `--compare` on a subsequent delivery of the same cut to compare technical warnings.
+4. For an optional [Gemini review](plugins/reel-studio/skills/edit/references/gemini_review.md), supply `GEMINI_API_KEY` through the server environment and choose **Разобрать весь ролик в Google Gemini** in the [review panel](plugins/reel-studio/skills/edit/references/studio_review.md). Confirm only if the selected export, including speech and visible text, may go to Google. API charges may apply. Every new upload requires a separate decision. Without a key, local checks and the frame map remain available.
 
 ## Reel Studio 6.0
 
