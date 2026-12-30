@@ -1,6 +1,8 @@
 """Rank clean frames and render three editable portrait covers, entirely offline."""
 import argparse
 from bisect import bisect_right
+import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -12,12 +14,13 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from brandkit import PALETTES
-from cover_design import render
+from cover_design import checked_text, render_layout
 from cover_preview import preview
+import cover_reference
 from cover_score import score
 import local_fonts
 from producer_frames import _INPUT, _timestamps
-from project import color, media_info, number, string
+from project import color, media_info, number
 from reel import FF, local
 from tracks import clean_states
 
@@ -26,10 +29,8 @@ SIZE = (1080, 1920)
 
 
 def read(path):
-    path = local(path)
-    if path.stat().st_size > 4 * 1024**2:
-        raise ValueError("JSON file too large")
-    obj = json.loads(path.read_text(encoding="utf-8"))
+    raw = cover_reference.read_local(path, 4 * 1024**2)
+    obj = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=cover_reference.unique_keys)
     if not isinstance(obj, dict):
         raise ValueError("Expected a JSON object")
     return obj
@@ -144,40 +145,89 @@ def select(video, args, folder, stage):
 
 
 def artwork(args, source):
-    title = string(args.title if args.title is not None else source.get("title"), 72, "title")
-    series = args.series if args.series is not None else source.get("series", "")
+    # A new reference supplies defaults. On replay keep the saved overrides
+    # and compare them against the original reference without reading it again.
+    defaults = source.copy()
+    if args.match:
+        reference = cover_reference.load(args.match)
+        defaults.update(reference, sticker="")
+        if "font" in reference:
+            family = reference["font"]
+            bold = reference["style"] != "editorial"
+            faces = local_fonts.installed()
+            if (family, bold) not in faces and (family, not bold) in faces:
+                bold = not bold
+            defaults["font"] = dict(family=family, bold=bold)
+    elif "match" in source:
+        reference = cover_reference.normalize_reference(source["match"])
+    else:
+        reference = None
+    if args.reference_image and not reference:
+        raise ValueError("--reference-image needs --match or a saved match")
+
+    def option(key, fallback=""):
+        value = getattr(args, key)
+        return defaults.get(key, fallback) if value is None else value
+
+    title = checked_text(option("title"), 72, "title", multiline=True)
+    series, sticker = option("series"), option("sticker")
     if series != "":
-        series = string(series, 32, "series")
-    accent = source.get("accent", "#FBD85C")
+        checked_text(series, 32, "series")
+    if sticker != "":
+        checked_text(sticker, 72, "sticker")
+    position = option("position", "auto")
+    if position not in ("auto", "top", "bottom"):
+        raise ValueError("Choose auto, top or bottom for position")
+    tilt = number(option("tilt", 6), -12, 12, "tilt")
+    accent = defaults.get("accent", "#FBD85C")
     if args.brand:
         kit = PALETTES.get(args.brand)
         if kit is None:
             kit = read(args.brand)
-            if kit.get("brandVersion") != 1:
+            if type(kit.get("brandVersion")) is not int or kit["brandVersion"] != 1:
                 raise ValueError("Expected a v1 brand kit or a built-in palette")
         accent = kit["accent"]
-    font = source.get("font")
+    font = defaults.get("font")
     if args.font:
         font = dict(family=args.font, bold=True)
     if font is not None:
         font = local_fonts.clean(font)
-    return dict(title=title, series=series, accent=color(args.accent or accent), font=font)
+    art = dict(title=title, series=series, accent=color(args.accent or accent), font=font,
+               position=position, tilt=tilt, sticker=sticker)
+    if reference:
+        art["match"] = reference
+    return art
 
 
-def compose(stage, folder, variants, art, report):
+def _clean_frame(path):
+    raw = cover_reference.read_local(path, 16 * 1024**2)
+    with Image.open(BytesIO(raw), formats=["PNG"]) as frame:
+        if frame.size != SIZE or frame.is_animated:
+            raise ValueError("Use a still 1080 x 1920 clean frame")
+        photo = frame.convert("RGB")
+    # Avoid carrying a supplied frame's embedded metadata into published PNGs.
+    photo.info.clear()
+    return photo
+
+
+def _save_json(path, data):
+    encoded = (json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)+"\n").encode()
+    path.write_bytes(encoded)
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def compose(stage, folder, variants, art, report, reference_image=None):
     if not isinstance(variants, list) or not 1 <= len(variants) <= len(STYLES):
         raise ValueError("Expected one to three variants")
     entries, images, outputs = [], [], []
     font = local_fonts.resolve(art["font"]) if art["font"] else None
+    reference = art.get("match")
     for v in variants:
         style, name = v["style"], v["frame"]
         if style not in STYLES or any(row["style"] == style for row in entries):
             raise ValueError("Expected a unique cover style")
         if not re.fullmatch(r"frame-[0-9]{2}\.png", name):
             raise ValueError("Use a numbered frame PNG beside source.json")
-        path = folder / name
-        if path.is_symlink() or not path.is_file() or path.stat().st_size > 16 * 1024**2:
-            raise ValueError("Expected a local cover frame")
         at = number(v["at"], 0, 1800, "source time")
         box = v.get("box")
         if box is not None:
@@ -186,25 +236,41 @@ def compose(stage, folder, variants, art, report):
             x, y, w, h = [number(n, 0, 1, "box") for n in box]
             if not w or not h or x+w > 1.00001 or y+h > 1.00001:
                 raise ValueError("Invalid face bounds")
-        with Image.open(path, formats=["PNG"]) as frame:
-            if frame.size != SIZE:
-                raise ValueError("Use a 1080 x 1920 clean frame")
-            photo = frame.convert("RGB")
+        photo = _clean_frame(folder/name)
         if not (stage/name).exists():
             photo.save(stage/name)
-        result = render(photo, style, art["title"], art["series"], art["accent"], font,
-                        dict(box=box) if box else None)
+        result, layout = render_layout(
+            photo, style, art["title"], art["series"], art["accent"], font,
+            dict(box=box) if box else None, position=art["position"], tilt=art["tilt"],
+            sticker=art["sticker"])
         output = f"cover-{style}.png"
         result.save(stage/output)
         images.append((style, result, at))
         entries.append(dict(style=style, frame=name, at=at, box=box))
-        outputs.append(dict(style=style, file=output, at=at))
+        series = "" if style == "minimal" and art["sticker"] else art["series"]
+        actual = dict(style=style, series=series, accent=art["accent"], font=layout["font"],
+                      position=layout["position"], tilt=layout["tilt"])
+        row = dict(actual, file=output, at=at, text=layout["text"], title=art["title"],
+                   sha256=hashlib.sha256((stage/output).read_bytes()).hexdigest())
+        if reference:
+            row.update(matchTarget=style == reference["style"], matched=False)
+            if row["matchTarget"]:
+                report["match"] = cover_reference.compare_reference(reference, actual)
+                row["matched"] = not report["match"]["differences"]
+                if reference_image:
+                    pair = cover_reference.preview(reference_image, result)
+                    pair.save(stage/"match-preview.jpg", quality=93, subsampling=0)
+                    report["matchPreview"] = "match-preview.jpg"
+        outputs.append(row)
+    if reference and "match" not in report:
+        if reference_image:
+            raise ValueError("The matched style is absent from this cover source")
+        report["match"] = cover_reference.compare_reference(reference)
     preview(images, art["accent"]).save(stage/"mobile.jpg", quality=93, subsampling=0)
     report.update(variants=outputs, mobile="mobile.jpg", source="source.json")
     data = dict(coverVersion=1, variants=entries, **art)
-    for name, payload in (("source.json", data), ("covers.json", report)):
-        (stage/name).write_text(json.dumps(payload, indent=2, ensure_ascii=False,
-                                          allow_nan=False)+"\n", encoding="utf-8")
+    report["sourceSha256"] = _save_json(stage/"source.json", data)
+    _save_json(stage/"covers.json", report)
 
 
 def create(args):
@@ -218,19 +284,22 @@ def create(args):
         if args.source:
             if args.input or args.at is not None or args.clip:
                 raise ValueError("Use --source alone to re-render saved frames")
-            source = local(args.source)
+            source = args.source.expanduser()
             data = read(source)
-            if data.get("coverVersion") != 1:
+            if type(data.get("coverVersion")) is not int or data["coverVersion"] != 1:
                 raise ValueError("Expected a v1 cover source")
             art = artwork(args, data)
-            compose(stage, source.parent, data["variants"], art, dict(vision="saved", ranking=[]))
+            if args.match and not any(v["style"] == art["match"]["style"] for v in data["variants"]):
+                raise ValueError("The matched style is absent from this cover source")
+            compose(stage, source.parent, data["variants"], art, dict(vision="saved", ranking=[]),
+                    args.reference_image)
         else:
             if not args.input or not 1 <= args.samples <= 24:
                 raise ValueError("Choose a video or project and 1 to 24 samples")
             video, defaults = raw_input(args.input, args.clip)
             art = artwork(args, defaults)
             variants, report = select(video, args, folder, stage)
-            compose(stage, folder, variants, art, report)
+            compose(stage, folder, variants, art, report, args.reference_image)
         out.mkdir(mode=0o700, parents=True, exist_ok=False)
         for file in stage.iterdir():
             with (out/file.name).open("xb") as target, file.open("rb") as src:
@@ -239,7 +308,7 @@ def create(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("input", nargs="?", type=Path, help="Local raw video or project.json")
     parser.add_argument("--out", "-o", type=Path, required=True, help="Fresh output directory")
     parser.add_argument("--source", type=Path, help="Re-render saved source.json and clean frames")
@@ -249,13 +318,22 @@ def main():
     parser.add_argument("--no-vision", action="store_true", help="Skip local macOS face analysis")
     parser.add_argument("--title", help="Headline, up to 72 characters")
     parser.add_argument("--series", help="Short episode label, up to 32 characters")
+    parser.add_argument("--sticker", help="Minimal label, up to 72 characters (default series or title)")
+    parser.add_argument("--position", choices=("auto", "top", "bottom"),
+                        help="Fix placement inside the square crop or select automatically")
+    parser.add_argument("--tilt", type=float,
+                        help="Minimal sticker angle in degrees, -12 to 12, positive counterclockwise")
+    parser.add_argument("--match", type=Path, help="Local series recipe, decision or matched covers JSON")
+    parser.add_argument("--reference-image", type=Path,
+                        help="Compare a local image beside the matched design for visual review")
     parser.add_argument("--brand", help="Brand kit JSON or built-in palette for the accent")
     parser.add_argument("--accent", help="Override the accent with #RRGGBB")
     parser.add_argument("--font", help="Installed title font family")
     args = parser.parse_args()
     try:
         print(create(args))
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError,
+            SyntaxError, IndexError,
             ArithmeticError, subprocess.SubprocessError, Image.DecompressionBombError) as exc:
         parser.error(str(exc))
 
