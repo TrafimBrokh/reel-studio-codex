@@ -33,7 +33,7 @@ The interface is in Russian. Drop files into **Медиа** (Media), drag them o
 
 ## Install the Codex plugin
 
-Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the plugin with both skills.
+Use a Codex CLI with plugin support. From the repository root, register the local marketplace and install the plugin with all eleven skills.
 
 ```sh
 codex plugin marketplace add "$PWD"
@@ -47,6 +47,17 @@ Open a new Codex thread in your footage folder. Make sure the Python interpreter
 > $reel-studio:edit Cut long pauses from interview.mov and retime my transcript.srt. Find close-ups of the phone in demo.mp4, mute those inserts and open the 9:16 timeline for review.
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
+
+## Reel Studio 8.0 · From first line to delivery
+
+Ask [Producer](plugins/reel-studio/skills/producer/SKILL.md) to handle a short, or call [one of eleven skills](docs/production.md) at the point where you need it.
+
+> $reel-studio:producer Make a 30-second pour-over tutorial from my takes. Show me the story cut first. After approval, time the diagram to my explanation, inspect the rendered video, and prepare three covers and publication drafts. Keep everything local.
+
+- **Plan.** Compare [breakout posts with typical ones](plugins/reel-studio/skills/edit/references/competitors.md). Write [five opening options and a shoot sheet](plugins/reel-studio/skills/edit/references/screenplay.md). Reuse [approved preferences](plugins/reel-studio/skills/edit/references/director_memory.md) for a named channel.
+- **Edit.** Find [supporting footage](plugins/reel-studio/skills/sourcing/SKILL.md) and add a [chart, diagram, comparison, walkthrough or infographic](plugins/reel-studio/skills/edit/references/hyperframes.md). Keep captions above the animation.
+- **Review.** Inspect [four frames per second for the first eight seconds](plugins/reel-studio/skills/edit/references/opening_review.md), then up to one per second. An optional [Gemini review](plugins/reel-studio/skills/edit/references/gemini_review.md) can compare individual spoken lines with the picture and sound. Approve sending the movie and the lines separately. API charges may apply.
+- **Deliver.** Compare [three covers](plugins/reel-studio/skills/edit/references/covers.md) at phone size and prepare [drafts and tentative reminders](plugins/reel-studio/skills/edit/references/publish_kit.md) for Instagram Reels, TikTok and YouTube Shorts. No automatic posting.
 
 ## Reel Studio 7.0 · Producer
 
