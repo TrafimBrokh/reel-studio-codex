@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Reel Studio — Open-source video editing with Codex</title>
+  <meta name="description" content="A local macOS video editor for creators and Codex. Edit a timeline, inspect actual renders and compare repairs. Watch the demos and recreate them from source.">
+  <meta name="theme-color" content="#0b0e13">
+  <meta property="og:image" content="https://raw.githubusercontent.com/TrafimBrokh/reel-studio-codex/main/site/media/panorama.jpg">
+  <meta property="og:title" content="Reel Studio">
+  <meta property="og:description" content="An open-source video editor for macOS and Codex.">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="studio.js"></script>
+</head>
+<body id="top">
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 24 24"><path d="M6 3.8a1 1 0 0 1 1.5-.86l13.4 8.2a1 1 0 0 1 0 1.72l-13.4 8.2A1 1 0 0 1 6 20.2z"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></symbol>
+  <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" stroke="currentColor" fill="none" stroke-width="2"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7" stroke="currentColor" fill="none" stroke-width="2"/></symbol>
+</svg>
+<header class="wrap">
+  <a href="#top" class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M1 22.5 9.5 5h4L5 22.5zM9 22.5 17.5 5h4L13 22.5zM17 22.5 22.5 11 28 16.8z"/></svg>Reel Studio</a>
+  <nav>
+    <a href="#review"><span lang="en">Workflow</span><span lang="ru">Как работает</span></a>
+    <a href="#gallery"><span lang="en">Gallery</span><span lang="ru">Галерея</span></a>
+    <a href="#install"><span lang="en">Install</span><span lang="ru">Установка</span></a>
+    <a href="https://github.com/TrafimBrokh/reel-studio-codex#readme" data-guide><span lang="en">Docs</span><span lang="ru">Справка</span> <svg><use href="#out"/></svg></a>
+  </nav>
+  <div class="top-actions">
+    <button id="lang" aria-label="Switch to Russian">RU</button>
+    <a href="https://github.com/TrafimBrokh/reel-studio-codex" class="repo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.28-1.23-1.62-1.23-1.62-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.2.92.1-.71.39-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.02 1.12a10.5 10.5 0 0 1 5.51 0c2.1-1.42 3.02-1.12 3.02-1.12.6 1.51.23 2.63.11 2.91.71.77 1.14 1.75 1.14 2.95 0 4.23-2.58 5.16-5.03 5.43.4.35.75 1.02.75 2.06v3.01c0 .3.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <video id="sky" playsinline muted loop preload="none" aria-hidden="true" poster="media/panorama.jpg" src="media/panorama.mp4"></video>
+    <div class="wrap intro">
+      <div class="eyebrow"><i></i><span lang="en">Open source</span><span lang="ru">Открытый код</span> <span> / </span> macOS <span> / </span> v6.0</div>
+      <h1><span lang="en">Edit video<br>with <em>Codex.</em></span><span lang="ru">Монтируй<br>с <em>Codex.</em></span></h1>
+      <p><span lang="en">Describe your cut, fine-tune the timeline and check the finished video. Your footage stays on your Mac.</span><span lang="ru">Опиши монтаж, поправь таймлайн и проверь готовый ролик. Исходники остаются на твоём Mac.</span></p>
+      <div class="actions">
+        <a class="cta" href="#install"><span lang="en">Get started</span><span lang="ru">Начать</span><svg><use href="#down"/></svg></a>
+        <a class="watch" href="media/review-demo.mp4" data-film="review-demo"><svg><use href="#play"/></svg><span lang="en">Watch demo</span><span lang="ru">Смотреть демо</span></a>
+      </div>
+    </div>
+    <div class="wrap transport">
+      <button id="toggle" aria-label="Play"><svg><use href="#play"/></svg></button>
+      <output id="time">00:00</output>
+      <div class="rail"><div class="elapsed"></div><input id="seek" aria-label="Background video" type="range" min="0" max="10" step=".01" value="0"></div>
+      <span>00:10</span>
+      <a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/demo/make_panorama.py" class="credit">Alpine Lookout <svg><use href="#out"/></svg></a>
+    </div>
+  </section>
+  <section id="review" class="wrap section review">
+    <div class="copy">
+      <div class="kicker"><span lang="en">01 / Export review</span><span lang="ru">01 / Проверка экспорта</span></div>
+      <h2><span lang="en">Spot clipped <em>titles.</em></span><span lang="ru">Заметь обрезанный <em>титр.</em></span></h2>
+      <p><span lang="en">Reel Studio checks the rendered frames and marks issues on a timeline. Compare the original with a corrected copy before you apply the changes.</span><span lang="ru">Reel Studio проверяет кадры и отмечает проблемы по времени. Сравни исходный ролик с исправленной копией и реши, применять ли правки.</span></p>
+      <a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/plugins/reel-studio/skills/edit/references/studio_review.md" class="inline"><span lang="en">Read the review guide</span><span lang="ru">Как проверить ролик</span><svg><use href="#out"/></svg></a>
+    </div>
+    <a class="feature still" href="media/review-demo.mp4" data-film="review-demo">
+      <img src="media/review-demo.jpg" alt="" width="1280" height="720">
+      <span class="time">00:12</span><span class="round"><svg><use href="#play"/></svg></span>
+      <span class="sr"><span lang="en">Play before and after</span><span lang="ru">Посмотреть до и после</span></span>
+    </a>
+  </section>
+  <div class="wrap highlights">
+    <article><h3><a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/plugins/reel-studio/skills/edit/references/visual_qa.md"><span lang="en">Visual checks</span><span lang="ru">Поиск ошибок</span> <svg><use href="#out"/></svg></a></h3><p><span lang="en">Spot black frames, frozen shots and overlapping titles. Apple Vision can flag text covering a face.</span><span lang="ru">Найди чёрные кадры, зависания и пересечения титров. Apple Vision отметит текст, который закрывает лицо.</span></p></article>
+    <article><h3><a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/plugins/reel-studio/skills/edit/references/film_director.md"><span lang="en">Director notes</span><span lang="ru">Взгляд режиссёра</span> <svg><use href="#out"/></svg></a></h3><p><span lang="en">See how motion, sound and framing shift the mood. Pick a timecode to review the opening or a change of pace.</span><span lang="ru">Посмотри, как движение, звук и композиция меняют настроение. Перейди по таймкоду к началу сцены или смене ритма.</span></p></article>
+    <article><h3><a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/plugins/reel-studio/skills/edit/references/retention.md"><span lang="en">Audience retention</span><span lang="ru">Удержание</span> <svg><use href="#out"/></svg></a></h3><p><span lang="en">Import a CSV to see where viewers left or watched again. Keep measured retention separate from the editor’s estimates.</span><span lang="ru">Загрузи CSV и посмотри, где зрители уходят или пересматривают сцену. Замеры и оценки редактора показаны отдельно.</span></p></article>
+  </div>
+  <section id="gallery" class="wrap section gallery">
+    <div class="kicker"><span lang="en">02 / Gallery</span><span lang="ru">02 / Галерея</span></div>
+    <h2><span lang="en">Made with <em>Reel Studio.</em></span><span lang="ru">Сделано в <em>Reel Studio.</em></span></h2>
+    <p><span lang="en">Watch a finished cut or open its source to build your own version.</span><span lang="ru">Посмотри готовый ролик или возьми исходники и собери свою версию.</span></p>
+    <div class="films">
+      <article>
+        <a class="still" href="media/north.mp4" data-film="north" aria-label="Wild North">
+          <img src="media/north.jpg" width="720" height="1280" loading="lazy" alt="Wild North">
+          <span class="time">00:10</span><span class="round"><svg><use href="#play"/></svg></span>
+        </a>
+        <div class="caption"><div><h3>Wild North</h3><p><span lang="en">Landscape</span><span lang="ru">Пейзаж</span></p></div>
+          <a class="inline" href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/demo/make_demo.py"><span lang="en">Source</span><span lang="ru">Код</span><svg><use href="#out"/></svg></a>
+        </div></article>
+      <article>
+        <a class="still" href="media/form.mp4" data-film="form" aria-label="Form">
+          <img src="media/form.jpg" width="720" height="1280" loading="lazy" alt="Form">
+          <span class="time">00:06</span><span class="round"><svg><use href="#play"/></svg></span>
+        </a>
+        <div class="caption"><div><h3>Form</h3><p><span lang="en">Motion design</span><span lang="ru">Моушн-дизайн</span></p></div>
+          <a class="inline" href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/demo/make_gallery.py"><span lang="en">Source</span><span lang="ru">Код</span><svg><use href="#out"/></svg></a>
+        </div></article>
+      <article>
+        <a class="still" href="media/orbit.mp4" data-film="orbit" aria-label="Orbit">
+          <img src="media/orbit.jpg" width="720" height="1280" loading="lazy" alt="Orbit">
+          <span class="time">00:08</span><span class="round"><svg><use href="#play"/></svg></span>
+        </a>
+        <div class="caption"><div><h3>Orbit</h3><p><span lang="en">3D animation</span><span lang="ru">3D-анимация</span></p></div>
+          <a class="inline" href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/demo/make_gallery.py"><span lang="en">Source</span><span lang="ru">Код</span><svg><use href="#out"/></svg></a>
+        </div></article>
+    </div>
+  </section>
+  <section class="wrap section install" id="install">
+    <div class="copy">
+      <div class="kicker"><span lang="en">03 / Install</span><span lang="ru">03 / Установка</span></div>
+      <h2><span lang="en">Get started on <em>your Mac.</em></span><span lang="ru">Запусти на <em>Mac.</em></span></h2>
+      <p><span lang="en">You’ll need macOS 14+, Xcode Command Line Tools, Python 3.9+ and FFmpeg. Run these commands in Terminal to open Wild North in the local editor.</span><span lang="ru">Нужны macOS 14+, Xcode Command Line Tools, Python 3.9+ и FFmpeg. Введи команды в Терминале, чтобы открыть Wild North в локальном редакторе.</span></p>
+      <a class="inline" data-guide href="https://github.com/TrafimBrokh/reel-studio-codex#readme"><span lang="en">Full setup guide</span><span lang="ru">Инструкция по установке</span><svg><use href="#out"/></svg></a>
+    </div>
+    <div class="terminal">
+      <div class="bar"><span>Terminal</span><button class="copycode"><span lang="en">Copy</span><span lang="ru">Копировать</span></button></div>
+      <pre><code>git clone https://github.com/TrafimBrokh/reel-studio-codex.git
+cd reel-studio-codex
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install 'Pillow&gt;=9.1'
+./Reel-Studio.command</code></pre>
+      <details><summary><span lang="en">Add the Codex plugin</span><span lang="ru">Подключить плагин Codex</span></summary><p><span lang="en">If you have the Codex CLI, open another Terminal window in the project directory and run these commands.</span><span lang="ru">Установи Codex CLI. В другом окне Терминала зайди в папку проекта и выполни команды.</span></p>
+      <pre><code>codex plugin marketplace add "$PWD"
+codex plugin add reel-studio@reel-studio-local</code></pre></details>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><a href="#top" class="brand"><svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M1 22.5 9.5 5h4L5 22.5zM9 22.5 17.5 5h4L13 22.5zM17 22.5 22.5 11 28 16.8z"/></svg>Reel Studio</a><a href="https://github.com/TrafimBrokh">TrafimBrokh</a><a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/LICENSE">MIT</a><a href="https://github.com/TrafimBrokh/reel-studio-codex/issues"><span lang="en">Issues</span><span lang="ru">Обратная связь</span></a></footer>
+<dialog id="player" aria-labelledby="film-title">
+  <div class="bar"><strong id="film-title"></strong><button id="close" aria-label="Close">×</button></div>
+  <video controls playsinline preload="none"></video>
+  <div class="bar"><a id="source" class="inline" href="https://github.com/TrafimBrokh/reel-studio-codex/tree/main/demo"><span lang="en">View source</span><span lang="ru">Открыть код</span> <svg><use href="#out"/></svg></a>
+  <a id="download" class="inline" download><span lang="en">Download MP4</span><span lang="ru">Скачать MP4</span> <svg><use href="#down"/></svg></a></div>
+</dialog>
+</body>
+</html>
