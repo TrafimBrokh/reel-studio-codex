@@ -2,14 +2,18 @@
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import quote, urlparse
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+
+from hf_still import MAX_BATCH_PIXELS, label, read_still
 
 # Output/anchor root: $REEL_STUDIO_ROOT if set, else the current working directory (your project).
 PROJECT_ROOT = Path(os.environ.get("REEL_STUDIO_ROOT") or Path.cwd()).resolve()
@@ -130,7 +134,114 @@ def save(data: bytes, subject: str, ext: str, brand: bool, dest_rel: str) -> Pat
     return out.resolve()
 
 
-# ---- modes ---------------------------------------------------------------
+# ---- approved local stills -------------------------------------------------
+
+def _private_file(path):
+    return open(path, "xb", opener=lambda name, flags: os.open(name, flags, 0o600))
+
+
+def _local_path(value):
+    if "://" in value:
+        raise argparse.ArgumentTypeError("Use a local filesystem path")
+    try:
+        path = Path(value).expanduser()
+        # macOS places aliases for system directories directly under the root.
+        if any(parent.is_symlink() for parent in path.absolute().parents if len(parent.parts) > 2):
+            raise argparse.ArgumentTypeError("Use a local folder without symlinks")
+        return path
+    except (OSError, RuntimeError):
+        raise argparse.ArgumentTypeError("Check the local path and permissions") from None
+
+
+def _contact_sheet(folder, rows, kind):
+    """Show the whole frame and any transparency, keyed to the exported filenames."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    cols = min(3, len(rows))
+    sheet = Image.new("RGB", (360 * cols + 16, 280 * ((len(rows) + cols - 1) // cols) + 52), "#10171e")
+    draw = ImageDraw.Draw(sheet)
+    try:
+        title = ImageFont.load_default(size=18)
+        font = ImageFont.load_default(size=14)
+    except TypeError:  # Pillow 9.1–10.0 has a fixed-size bitmap default.
+        title = font = ImageFont.load_default()
+    draw.text((16, 16), f"REEL STUDIO   /   {kind.upper()}   /   {len(rows):02}", "#72eac3", font=title)
+    for i, row in enumerate(rows):
+        x, y = 16 + i % cols * 360, 52 + i // cols * 280
+        draw.rectangle((x, y, x + 343, y + 223), fill="#26333e")
+        with Image.open(folder / row["file"]) as thumb:
+            thumb.thumbnail((344, 224), Image.Resampling.LANCZOS)
+            left, top = x + (344 - thumb.width) // 2, y + (224 - thumb.height) // 2
+            if row["hasAlpha"]:
+                board = Image.new("RGB", thumb.size, "#bec7ce")
+                checks = ImageDraw.Draw(board)
+                for v in range(0, thumb.height, 12):
+                    for u in range(v % 24, thumb.width, 24):
+                        checks.rectangle((u, v, u + 11, v + 11), "#e8edf1")
+                board.paste(thumb, mask=thumb.getchannel("A"))
+                sheet.paste(board, (left, top))
+            else:
+                sheet.paste(thumb, (left, top))
+        draw.text((x, y + 234), row["file"], "#ffffff", font=font)
+        size = f'{row["width"]} x {row["height"]} px'
+        if row["hasAlpha"]:
+            size += "   /   alpha"
+        right = x + 344 - draw.textlength(size, font=font)
+        draw.text((right, y + 234), size, "#acbecf", font=font)
+    with _private_file(folder / "contact-sheet.png") as target:
+        sheet.save(target, "PNG")
+
+
+def do_local(args):
+    if len(args.files) > 24:
+        raise ValueError("Choose up to 24 local stills with the same source and permissions")
+    manifest = dict(version=1, kind=args.kind, rights=args.rights, source=label(args.source),
+                    credit=label(args.credit) if args.credit else "", contactSheet="contact-sheet.png",
+                    images=[])
+    out = args.out
+    if out.exists() or out.is_symlink():
+        raise ValueError("Choose a new output directory")
+    out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as temp:
+        folder = Path(temp)
+        remaining = MAX_BATCH_PIXELS
+        for i, source in enumerate(args.files, 1):
+            try:
+                image, digest, fmt = read_still(source, remaining)
+            except ValueError as error:
+                raise ValueError(f"Image {i}. {error}") from None
+            remaining -= image.width * image.height
+            path = folder / f"image-{i:02}.png"
+            with image, _private_file(path) as target:
+                image.save(target, "PNG")
+                manifest["images"].append(dict(file=path.name, width=image.width, height=image.height,
+                                               hasAlpha=image.mode == "RGBA", sourceFormat=fmt,
+                                               sourceSha256=digest))
+            checksum = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024**2), b""):
+                    checksum.update(chunk)
+            manifest["images"][-1]["sha256"] = checksum.hexdigest()
+        _contact_sheet(folder, manifest["images"], args.kind)
+        encoded = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        with _private_file(folder / "manifest.json") as target:
+            target.write(encoded.encode("utf-8"))
+        # Reserve the destination only after all images pass. Link the manifest last.
+        out.mkdir(mode=0o700)
+        published = []
+        try:
+            for name in [row["file"] for row in manifest["images"]] + ["contact-sheet.png", "manifest.json"]:
+                os.link(folder / name, out / name)
+                published.append(out / name)
+        except OSError:
+            for path in published:
+                path.unlink(missing_ok=True)
+            out.rmdir()
+            raise
+    print(encoded, end="")
+
+
+# ---- online modes ----------------------------------------------------------
 
 def do_url(args) -> "None":
     data, ct = fetch_bytes(args.url)
@@ -207,7 +318,7 @@ def do_stock(args) -> "None":
 
 def main() -> "None":
     parser = argparse.ArgumentParser(
-        description="Download still images into the marketing/ asset tree.",
+        description=__doc__,
     )
     sub = parser.add_subparsers(dest="mode", required=True)
 
@@ -220,6 +331,18 @@ def main() -> "None":
         p.add_argument("--dest", default=None,
                        help="override destination, relative to marketing/assets/ "
                             "(e.g. 'graphics' — must stay inside the asset tree)")
+
+    local = sub.add_parser("local", help="prepare approved local stills offline", allow_abbrev=False,
+                           description="Import 1–24 stills with one declared source and permission. "
+                                       "Check reuse rights and redact private pixels before import.")
+    local.add_argument("files", nargs="+", type=_local_path,
+                       help="PNG, JPEG or WebP, up to 32 MiB and 24 MP each, 120 MP total")
+    local.add_argument("--kind", required=True, choices=("logo", "image", "screenshot"))
+    local.add_argument("--rights", required=True, choices=("owned", "licensed", "permitted", "public-domain"))
+    local.add_argument("--source", required=True, help="Public source label or clean HTTPS link")
+    local.add_argument("--credit", help="Attribution or licence details for every image")
+    local.add_argument("--out", required=True, type=_local_path,
+                       help="New private folder for PNGs, contact sheet and manifest")
 
     p_url = sub.add_parser("url", help="download a direct image URL")
     p_url.add_argument("url", help="direct link to an image file")
@@ -237,6 +360,13 @@ def main() -> "None":
     add_common(p_stock)
 
     args = parser.parse_args()
+    if args.mode == "local":
+        try:
+            return do_local(args)
+        except ValueError as error:
+            local.error(str(error))
+        except (OSError, RuntimeError):
+            local.error("Cannot import local files. Check paths, permissions and available space.")
     {"url": do_url, "logo": do_logo, "stock": do_stock}[args.mode](args)
 
 
