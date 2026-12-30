@@ -186,6 +186,7 @@ def _review_export(movie, out, args, previous):
                 errors=qa["summary"]["errors"], warnings=qa["summary"]["warnings"],
                 geminiReviewed=bool(ai), framesReady=bool(report["frames"]),
                 comparedLines=len((ai or {}).get("coverage", [])),
+                laterSamples=len((report.get("opening") or {}).get("rest_frames", [])),
                 openingSamples=len((report.get("opening") or {}).get("frames", [])))
     lines = ["# Просмотр перед выпуском", "", "[Ролик](export/export.mp4) · "
              "[Отчёт по сценам](review/review.html) · [Монтажный лист](export/build.md)", "",
@@ -203,6 +204,8 @@ def _review_export(movie, out, args, previous):
             lines += ["", "Звуковая дорожка отсутствует. Проверьте, запланирован ли немой ролик."]
     if report.get("opening"):
         lines += ["", f'[Первые секунды · кадров {data["openingSamples"]}](review/opening/opening.jpg)', ""]
+        if data["laterSamples"]:
+            lines += [f'[До финала · кадров {data["laterSamples"]}](review/opening/review.md)', ""]
         lines.extend("- " + _plain(item) for item in report["opening"]["observations"])
     for item in report["warnings"]:
         lines += ["", "**Внимание.** " + _plain(item)]

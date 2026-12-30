@@ -30,6 +30,24 @@ class OpeningReview(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), data)
         return data
 
+    def test_paginated_body_covers_ending_and_bounds_long_exports(self):
+        for duration, step in [(74, 1), (191, 2)]:
+            data = self.review(f"testsrc2=s=96x160:r=4:d={duration}")
+            expected = list(range(8, duration, step))
+            self.assertEqual(data["rest_every"], step)
+            self.assertEqual([x["time_s"] for x in data["rest_frames"]], expected)
+            self.assertEqual(data["rest_sheets"], ["rest.jpg", "rest-2.jpg", "rest-3.jpg"])
+            notes = (self.out / "review.md").read_text()
+            for name in data["rest_sheets"]:
+                self.assertIn(name, notes)
+                with Image.open(self.out / name) as sheet:
+                    sheet.verify()
+            self.assertIn(data["rest_frames"][-1]["file"], notes)
+            self.out = self.out.with_name("longer")
+            self.movie = self.movie.with_name("longer.mp4")
+            self.command[3] = str(self.movie)
+            self.command[5] = str(self.out)
+
     def test_quarter_seconds_cut_tail_and_sound(self):
         data = self.review(
             "color=blue:s=96x160:r=12:d=11,drawbox=color=yellow:t=fill:enable='gte(t,1)'",

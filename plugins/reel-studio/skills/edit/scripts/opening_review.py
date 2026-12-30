@@ -15,6 +15,23 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 from film_director import INPUT, MAX_SECONDS, _decode
 from reel import local
 
+MAX_REST = 180
+PAGE = 32
+
+
+def _rest_sheets(count):
+    return ["rest.jpg" if i == 0 else f"rest-{i // PAGE + 1}.jpg"
+            for i in range(0, count, PAGE)]
+
+
+def _thumbs(paths):
+    images = []
+    for path in paths:
+        with Image.open(path) as image:
+            image.thumbnail((360, 360), Image.Resampling.LANCZOS)
+            images.append(image.convert("RGB"))
+    return images
+
 
 def _timing(source):
     fields = ("format=start_time,duration:stream=codec_type,start_time,duration,width,height"
@@ -49,7 +66,7 @@ def _sample(source, folder, duration, delay, every):
     count = len(times)
     graph = f"fps=4:start_time=0:round=up:eof_action=pass,select='gte(n,{first})"
     if every:
-        times.extend(8 + i * every for i in range(32))
+        times.extend(8 + i * every for i in range(MAX_REST))
         graph += f"*(lt(n,32)+not(mod(n-32,{4 * every})))"
     # Preserve display aspect even when the source has non-square pixels.
     graph += ("',scale='max(1,round(min(960,min(960,ih)*dar)))':"
@@ -66,19 +83,17 @@ def _sample(source, folder, duration, delay, every):
     expected = sum(t < duration for t in times)
     if result.returncode or not files or len(files) < expected - 1:
         raise ValueError("Incomplete picture sequence. Check the export duration and video stream.")
-    images = []
-    for path in files:
-        with Image.open(path) as image:
-            image.thumbnail((360, 360), Image.Resampling.LANCZOS)
-            images.append(image.convert("RGB"))
-    times = times[:len(images)]
-    frames, visual = visual_metrics(images[:count], times[:count])
+    # Build one page at a time to bound decoded memory even on long films.
+    times = times[:len(files)]
+    images = _thumbs(files[:count])
+    frames, visual = visual_metrics(images, times[:count])
     rest = [dict(time_s=t) for t in times[count:]]
     for frame, path in zip(frames + rest, files):
         frame["file"] = "frames/" + path.name
-    write_sheet(images[:count], times[:count], folder / "opening.jpg")
-    if rest:
-        write_sheet(images[count:], times[count:], folder / "rest.jpg")
+    write_sheet(images, times[:count], folder / "opening.jpg")
+    for number, name in enumerate(_rest_sheets(len(rest))):
+        start = count + number * PAGE
+        write_sheet(_thumbs(files[start:start+PAGE]), times[start:start+PAGE], folder / name)
     return frames, visual, rest
 
 
@@ -244,8 +259,8 @@ def _review(frames, visual, audio, rest):
 
 def _notes(report):
     lines = ["# Первые секунды", "", "![Начало](opening.jpg)", ""]
-    if report["rest_frames"]:
-        lines += ["![Выборка после восьмой секунды](rest.jpg)", ""]
+    for index, name in enumerate(report["rest_sheets"], start=1):
+        lines += [f"![После восьмой секунды · лист {index}]({name})", ""]
     lines.extend("- " + note for note in report["observations"])
     if report["visual"]["cut_candidates_s"]:
         changes = [f"[{f['time_s']:.2f} с]({f['file']})" for f in report["frames"] if f["cut_candidate"]]
@@ -277,6 +292,8 @@ def review_opening(video, out, rest_every=0):
         folder = Path(work)
         try:
             duration, delay, has_audio = _timing(source)
+            if rest_every:
+                rest_every = max(rest_every, math.ceil((duration - 8) / MAX_REST))
             frames, visual, rest = _sample(source, folder, duration, delay, rest_every)
         except subprocess.TimeoutExpired:
             raise ValueError("Opening review timed out") from None
@@ -292,11 +309,12 @@ def review_opening(video, out, rest_every=0):
             observations.append(f"Изображение начинается с {delay:.3f} с. До этого кадры не отбирались.")
         if estimated:
             observations.append("Длительность в метаданных занижена. Конец ролика указан приблизительно.")
-        if len(rest) == 32 and rest[-1]["time_s"] + rest_every < duration:
-            observations.append("После восьмой секунды отобраны только первые 32 кадра с заданным шагом.")
+        if rest:
+            observations.append(f"После восьмой секунды шаг выборки — {rest_every} с. Кадров — {len(rest)}.")
         report = dict(schema="reel-studio.opening-review.v1", duration_s=duration, opening_s=opening,
                       fps=4, sheet="opening.jpg", frames=frames, visual=visual, audio=audio,
                       video_start_s=delay, duration_estimated=estimated,
+                      rest_sheets=_rest_sheets(len(rest)),
                       rest_every=rest_every, rest_frames=rest, rest_sheet="rest.jpg" if rest else None,
                       review_requests=requests, observations=observations, notes="review.md")
         (folder / "review.md").write_text(_notes(report), encoding="utf-8")
@@ -316,7 +334,7 @@ def main():
     parser.add_argument("video", type=Path)
     parser.add_argument("--out", "-o", type=Path, required=True, help="Fresh directory for review files")
     parser.add_argument("--rest-every", type=int, default=0,
-                        help="After 8 s, sample every N whole seconds, up to 32 stills (default off)")
+                        help="After 8 s, sample at least N seconds apart, up to 180 stills (default off)")
     args = parser.parse_args()
     try:
         print(json.dumps(review_opening(args.video, args.out, args.rest_every), ensure_ascii=False))

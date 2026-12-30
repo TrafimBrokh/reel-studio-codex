@@ -8,7 +8,7 @@ python3 -B "$S/opening_review.py" "edit/export/export.mp4" \
   --out "review/opening-v1" --rest-every 1
 ```
 
-Open `review.md` in the output directory. It links the checks to individual stills and embeds `opening.jpg`. The contact sheet samples at 4 fps from 0 to 7.75 seconds, up to 32 stills. Shorter cuts stop earlier. For longer cuts, `--rest-every 1` adds `rest.jpg` with up to 32 samples starting at 8 seconds, one second apart. Use `--rest-every 2` for two-second intervals or omit the flag for the opening alone.
+Open `review.md` in the output directory. It links the checks to individual stills and embeds `opening.jpg`. The contact sheet samples at 4 fps from 0 to 7.75 seconds, up to 32 stills. Shorter cuts stop earlier. For longer cuts, `--rest-every 1` captures one frame each second from 8 seconds through the rest of a short. The first page is `rest.jpg`. More follow as `rest-2.jpg` and so on, up to 32 frames per page. To cover long films with at most 180 additional frames, the tool increases the interval to the next whole number of seconds when necessary. Check `rest_every` for the actual spacing. Producer and the editor use this combined pass by default. Use `--rest-every 2` for two-second intervals or omit the flag for the opening alone.
 
 Times mark playback positions. A low frame rate can show the same picture at several positions. The sampler skips positions before the video stream begins. It accepts MP4, MOV, M4V, WebM and MKV exports up to 30 minutes and 8192 pixels on each side.
 

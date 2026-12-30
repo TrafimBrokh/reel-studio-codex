@@ -18,6 +18,8 @@
       ${data.observations.map(note).join("")}
       ${links.opening?`<img width="100%" alt="Первые секунды с шагом в четверть секунды" src="./${esc(links.opening)}">
         <div class="fr-download">${media(links.opening,"Начало JPG","opening.jpg")}</div>`:""}
+      ${(links.restSheets||[]).map((id,i)=>`<details><summary>После восьмой секунды · лист ${i+1}</summary>
+        <img loading="lazy" width="100%" alt="Продолжение ролика" src="./${esc(id)}"></details>`).join("")}
       ${data.review_requests.map(i=>cue({start:i.time_s,message:i.question})).join("")}
     </details>`;
   }
@@ -172,7 +174,7 @@
         ${note("Если найдены обрезанные титры, наложения или короткие пропуски до трёх кадров, редактор попробует их исправить и проверит результат. Это может открыть ранее обрезанные кадры.")}
         <label><input type="checkbox" class="fr-faces" ${state.faces?"checked":"disabled"}> Проверить лица и текст через Apple Vision</label>
         <label><input type="checkbox" class="fr-frames" checked> Собрать карту кадров и лист проверки на Mac</label>
-        <label><input type="checkbox" class="fr-opening" checked> Разобрать первые 8 секунд на Mac · 4 кадра в секунду</label>
+        <label><input type="checkbox" class="fr-opening" checked> Проверить на Mac · первые 8 секунд по 4 кадра/с, далее до 1 кадра/с</label>
         <label><input type="checkbox" class="fr-vision" ${state.model?"":"disabled"}> Разобрать кадры в локальной модели Ollama</label>
         ${note(state.model?"Модель получит выборку кадров для рекомендаций.":"Чтобы включить Ollama, задайте REEL_REVIEW_MODEL перед запуском.")}
         <label><input type="checkbox" class="fr-gemini" autocomplete="off" ${state.geminiReady?"":"disabled"}> Разобрать весь ролик в Google Gemini</label>
