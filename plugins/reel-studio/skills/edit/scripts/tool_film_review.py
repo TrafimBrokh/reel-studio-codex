@@ -130,6 +130,10 @@ def _run(session, job, folder, video, options):
                     path = opening/name
                     if path.is_file() and not path.is_symlink():
                         links[field] = session.serve(path)
+                for name in report["opening"].get("rest_sheets", []):
+                    path = opening/name
+                    if path.is_file() and not path.is_symlink():
+                        links.setdefault("restSheets", []).append(session.serve(path))
             if repair.get("video") and repair.get("changes"):
                 links["fixed"] = session.serve(review_dir/"repair"/"export"/"export.mp4")
             job["view"] = dict(id=job["id"], state="done", report=report, links=links,

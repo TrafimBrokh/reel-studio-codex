@@ -10,7 +10,7 @@ python3 -B "$S/film_review.py" "edit/export/export.mp4" \
 
 Open `review/first pass/review.html` locally. This self-contained Russian report needs no server, JavaScript or internet. Expand the segment table and use the timecodes to watch the original at each flagged moment. The report can contain embedded thumbnails, model notes and private audience data. The JSON, quality evidence and optional repair folder stay beside it. Check what is safe to share.
 
-- Add `--opening` for a [dense view of the opening](opening_review.md). Review four stills per second for up to eight seconds alongside sound onset, possible cuts and questions. Check the movie itself for motion and speech.
+- Add `--opening` for a [dense view of the opening](opening_review.md). Review four stills per second for up to eight seconds alongside sound onset, possible cuts and questions. The pass continues at up to one frame per second through the rest of the movie. Check the movie itself for motion and speech.
 - [Visual checks](visual_qa.md) flag candidate problems such as interruptions, clipping or text outside the frame. The scan samples frames. A dark opening or held image can be intentional.
 - [Direction](film_director.md) estimates attention, composition, pacing and emotional tone from editing cues. Scores range from 0 to 100. They do not measure an audience.
 - [Apple Vision](face_review.md) checks face framing and title placement on macOS. Use `--no-faces` to skip it.

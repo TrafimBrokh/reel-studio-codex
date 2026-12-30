@@ -71,7 +71,7 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
 
     def opening_guide():
         from opening_review import review_opening
-        return review_opening(video, out/"opening")
+        return review_opening(video, out/"opening", rest_every=1)
 
     def picture_guide():
         import producer_frames
@@ -288,8 +288,10 @@ def _opening(data, folder):
     summary = f'Кадров в выборке — {len(data["frames"])}. Первые {data["opening_s"]:.2f} с, 4 кадра в секунду.'
     notes = "".join(f"<p>{escape(item)}</p>" for item in data["observations"])
     questions = [dict(start=r["time_s"], message=r["question"]) for r in data["review_requests"]]
+    pages = "".join(_sheet(folder, name) for name in data.get("rest_sheets", []))
+    tail = ('<details><summary>От восьмой секунды до финала</summary>' + pages + '</details>') if pages else ""
     return ('<section><h2>Первые секунды</h2>' + f'<p>{summary}</p>' + notes +
-            _sheet(folder, "opening.jpg") + _notes(questions) + '</section>')
+            _sheet(folder, "opening.jpg") + tail + _notes(questions) + '</section>')
 
 
 def _frames(data, folder):
