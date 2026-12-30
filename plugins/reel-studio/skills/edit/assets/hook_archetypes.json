@@ -1,0 +1,343 @@
+[
+  {
+    "id": "visible-delta",
+    "name": "Same frame, one change",
+    "motive": "A visible improvement invites the viewer to work out how to repeat it.",
+    "emotion": "Surprise turning into confidence",
+    "opening": "Switch between two matching shots. Name the one thing that moved.",
+    "camera": "Lock framing, focus and exposure. Align a fixed edge across the cut and label each state beside it.",
+    "proof": "Show the adjustment in a wider shot and repeat the comparison with the same settings.",
+    "payoff": "Leave both states on screen long enough to judge the difference.",
+    "avoid": "Changing colour grading or cropping between samples can manufacture the effect.",
+    "example": "Watch the shadow when I move this white card.",
+    "formats": ["tutorial", "demo", "review"],
+    "beats": [
+      "Show the change before naming the technique.",
+      "Point out the edge worth watching.",
+      "Widen to reveal the hand making the adjustment.",
+      "Return to the matching shots so viewers can check it."
+    ]
+  },
+  {
+    "id": "missing-step",
+    "name": "Between the instructions",
+    "motive": "A gap in a familiar sequence creates curiosity about the small action that makes it work.",
+    "emotion": "Puzzlement giving way to relief",
+    "opening": "Place a failed attempt next to the instructions. Point to the step where the attempt went wrong.",
+    "camera": "Shoot straight down over the workspace. Hold on the fingertips at the point where a usual edit would skip ahead.",
+    "proof": "Run the tricky join once without the extra action and once with it, using matching materials.",
+    "payoff": "Give a visible cue that tells a beginner when to move on.",
+    "avoid": "Do not invent a missing instruction or hide a second correction off camera.",
+    "example": "My stamp slipped as I pressed down.",
+    "formats": ["tutorial", "explainer", "demo"],
+    "beats": [
+      "Let the crooked result register.",
+      "Locate the troublesome hand movement.",
+      "Place a guide along the edge of the stamp in real time.",
+      "Lift the stamp and check the new print against the guide."
+    ]
+  },
+  {
+    "id": "prediction-pause",
+    "name": "Make your pick",
+    "motive": "Choosing an outcome gives the viewer a reason to compare an intuition with the result.",
+    "emotion": "Playful suspense",
+    "opening": "Present two plausible outcomes and a clear way to decide between them. Allow a short silent guess.",
+    "camera": "Frame the contenders side by side at the same height. Keep the A and B labels anchored through the test.",
+    "proof": "Match the materials and test conditions, then show what happened to both entries.",
+    "payoff": "Resolve the question on screen and explain one clue that helped predict the outcome.",
+    "avoid": "Show both attempts to the end and give each a fair starting point.",
+    "example": "Which bridge holds more coins, arch or pleat?",
+    "formats": ["explainer", "demo", "review"],
+    "beats": [
+      "Make the two shapes easy to distinguish.",
+      "Invite a silent choice.",
+      "Add equal loads in view and track the counts.",
+      "Show the first bend and revisit the guess."
+    ]
+  },
+  {
+    "id": "one-take-test",
+    "name": "Keep the test in view",
+    "motive": "Sceptical viewers can inspect the parts of a demonstration that an edit might conceal.",
+    "emotion": "Doubt turning into an informed judgement",
+    "opening": "State a narrow claim and put the pass condition in the first frame.",
+    "camera": "Use a fixed three-quarter view. Keep the object, the indicator and both hands inside the frame from setup to inspection.",
+    "proof": "Show the starting condition, full attempt and final indicator in one continuous shot at normal speed.",
+    "payoff": "Report what happened on this attempt, including any failure or inconclusive result.",
+    "avoid": "A single pass cannot establish long-term reliability or performance in other conditions.",
+    "example": "Will this bottle leak upside down?",
+    "formats": ["review", "demo", "explainer"],
+    "beats": [
+      "Inspect the dry sheet and filled bottle.",
+      "Show the lid closing.",
+      "Invert the bottle over the sheet for the stated interval.",
+      "Lift the sheet towards the lens for the verdict."
+    ]
+  },
+  {
+    "id": "wrong-tool",
+    "name": "Borrowed from another drawer",
+    "motive": "Seeing an everyday object outside its usual setting invites a search for a useful shared property.",
+    "emotion": "Amusement and resourcefulness",
+    "opening": "Bring a surprising household object into a recognisable task. Name its new job.",
+    "camera": "Follow the object from a familiar resting place to the work surface. Cut close as it makes contact.",
+    "proof": "Show the contact point and the resulting mark together. Compare with a standard tool on a scrap piece if available.",
+    "payoff": "Name the property that made the substitution useful and a situation where it falls short.",
+    "avoid": "Skip unsafe substitutions and claims that a makeshift tool replaces specialist equipment.",
+    "example": "This old comb makes ripples in clay.",
+    "formats": ["tutorial", "demo", "story"],
+    "beats": [
+      "Introduce the unlikely object.",
+      "Show the feature that caught your eye.",
+      "Try a short pass on scrap material.",
+      "Reveal the finished texture and its limits."
+    ]
+  },
+  {
+    "id": "constraint-clock",
+    "name": "What fits before the bell",
+    "motive": "A genuine time limit makes each choice and sacrifice visible.",
+    "emotion": "Urgency followed by release",
+    "opening": "Put the timer beside the unfinished task and give one observable finish condition.",
+    "camera": "Mount the camera above the work surface with a physical timer in one corner. Keep the entire short attempt in view.",
+    "proof": "Record the countdown and work together at normal speed. Stop on the signal, even with work left.",
+    "payoff": "Inspect the exact state at zero and name one thing you kept or gave up.",
+    "avoid": "Avoid fabricated deadlines, reset timers and passing off later touch-ups as part of the attempt.",
+    "example": "Can I draw a recognisable fox in fifteen seconds?",
+    "formats": ["demo", "story", "tutorial"],
+    "beats": [
+      "Start with a blank page and a visible limit.",
+      "Choose the feature that matters most.",
+      "Let the last few seconds play without commentary.",
+      "Set the pen down and show the result."
+    ]
+  },
+  {
+    "id": "familiar-friction",
+    "name": "There it goes again",
+    "motive": "Recognition of a small recurring annoyance makes a modest fix feel personally useful.",
+    "emotion": "Shared frustration and relief",
+    "opening": "Start mid-struggle. Describe the exact thing the viewer has probably tried.",
+    "camera": "Use a close point-of-view shot with a plain background. Keep the snag clear of captions and fingers.",
+    "proof": "Repeat the full everyday action after the adjustment, including the moment the problem usually returns.",
+    "payoff": "Show how to leave the object ready for the next use.",
+    "avoid": "Keep the inconvenience in proportion and avoid shaming people for their usual method.",
+    "example": "Where did the end of this tape go again?",
+    "formats": ["tutorial", "demo", "review"],
+    "beats": [
+      "Let the searching fingertip tell the story.",
+      "Find the edge and make a small folded tab.",
+      "Put the roll down, pick it up and start the next strip."
+    ]
+  },
+  {
+    "id": "hidden-cost",
+    "name": "Count the leftovers",
+    "motive": "A decision looks different when the viewer can see resources that usually disappear from the final shot.",
+    "emotion": "Unease becoming clarity",
+    "opening": "Put the finished item beside everything spent or discarded to make it.",
+    "camera": "Shoot an overhead inventory on a neutral surface. Group inputs by type and label the unit and batch size.",
+    "proof": "Count actual inputs and usable outputs from one stated run. Distinguish waste from reusable leftovers.",
+    "payoff": "Give the total for this run and point to the step worth reconsidering.",
+    "avoid": "Do not extrapolate one batch into guaranteed savings or omit failed attempts from the count.",
+    "example": "How many test sheets went into this one print?",
+    "formats": ["review", "explainer", "story"],
+    "beats": [
+      "Admire the single finished piece.",
+      "Slide the test pile into frame.",
+      "Sort and count what each adjustment used.",
+      "Identify the largest source of waste in this run."
+    ]
+  },
+  {
+    "id": "reverse-trail",
+    "name": "Follow the mark back",
+    "motive": "A repeated physical clue gives the viewer a concrete mystery to solve alongside the maker.",
+    "emotion": "Intrigue and discovery",
+    "opening": "Show an odd trace in the finished work and ask where it first appeared.",
+    "camera": "Start in macro. Pull back to reveal the pattern, then match the mark's position across earlier stages.",
+    "proof": "Compare samples from successive stages and repeat the suspected step with one variable changed.",
+    "payoff": "Return to the original mark with a tested explanation or name what remains uncertain.",
+    "avoid": "A visual resemblance alone cannot establish the cause. Label any reconstruction.",
+    "example": "Why does that corner dot keep appearing?",
+    "formats": ["explainer", "story", "tutorial"],
+    "beats": [
+      "Isolate the dot.",
+      "Fan out several prints to establish the pattern.",
+      "Trace the mark back through the tools.",
+      "Test the suspected source and compare a fresh print."
+    ]
+  },
+  {
+    "id": "two-good-options",
+    "name": "Which trade would you make?",
+    "motive": "A practical choice between competing priorities lets each viewer weigh their own situation.",
+    "emotion": "Indecision settling into agency",
+    "opening": "Name two desirable outcomes that pull the decision in different directions.",
+    "camera": "Film each option from the same waist-level angle. Label the task above each take and show the same contents.",
+    "proof": "Run both options through both tasks under comparable conditions and show the trade-offs that actually appear.",
+    "payoff": "Give a conditional recommendation for each priority, including a tie if warranted.",
+    "avoid": "Do not switch criteria halfway through or hide a drawback of the preferred option.",
+    "example": "Room for another lens or faster camera access?",
+    "formats": ["review", "explainer", "demo", "interview"],
+    "beats": [
+      "Put both bags and the kit on one bench.",
+      "Check the remaining space after packing each bag.",
+      "Show the reach from closed bag to camera in hand.",
+      "Match each observed advantage to a shooting situation."
+    ]
+  },
+  {
+    "id": "earned-reversal",
+    "name": "The take that changed my mind",
+    "motive": "Seeing someone revise a real preference invites viewers to weigh the same evidence for themselves.",
+    "emotion": "Certainty giving way to openness",
+    "opening": "State the original choice beside the specific piece of evidence that made you reconsider.",
+    "camera": "Begin on the speaker with the two versions visible. Cut to matching full-screen excerpts labelled by version.",
+    "proof": "Use the actual earlier work and the later comparison. Explain the criterion behind the change.",
+    "payoff": "Name the revised choice and where the original approach still has a place.",
+    "avoid": "Avoid invented confessions, staged reactions and presenting taste as a universal rule.",
+    "example": "I favoured the close-up until I saw her hands.",
+    "formats": ["story", "interview", "review"],
+    "beats": [
+      "Explain the first instinct.",
+      "Play the moment that challenged it.",
+      "Compare what each framing communicates.",
+      "Return to the chosen cut with the reason in view."
+    ]
+  },
+  {
+    "id": "first-person-stakes",
+    "name": "Why this one matters",
+    "motive": "A specific personal reason gives an ordinary task emotional weight.",
+    "emotion": "Empathy and anticipation",
+    "opening": "Hold up a meaningful object. Say what making, finishing or preserving it means to you.",
+    "camera": "Start at eye level with the object near the speaker's face. Move in on the detail that carries its history.",
+    "proof": "Use the real object, a firsthand account and the actual outcome. Get consent before including another person's story.",
+    "payoff": "Return to the same object and show what the maker chose to preserve or change.",
+    "avoid": "Avoid manufactured jeopardy, unapproved personal details and promises about someone else's reaction.",
+    "example": "This scrap is all that’s left of my costume.",
+    "formats": ["story", "interview", "demo"],
+    "beats": [
+      "Introduce the fabric and its history.",
+      "Show the small amount available.",
+      "Explain the choice of a keepsake that will fit.",
+      "Hold the finished piece beside the remaining scrap."
+    ]
+  },
+  {
+    "id": "expert-hesitation",
+    "name": "Where the maker pauses",
+    "motive": "An experienced person's pause offers access to a judgement beginners rarely get to see.",
+    "emotion": "Respect and attentiveness",
+    "opening": "Let the maker stop naturally at a decision point. Ask what they are checking.",
+    "camera": "Hold a medium shot through the pause, then move over the maker's shoulder to show the cue from their angle.",
+    "proof": "Keep the maker's own explanation beside the visible cue and the decision that followed.",
+    "payoff": "Give the viewer one observation to try on a second example.",
+    "avoid": "Do not manufacture hesitation with a freeze frame, assign a credential or splice an answer onto a different question.",
+    "example": "You checked twice. What did you feel?",
+    "formats": ["interview", "tutorial", "explainer", "story"],
+    "beats": [
+      "Notice the repeat check.",
+      "Ask about the maker's decision.",
+      "Let them demonstrate the difference between two fits.",
+      "Try reading the cue on another piece before they explain it."
+    ]
+  },
+  {
+    "id": "quiet-detail",
+    "name": "Look at the edge",
+    "motive": "A small discovery in a familiar scene rewards close observation.",
+    "emotion": "Calm attention and delight",
+    "opening": "Show the whole scene and offer one precise place to look. Let the action finish.",
+    "camera": "Lock a wide shot with the detail clear of the app controls. Replay the same moment in a tighter crop.",
+    "proof": "Use a detail visible in the original footage. Preserve its timing and spatial relationship to the main action.",
+    "payoff": "Play the full scene again so viewers can spot the detail unaided.",
+    "avoid": "Keep arrows and captions away from the clue. Choose a detail that survives a phone-size preview.",
+    "example": "Keep an eye on the little reflection in the spoon.",
+    "formats": ["explainer", "story", "review", "demo"],
+    "beats": [
+      "Establish the larger action.",
+      "Let the small change pass in real time.",
+      "Replay the reflection close enough to read.",
+      "Return wide and let the discovery land."
+    ]
+  },
+  {
+    "id": "audience-spotlight",
+    "name": "A viewer's version",
+    "motive": "A specific request lets people with a shared constraint recognise themselves in the solution.",
+    "emotion": "Recognition and belonging",
+    "opening": "Introduce a real viewer question in plain words and show the setup it changes.",
+    "camera": "Use a short anonymised text card above the work area. Frame the requested viewpoint and label left and right when relevant.",
+    "proof": "Use an authorised question or an accurate anonymous paraphrase. Demonstrate the task under the stated constraint.",
+    "payoff": "Answer the question directly and point out the part of the original method that changes.",
+    "avoid": "Never invent audience quotes or reveal a handle without permission. Check that front-camera mirroring preserves the demonstration.",
+    "example": "Can you tie that knot left-handed?",
+    "formats": ["tutorial", "interview", "demo", "explainer"],
+    "beats": [
+      "Read the practical question.",
+      "Reorient the workspace from the viewer's side.",
+      "Slow down at the hand change.",
+      "Show the tied knot and recap the change."
+    ]
+  },
+  {
+    "id": "repaired-mistake",
+    "name": "Can this be saved?",
+    "motive": "The possibility of recovering work gives a mistake a practical and emotional consequence.",
+    "emotion": "Disappointment moving towards cautious hope",
+    "opening": "Show the actual damage beside the intended result. Name what a usable repair would need to preserve.",
+    "camera": "Use low side light to reveal the flaw. Mark the camera position so the repaired area can be inspected from the same angle.",
+    "proof": "Show the original flaw, the repair in progress and a check against the stated requirement.",
+    "payoff": "Reveal the remaining compromise and decide whether to use the piece or start again.",
+    "avoid": "Do not swap in a fresh piece or conceal the damaged area during the final inspection.",
+    "example": "Can I save the lettering on this torn cover?",
+    "formats": ["story", "tutorial", "demo"],
+    "beats": [
+      "Show the tear crossing the type.",
+      "Identify the letters at risk.",
+      "Test the repair on spare material before committing.",
+      "Inspect the repaired cover open and closed."
+    ]
+  },
+  {
+    "id": "scale-in-hand",
+    "name": "A familiar measure",
+    "motive": "A familiar reference helps viewers recalibrate an impression of size formed by a close-up.",
+    "emotion": "Wonder grounded in understanding",
+    "opening": "Fill the frame with the subject, then slide a recognisable reference into the same plane.",
+    "camera": "Keep the sensor parallel to the measured surface. Widen without moving the subject and place a ruler flush alongside it.",
+    "proof": "Show the zero mark, units and far edge together for any numerical claim.",
+    "payoff": "Connect the actual dimension to a practical consequence such as fit, handling or legibility.",
+    "avoid": "Forced perspective and differences in hand size can mislead viewers about scale.",
+    "example": "How tiny is this book in my palm?",
+    "formats": ["demo", "review", "explainer", "story"],
+    "beats": [
+      "Let the binding fill the frame.",
+      "Reveal the fingertips beside it.",
+      "Check the width against a ruler.",
+      "Turn a page to show what that scale means."
+    ]
+  },
+  {
+    "id": "unresolved-sound",
+    "name": "Trace the rattle",
+    "motive": "A distinctive sound with several plausible sources invites the viewer to locate it.",
+    "emotion": "Alert curiosity followed by satisfaction",
+    "opening": "Play a short original location sound as the object moves. Caption the sound and its timing for muted viewing.",
+    "camera": "Frame the entire motion first. Repeat it in close-up with the suspected source visible and a small cue beside the moving part.",
+    "proof": "Record matched movements with the suspected source free and held still, using the same microphone position and gain.",
+    "payoff": "Show the source in sync with the sound and replay the comparison, or acknowledge any remaining noise.",
+    "avoid": "Added effects, uneven volume or an audio-only reveal can obscure the comparison.",
+    "example": "What's rattling in this empty backpack?",
+    "formats": ["explainer", "review", "story", "demo"],
+    "beats": [
+      "Show the empty bag and the movement that triggers the rattle.",
+      "Check one moving part at a time.",
+      "Repeat the motion while holding the suspected part.",
+      "Release it and let the viewer compare the two takes."
+    ]
+  }
+]
