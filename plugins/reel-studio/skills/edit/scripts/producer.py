@@ -10,6 +10,7 @@ import unicodedata
 
 import auto_edit
 import project
+import review_script
 import timeline
 import visual_repair
 from tracks import bus
@@ -107,7 +108,9 @@ def draft(args):
     """Prepare a separate content-only preview and preserve the original layered proposal."""
     if bool(args.project) == bool(args.media):
         raise ValueError("Supply recordings or --project, not both")
-    if args.project and any((args.language, args.no_speech, args.srt, args.size,
+    if args.memory_library is not None and not args.channel:
+        raise ValueError("Select --channel with --memory-library")
+    if args.project and any((args.channel is not None, args.language, args.no_speech, args.srt, args.size,
                              args.basic, args.end_with, args.exclude, args.topic, args.broll)):
         raise ValueError("Edit options apply only when building from recordings")
     if not args.project and not args.brief.strip():
@@ -174,13 +177,16 @@ def _previous(path, cut):
 def _review_export(movie, out, args, previous):
     import film_review
     report = film_review.review(movie, out/"review", project=out/"project.json",
-                                frames=True, gemini=args.gemini_upload, fix=args.fix,
+                                frames=True, opening=not args.no_opening, gemini=args.gemini_upload,
+                                script=args.script, allow_script=args.allow_script, fix=args.fix,
                                 locked=args.lock_track, faces=not args.no_faces)
     qa = report["quality"]
     ai = report["gemini"]
     data = dict(schema=1, cut=args.approved_cut, duration=qa["duration"],
                 errors=qa["summary"]["errors"], warnings=qa["summary"]["warnings"],
-                geminiReviewed=bool(ai), framesReady=bool(report["frames"]))
+                geminiReviewed=bool(ai), framesReady=bool(report["frames"]),
+                comparedLines=len((ai or {}).get("coverage", [])),
+                openingSamples=len((report.get("opening") or {}).get("frames", [])))
     lines = ["# Просмотр перед выпуском", "", "[Ролик](export/export.mp4) · "
              "[Отчёт по сценам](review/review.html) · [Монтажный лист](export/build.md)", "",
              f'Версия монтажа `{args.approved_cut}` · {data["duration"]:.2f} с',
@@ -195,6 +201,9 @@ def _review_export(movie, out, args, previous):
                   "[Моменты для просмотра и прослушивания](review/frames/review.md)"]
         if not report["frames"]["hasAudio"]:
             lines += ["", "Звуковая дорожка отсутствует. Проверьте, запланирован ли немой ролик."]
+    if report.get("opening"):
+        lines += ["", f'[Первые секунды · кадров {data["openingSamples"]}](review/opening/opening.jpg)', ""]
+        lines.extend("- " + _plain(item) for item in report["opening"]["observations"])
     for item in report["warnings"]:
         lines += ["", "**Внимание.** " + _plain(item)]
     observed = qa["issues"] + (report["faces"] or {}).get("issues", [])
@@ -213,6 +222,9 @@ def _review_export(movie, out, args, previous):
         for item in ai["notes"]:
             lines.append(f'- [ ] {film_review._range(item)} · {_plain(item["issue"])} '
                          f'→ {_plain(item["suggestion"])}')
+        for item in review_script.line_notes(ai):
+            stamp = film_review._range(item) if "start" in item else "Без таймкода"
+            lines.append(f'- [ ] {stamp} · {_plain(item["message"])}')
     else:
         lines += ["", "Разбора Gemini нет. Сверьте изображение и звук при воспроизведении."]
     repair = report["repair"]
@@ -234,6 +246,7 @@ def _review_export(movie, out, args, previous):
 
 def finish(args):
     _, raw, source = _approved(args)
+    args.script = review_script.approved(args.script, args.allow_script, args.gemini_upload)
     previous = _previous(args.compare, args.approved_cut)
     out = _new(args.out)
     copy_data = copy.deepcopy(raw)
@@ -266,6 +279,8 @@ def cli(argv=None):
     first.add_argument("--end-with", default="")
     first.add_argument("--basic", action="store_true")
     first.add_argument("--size")
+    first.add_argument("--channel", help="Use approved channel defaults on a new assembly from recordings")
+    first.add_argument("--memory-library", type=Path, help="Local director memory folder for this channel")
     last = actions.add_parser("finish", allow_abbrev=False, help="Render the approved story with its overlays")
     last.add_argument("draft", type=Path)
     last.add_argument("--approved-cut", required=True, help="Cut ID from the draft after creator approval")
@@ -273,6 +288,8 @@ def cli(argv=None):
     last.add_argument("--compare", type=Path, help="Previous delivery folder for this approved cut")
     last.add_argument("--gemini-upload", action="store_true",
                       help="Send this complete export with audio to Google once. API fees may apply")
+    review_script.add_arguments(last)
+    last.add_argument("--no-opening", action="store_true", help="Skip the local 4 fps opening guide")
     last.add_argument("--no-faces", action="store_true", help="Skip local Apple Vision")
     last.add_argument("--fix", action="store_true", help="Try deterministic title repairs in a separate copy")
     last.add_argument("--lock-track", action="append", type=int, default=[], choices=range(32), metavar="N",
