@@ -28,3 +28,8 @@ python3 "${S}/screenplay.py" --brief brief.json --out take-01 --pick 2
 ```
 
 Inspect `script.md`, `script.json`, `spoken.txt` and `narration.srt`. If the creator supplied a structured `reel-brand` block, check the selected read with [screenplay_brand.py](../edit/scripts/screenplay_brand.py). Review claims, context and voice manually. Keep `spoken.txt` for line-by-line [film review](../film-review/SKILL.md) and `script.json` for [post drafts](../publish-kit/SKILL.md) when requested. Check the chosen opening, shot order, setup and final cue. Allow breaths and time for visible actions. Trim crowded lines and rerun in a new directory. Deliver the script and shot list with any pickups clearly marked. Label cue times as estimates until checked against an actual read.
+
+## After recording
+
+- For repeated takes, pass the intended [delivery](../edit/references/take-voice.md) to `takes.py`, `auto_edit.py` or `producer.py draft` (for example, `--delivery calm`). Listen to the suggested take before choosing.
+- To [animate a selected line](../edit/references/line-motion.md), check `take-01/spoken.txt` against the edited recording’s timed words. For the example’s second opening, run `python3 -B "$S/line_motion.py" --words words.json --line "Does your hand transition jump?" --offline --out motion-01`. If the line repeats, specify the one-based `--occurrence`.

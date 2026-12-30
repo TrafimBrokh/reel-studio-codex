@@ -49,6 +49,12 @@ python3 "${S}/hyperframes.py" scene --spec "$D/preview/card.json" \
 
 Omit both `--project` and `--at` for a standalone silent `insert.mp4`. For the attached version, render the [derived timeline](../edit/references/timeline.md) from `cut-v1/project.json`. Watch it with sound through the return to footage. Both numbers should first appear as they are spoken, fit beside the captions on a phone and stay legible together. Shorten labels or simplify the scene if the last reveal feels rushed. Revise from the cut **before** this insert.
 
+## Animate a spoken line
+
+For [word-timed graphics](../edit/references/line-motion.md), select consecutive words from the edited transcript. Preview a comparison with `python3 -B "$S/line_motion.py" --words words.json --line "Export time fell from 45 seconds to 18 seconds" --mode compare --beat "45 seconds" --beat "18 seconds" --html-only --out work/export-preview`.
+
+Check the selected occurrence and cues in `line.json` against the audio. Use `--occurrence 2` for the second reading. To animate the words themselves, omit `--mode` and both `--beat` flags. Render to a fresh folder with `--project project.json` in place of `--html-only` and review the derived cut with sound.
+
 ## Compose a custom insert
 
 For a specific arrangement of text, bars and pictures, use [compose with speech cues](../edit/references/hyperframes.md). Prepare an approved original logo, photo or screenshot with [fetch-image](../fetch-image/SKILL.md). Keep space for the actual captions when positioning layers. This [example](../edit/assets/hyperframes/compose.json) works without pictures or a transcript.
