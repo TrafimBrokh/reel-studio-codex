@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "5.0.0",
-  "description": "Edit local videos with Codex on macOS. Turn speech and a brief into a first cut, search footage, direct multiple cameras, edit words and animate titles. Includes a browser editor with voice commands, a task queue and an optional Video API.",
+  "version": "6.0.0",
+  "description": "Edit videos locally with Codex on macOS. Build a first cut, refine a timeline in the browser, inspect rendered frames, review pacing and verify automatic corrections in a separate copy.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -30,14 +30,17 @@
     "voice-commands",
     "multicam",
     "speed-ramps",
-    "mobile-editing"
+    "mobile-editing",
+    "visual-quality",
+    "retention-analysis",
+    "director-notes"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Монтаж по речи и референсам, голосовые правки и экспорт",
-        "longDescription": "Собирает черновик из твоих записей, ищет нужные слова и действия, переключает камеры по голосу. В редакторе можно диктовать правки, менять отдельные слова, анимировать титры и задавать кривую скорости. Сравни варианты, проверь отчёт по заданию и поставь экспорт в очередь.",
+        "shortDescription": "Видеомонтаж, разбор сцен и проверка готового ролика",
+        "longDescription": "Собирает ролик из твоих файлов и открывает монтаж для правок. Проверяет экспорт, ищет обрезанные титры, наложения и пропуски кадров. Может исправить копию и повторно её проверить. Показывает темп, композицию и удержание по твоим данным.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -45,9 +48,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери минутное интервью, сохрани порядок аргументов и переключай камеры по говорящему. Проверь склейки.",
-          "Возьми оформление титра на третьей секунде референса. Оставь длину моего ролика и открой редактор для правок.",
-          "Сделай три версии начала из моей папки. Проверь каждую по заданию, экспортируй MP4 и покажи, чем версии отличаются."
+          "Собери минутное интервью, сохрани порядок аргументов и переключай камеры по говорящему. Проверь готовый экспорт.",
+          "Проверь готовый ролик, исправь обрезанные титры в копии и покажи разницу до и после.",
+          "Разбери начало, смену темпа и композицию по сценам. Отдельно сопоставь рекомендации с моей статистикой удержания."
         ],
         "brandColor": "#027C67"
       }
