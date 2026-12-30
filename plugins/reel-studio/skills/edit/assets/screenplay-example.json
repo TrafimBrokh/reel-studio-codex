@@ -1,0 +1,81 @@
+{
+  "title": "One hand transition, two outfits",
+  "language": "en",
+  "seconds": 20,
+  "audience": "Solo creators filming their first outfit change on a phone",
+  "goal": "Show how to hide a cut between two outfits by covering the lens.",
+  "brand": "Pocket Film Club. Coach one viewer in plain language. Keep the delivery dry and the demo playful.",
+  "keyword": "hand transition",
+  "bucket": "Phone filming tips",
+  "facts": [
+    "The phone stays on a tripod while the creator covers the lens with a palm.",
+    "The second take starts with a different shirt and the same palm covering the lens.",
+    "The last frame of the first clip and the first frame of the second clip are both fully dark."
+  ],
+  "setup": [
+    "Use soft window light and a plain wall. Leave space above the face for the opening text.",
+    "Mount the phone vertically at eye level and mark your standing spot with tape.",
+    "Lay out a white shirt, a striped shirt and a bright jacket within reach.",
+    "Record the two shirt takes and a jacket variation. Check that your palm blocks all light.",
+    "Record a close-up of the two clips meeting on the editing timeline."
+  ],
+  "hooks": [
+    {
+      "angle": "Reveal",
+      "spoken": "One hand transition, two outfits.",
+      "visual": "Open on the finished swap from white to stripes as the palm sweeps in and out.",
+      "super": "One hand transition, two outfits"
+    },
+    {
+      "angle": "Troubleshooting",
+      "spoken": "Does your hand transition jump?",
+      "visual": "Replay a rough cut and freeze on the strip of white shirt still visible beside the palm.",
+      "super": "Fix a jumpy hand transition"
+    },
+    {
+      "angle": "Solo setup",
+      "spoken": "Film this hand transition by yourself.",
+      "visual": "Show the tripod in a mirror, then cut to the creator stepping onto the tape mark.",
+      "super": "Solo hand transition"
+    },
+    {
+      "angle": "Editing shortcut",
+      "spoken": "This hand transition takes one cut.",
+      "visual": "Zoom into the single cut on the timeline and play through the shirt swap.",
+      "super": "One-cut hand transition"
+    },
+    {
+      "angle": "Challenge",
+      "spoken": "Can you time this hand transition?",
+      "visual": "Scrub the palm toward the camera and pause just before the frame goes dark.",
+      "super": "Try the hand transition quiz"
+    }
+  ],
+  "pick": 1,
+  "beats": [
+    {
+      "spoken": "Keep the phone still. Cover the lens with your palm.",
+      "visual": "Show the white shirt in the phone preview. Reach forward until the preview goes dark.",
+      "super": "Cover the entire lens",
+      "fact": 1
+    },
+    {
+      "spoken": "Change shirts. Start the next clip with the lens covered, then pull away.",
+      "visual": "Start on black. Pull the palm back to reveal the striped shirt in the same framing.",
+      "super": "Start with the lens covered",
+      "fact": 2
+    },
+    {
+      "spoken": "Cut between two fully dark frames.",
+      "visual": "Step across the edit one frame at a time. Show both dark frames, then replay the swap.",
+      "super": "Dark frame to dark frame",
+      "asset": "Screen recording of the cut with both neighbouring frames visible",
+      "fact": 3
+    },
+    {
+      "spoken": "Try it with a jacket.",
+      "visual": "Repeat the palm cover and reveal the bright jacket over the striped shirt.",
+      "super": "Try a jacket swap"
+    }
+  ]
+}
