@@ -14,6 +14,8 @@ python3 -B "$S/producer.py" draft take.mp4 --language en \
   --out work/story
 ```
 
+If the creator selected a channel, consult [its approved rules](director_memory.md). For new cuts from recordings, pass `--channel "Kitchen lessons"` to apply the selected channel’s framing, fade and zoom defaults. An explicit edit instruction takes precedence. Pass `--memory-library PATH` for a custom rule folder. Leave both flags out for a prebuilt project.
+
 The speech workflow transcribes locally or accepts `--srt`. Use `--no-speech` for a visual montage. Pass optional `--topic`, `--exclude`, `--end-with`, `--basic` or `--size` as in auto edit. Use `--project previous/project.json` instead of recordings to start from a hand edit. In that case the brief is a note, with no automatic recut.
 
 - Watch `cut/export.mp4` with the creator. Read `cut.md` for retained source spans, narration when available and the cut ID. Check names, numbers, the words on either side of every cut, pauses worth keeping and the promise of the opening.
@@ -40,6 +42,8 @@ The final folder keeps an editable `project.json`, `export/export.mp4`, `export/
 
 Every `finish` run also checks the actual MP4 locally. Open `review.md` for the action list and `review/review.html` for evidence. Inspect `review/frames/contact-sheet.jpg`, zoom in on individual images and play the audio at the marked moments. Review the entire short when possible. A missing frame guide or an optional module failure produces a warning. A successful export remains `needs_review` until the editor has checked it.
 
-Use `--no-faces` to skip Apple Vision. Use `--fix` for a separate, deterministic [repair copy](visual_repair.md) and repeat `--lock-track N` to protect additional tracks. The report describes the original render. A separate [Gemini review](gemini_review.md) of this version requires explicit consent for sending the final movie with sound and potential API charges. Only then add `--gemini-upload` to this one finish command, or run the standalone review on an existing MP4. Never do both for one review.
+The [opening worksheet](opening_review.md) includes up to 32 stills at quarter-second intervals. Compare the first picture, arrival of sound and first proof of the promise. Use `--no-opening` to skip it. The rest of the film remains in the frame map.
+
+Use `--no-faces` to skip Apple Vision. Use `--fix` for a separate, deterministic [repair copy](visual_repair.md) and repeat `--lock-track N` to protect additional tracks. The report describes the original render. A separate [Gemini review](gemini_review.md) of this version requires explicit consent for sending the final movie with sound and potential API charges. Only then add `--gemini-upload` to this one finish command, or run the standalone review on an existing MP4. Never do both for one review. With separate permission for dialogue, include `--script work/script/spoken.txt --allow-script` on the same invocation. These flags compare the reviewed text with the rendered film. Never send a complete production brief. `delivery.json` records the counts of opening samples and lines compared.
 
 After checking the notes, make the smallest justified edit in a copy. Mark declined suggestions and reasons. Use a fresh directory, for example `--out work/v2 --compare work/v1`. The comparison uses `delivery.json` for counts of local technical errors and warnings on the same approved story. It does not measure audience retention or prove the edit improved. If dialogue or the base picture changes, draft again and obtain a new version decision.

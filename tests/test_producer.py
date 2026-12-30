@@ -131,6 +131,12 @@ class StoryCut(unittest.TestCase):
         self.assertTrue((self.work/"assembly"/"brief.json").exists())
         self.assertEqual(result["track"], 0)
 
+    def test_memory_only_applies_to_recordings(self):
+        for opts in (["--channel", "example"], ["--memory-library", "unexpected"]):
+            with self.assertRaises(ValueError):
+                producer.cli(["draft", "--project", str(self.project), "-o", str(self.work), *opts])
+            self.assertFalse(self.work.exists())
+
     def test_audio_lanes_and_solo(self):
         narration = dict(id="words", track=4, kind="audio", role="voice")
         bed = dict(id="bed", track=5, kind="audio")
@@ -170,6 +176,8 @@ class StoryCut(unittest.TestCase):
         self.assertTrue(Path(final["review"]).is_file())
         self.assertTrue(Path(final["report"]).is_file())
         self.assertTrue((self.root/"delivery/review/frames/contact-sheet.jpg").is_file())
+        self.assertEqual(final["checks"]["openingSamples"], 4)
+        self.assertEqual(final["checks"]["comparedLines"], 0)
         self.assertFalse(final["checks"]["geminiReviewed"])
         self.assertTrue(Path(final["build"]).is_file())
         self.assertTrue(Path(final["video"]).is_file())

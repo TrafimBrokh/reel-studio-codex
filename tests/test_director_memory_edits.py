@@ -61,6 +61,20 @@ class DirectorMemoryEdits(unittest.TestCase):
         self.assertEqual((shot["effect"], shot["volume"]), ("none", 1))
         return shot
 
+    @unittest.skipUnless(sys.platform == "darwin", "Native video renderer")
+    def test_producer_draft_respects_confirmed_presets_and_overrides(self):
+        for n, speech in enumerate((["--no-speech"], ["--srt", self.srt])):
+            out = self.root / ("producer-" + str(n))
+            brief = "2 seconds" if n == 0 else "2 seconds, no zoom, no fades"
+            self.cli("producer", "draft", self.video, "--basic", *speech, "--brief", brief,
+                     "-o", out, *self.opt_in)
+            assembly = (out / "assembly" / "project.json").read_text()
+            self.assertNotIn(NOTE, assembly + (out / "cut.md").read_text())
+            shot, = [c for c in json.loads(assembly)["clips"] if c["kind"] == "video"]
+            self.assertEqual(shot["fit"], "contain")
+            self.assertEqual(bool(shot.get("keyframes")), n == 0)
+            self.assertEqual(bool(shot.get("fadeOut")), n == 0)
+
     def test_edit_defaults_and_explicit_brief(self):
         for mode in ("director", "montage", "dialogue"):
             with self.subTest(mode=mode):
