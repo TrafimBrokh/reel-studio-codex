@@ -31,17 +31,19 @@ def check_manifest():
     prompts = interface["defaultPrompt"]
     require(isinstance(prompts, list) and prompts and all(isinstance(s, str) and s.strip() for s in prompts),
             "Expected non-empty default prompts")
-    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    header = re.match(r"^---\n(.+?)\n---\n", skill, re.S)
-    require(header and re.search(r"^name: +edit *$", header[1], re.M)
-            and re.search(r"^description: +\S", header[1], re.M), "Invalid edit skill header")
-    require((SKILL / "scripts/studio.py").is_file(), "Missing editor entry point")
+    for name in ("edit", "producer"):
+        skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+        header = re.match(r"^---\n(.+?)\n---\n", skill, re.S)
+        require(header and re.search(rf"^name: +{name} *$", header[1], re.M)
+                and re.search(r"^description: +\S", header[1], re.M), f"Invalid {name} skill header")
+    for entry in ("studio", "producer", "hyperframes", "gemini_review", "producer_frames", "film_review"):
+        require((SKILL / "scripts" / f"{entry}.py").is_file(), f"Missing {entry} entry point")
     print("Validated Reel Studio", plugin["version"])
 
 
 def check_links():
     count = guides = 0
-    docs = [ROOT / "README.md", ROOT / "README.ru.md", SKILL / "SKILL.md",
+    docs = [ROOT / "README.md", ROOT / "README.ru.md", *sorted((PLUGIN / "skills").glob("*/SKILL.md")),
             *sorted((SKILL / "references").glob("*.md")), *sorted((ROOT / "docs").glob("*.md"))]
     for document in docs:
         body = document.read_text(encoding="utf-8")
