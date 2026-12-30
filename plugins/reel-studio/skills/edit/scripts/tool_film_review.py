@@ -8,6 +8,7 @@ import threading
 import time
 
 import film_review
+import gemini_credentials
 import timeline
 import visual_repair
 
@@ -17,7 +18,7 @@ def _model():
 
 
 def _gemini_ready():
-    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
+    return gemini_credentials.available()
 
 
 def _stamp(path):
@@ -47,7 +48,7 @@ def _status(session, data):
 def _prepare_gemini(session, data):
     # Do not expose keys or persist approvals in projects, exports or job history.
     if not _gemini_ready():
-        raise ValueError("Для Gemini задайте GEMINI_API_KEY перед запуском редактора.")
+        raise ValueError(gemini_credentials.SETUP)
     project = data["project"]
     token = secrets.token_urlsafe(24)
     session.gemini_pending = dict(token=token, project=copy.deepcopy(project),

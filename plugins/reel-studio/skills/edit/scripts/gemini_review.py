@@ -10,6 +10,8 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
+import gemini_credentials
+
 
 DEFAULT_MODEL = "gemini-helium"
 HOST = "generativelanguage.googleapis.com"
@@ -224,9 +226,7 @@ def review(video, *, allow_upload=False, model=DEFAULT_MODEL):
         raise ValueError("Нужно явное разрешение отправить видео и звук в Google Gemini.")
     if not isinstance(model, str) or not re.fullmatch(r"gemini-[a-z0-9][a-z0-9.-]{0,100}", model):
         raise ValueError("Укажите допустимое имя модели Gemini.")
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9._-]{1,256}", key):
-        raise ValueError("Для анализа задайте GEMINI_API_KEY в окружении.")
+    key = gemini_credentials.for_review(allow_upload=allow_upload)
     with tempfile.TemporaryDirectory(prefix="reel-review-") as directory:
         path = Path(directory) / "export.mp4"
         duration, audio = _prepare(video, path)

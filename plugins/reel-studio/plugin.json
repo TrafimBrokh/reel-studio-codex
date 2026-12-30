@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "Produce short videos with Codex on macOS. Review the story cut, add HyperFrames graphics and captions, then check the rendered film locally or request a Gemini review with sound.",
   "author": {
     "name": "TrafimBrokh",

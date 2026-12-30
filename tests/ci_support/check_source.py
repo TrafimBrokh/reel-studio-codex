@@ -79,10 +79,11 @@ def check_sources():
             else:
                 continue
             total += 1
-    launcher = ROOT / "Reel-Studio.command"
-    require(launcher.stat().st_mode & 0o111, "Reel-Studio.command must be executable")
-    subprocess.run(["sh", "-n", str(launcher)], check=True)
-    print(f"Checked {total} source files and the macOS launcher")
+    for name in ("Reel-Studio.command", "Connect-Gemini.command"):
+        launcher = ROOT / name
+        require(launcher.stat().st_mode & 0o111, f"{name} must be executable")
+        subprocess.run(["sh", "-n", str(launcher)], check=True)
+    print(f"Checked {total} source files and both macOS launchers")
 
 
 if __name__ == "__main__":

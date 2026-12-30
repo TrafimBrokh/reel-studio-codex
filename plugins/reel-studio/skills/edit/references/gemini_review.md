@@ -2,9 +2,16 @@
 
 This optional cloud review sends a full-length MP4 and its mixed sound to Google. Get explicit permission for the chosen cut, its audio and any API fees before each upload. The regular [local review](film_review.md) works without a key. For confidential material, stay local.
 
+## Connect on macOS
+
+1. Open [API keys](https://aistudio.google.com/apikey) in Google AI Studio. Use a project with an appropriate [billing plan](https://aistudio.google.com/billing). For development within free limits, check the project actually shows Free Tier. [Quotas](https://aistudio.google.com/rate-limit) are project-specific.
+2. Double-click [Connect-Gemini.command](../../../../../Connect-Gemini.command) in the repository root. It builds a temporary native app with Xcode Command Line Tools on macOS 14+. In the secure field, paste the key and click **Проверить и сохранить**. The app checks Google’s model metadata over HTTPS without redirects. This checks model access only. It cannot confirm quota, billing or upload availability. A new key may take a minute to activate.
+3. On success the app stores the key in the local Keychain under `reel-studio.gemini`, account `GEMINI_API_KEY`. Reopen the review panel. It checks only whether the item exists. An authorized review reads the secret when needed via macOS `security`. If macOS prompts, allow access only for your own expected operation. To disconnect, delete this item in Keychain Access and revoke the key in AI Studio if appropriate. To rotate, run the setup again and confirm replacement.
+4. An explicit `GEMINI_API_KEY` in the process environment takes precedence. An empty value disables lookup. Unset the variable to use Keychain. The launcher is part of the repository. If you have only the installed plugin, you can still supply the environment variable.
+
 ## Run one review
 
-Use Python 3.9+, FFmpeg and ffprobe. Supply `GEMINI_API_KEY` through a private environment or a secret manager. Keep it out of command lines, prompts, project files and reports. Use an account with access to the selected model and check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) and [data terms](https://ai.google.dev/gemini-api/terms) before proceeding.
+Use Python 3.9+, FFmpeg and ffprobe. Use the Keychain setup above or supply `GEMINI_API_KEY` through a private environment or a secret manager. Keep it out of command lines, prompts, project files and reports. Use an account with access to the selected model and check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) and [data terms](https://ai.google.dev/gemini-api/terms) before proceeding.
 
 ```sh
 S="$SKILL_DIR/scripts"
