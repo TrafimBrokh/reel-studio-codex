@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "6.0.0",
-  "description": "Edit videos locally with Codex on macOS. Build a first cut, refine a timeline in the browser, inspect rendered frames, review pacing and verify automatic corrections in a separate copy.",
+  "version": "7.0.0",
+  "description": "Produce short videos with Codex on macOS. Review the story cut, add HyperFrames graphics and captions, then check the rendered film locally or request a Gemini review with sound.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -33,14 +33,18 @@
     "mobile-editing",
     "visual-quality",
     "retention-analysis",
-    "director-notes"
+    "director-notes",
+    "producer",
+    "hyperframes",
+    "gemini",
+    "story-cut"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "Видеомонтаж, разбор сцен и проверка готового ролика",
-        "longDescription": "Собирает ролик из твоих файлов и открывает монтаж для правок. Проверяет экспорт, ищет обрезанные титры, наложения и пропуски кадров. Может исправить копию и повторно её проверить. Показывает темп, композицию и удержание по твоим данным.",
+        "shortDescription": "От сценария до монтажа, анимации и проверки ролика",
+        "longDescription": "Producer готовит сценарий и черновик с голосом. После выбора монтажа добавляет перебивки, титры и графику HyperFrames. Проверяет готовый ролик на Mac и показывает правки по таймкодам. По отдельному разрешению отправляет видео со звуком в Google Gemini.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -48,9 +52,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери минутное интервью, сохрани порядок аргументов и переключай камеры по говорящему. Проверь готовый экспорт.",
+          "Собери рилс из этой папки в режиме Producer. Сначала покажи монтаж с голосом, после согласования добавь графику и проверь ролик.",
           "Проверь готовый ролик, исправь обрезанные титры в копии и покажи разницу до и после.",
-          "Разбери начало, смену темпа и композицию по сценам. Отдельно сопоставь рекомендации с моей статистикой удержания."
+          "Добавь на выбранную фразу анимированную карточку HyperFrames в цветах канала. Сохрани голос и субтитры."
         ],
         "brandColor": "#027C67"
       }
