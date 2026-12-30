@@ -48,6 +48,14 @@ Open a new Codex thread in your footage folder. Make sure the Python interpreter
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
 
+## Reel Studio 10.0 · Editing by ear
+
+Try this in Codex with a recording that contains two readings of the same line.
+
+> $reel-studio:producer Pick the more expressive reading. Match the first five seconds to my speech and the movement in the shot. Animate the two numbers as I say them. Show me what you would change after reviewing the export as a tutorial.
+
+[Follow the six editing steps](docs/production.md#editing-quality). Vocal delivery and musical mood are estimates from sound. Only index local tracks you have permission to use. Review criteria are available offline. Sending video to Gemini and applying a proposed recut each need separate approval.
+
 ## Reel Studio 9.0 · A library for your next episode
 
 Use [Library](plugins/reel-studio/skills/edit/references/production_library.md) to create a private channel. Index selected original clips, save observations with sources and compare your posts at the same age. A new episode retrieves related scripts, visual evidence, previous fixes and approved preferences. The [255 bilingual examples](plugins/reel-studio/skills/edit/references/hook-examples.md) are original writing prompts. Performance comparisons use your own measurements.

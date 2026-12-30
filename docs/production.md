@@ -1,6 +1,19 @@
-# A short video in Reel Studio 9
+# A short video in Reel Studio 10
 
 Start at the stage you need. From a new Codex chat, call `$reel-studio:producer` for a complete film. Use an individual skill for one deliverable. The examples below use a pour-over tutorial, but the workflow also accepts existing dialogue or an edited timeline.
+
+## Editing quality
+
+You can use these options separately. Begin with a word-timed recording, keep the edits in a new folder and listen to the original alongside the result.
+
+1. [Compare retakes](../plugins/reel-studio/skills/edit/references/take-voice.md) with `--delivery expressive` on a Producer draft. Pitch, loudness, pauses and speed are clues to delivery. Listen back before deciding what the speaker meant.
+2. [Adapt the first five seconds](../plugins/reel-studio/skills/edit/references/adaptive-opening.md) with `--talking-head --adaptive-opening`. Check the pace decision and the layered preview. A busy shot may work best without another insert.
+3. [Index approved local music](../plugins/reel-studio/skills/edit/references/music-library.md) with `music_library.py index approved.json --analyze -o private/index-01`. Check permissions before marking each entry `licensed: true`. Estimates cover up to the first 90 seconds. Your own labels take precedence.
+4. [Animate a line](../plugins/reel-studio/skills/edit/references/line-motion.md) with `line_motion.py`. Use the words from the selected cut. Check when each number, step or phrase appears against the voice.
+5. [Choose review criteria](../plugins/reel-studio/skills/edit/references/gemini_review.md) on Producer finish with `--review-format tutorial` or another supported format. Each local checklist is available without an API key. A model review requires an explicit upload and may incur charges.
+6. [Verify a recut](../plugins/reel-studio/skills/edit/references/verified-recut.md) on a copy with `verify_recut.py` after approving its plan. Read `verification.md` for measured fixes and unresolved issues. Judge subjective concerns, such as readability, by watching the new export.
+
+## Choose a skill
 
 | Skill | Example request | What to inspect |
 | --- | --- | --- |

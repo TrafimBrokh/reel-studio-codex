@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "9.0.1",
-  "description": "Make short videos on macOS with fourteen Codex skills. Organize a private creator library, compare openings, script, edit and review each episode, then reuse the evidence in your next one.",
+  "version": "10.0.0",
+  "description": "Edit short videos with fourteen Codex skills on macOS. Compare vocal takes, pace the opening, animate spoken lines and check a new export against the previous review.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -52,8 +52,8 @@
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "14 навыков для монтажа, проверки и библиотеки канала",
-        "longDescription": "Producer собирает контекст выпуска из профиля канала, прошлых сценариев, проверенных заметок и кадров. Четыре роли Codex помогают с исследованием, видеотекой, монтажом и проверкой. Настоящая статистика отделена от 255 примеров вступлений. Черновики остаются на Mac. Для отправки видео или текста в Gemini нужно отдельное согласие.",
+        "shortDescription": "Монтаж по речи, анимация реплик и проверка правок",
+        "longDescription": "Producer собирает выпуск из библиотеки канала. Сравнивает подачу в дублях, подбирает ритм начала, ищет музыку среди разрешённых записей и строит графику по словам. После согласования правок проверяет новый экспорт. Работа идёт на Mac. Для отправки видео или текста в Gemini нужно отдельное согласие.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -61,9 +61,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери рилс в режиме Producer. Покажи черновик с голосом, затем добавь графику и проверь ролик на Mac.",
+          "Сравни дубли по выразительности, подстрой первые пять секунд под речь и покажи монтаж до добавления графики.",
           "Собери библиотеку канала из моих записей и таблицы постов. Найди три варианта начала с подходящими кадрами и покажи источники.",
-          "Проверь первые восемь секунд, сделай три обложки и подготовь черновики для Reels, TikTok и Shorts."
+          "Проверь ролик как инструкцию. Покажи план правок. После согласования сделай копию и проверь новый экспорт."
         ],
         "brandColor": "#027C67"
       }

@@ -43,7 +43,8 @@ def check_manifest():
                   "covers", "publish_kit", "review_script", "production", "creator_results", "creator_library",
                   "channel_workspace", "channel_intake", "research_library", "fetch-media", "fetch-image",
                   "media_library", "build_book", "review_loop", "short_captions", "music_library", "story_mix",
-                  "recut_plan", "simulator_capture", "cover_select", "talking_check", "hook_examples"):
+                  "recut_plan", "simulator_capture", "cover_select", "talking_check", "hook_examples",
+                  "take_voice", "adaptive_opening", "music_feel", "line_motion", "gemini_format", "verify_recut"):
         require((SKILL / "scripts" / f"{entry}.py").is_file(), f"Missing {entry} entry point")
     agents = SKILL / "assets/agents"
     for role in ("reel_producer", "reel_researcher", "reel_librarian", "reel_reviewer"):
