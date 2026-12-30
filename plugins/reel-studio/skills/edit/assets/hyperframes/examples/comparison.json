@@ -1,0 +1,12 @@
+{
+  "type": "comparison",
+  "title": "Длина ролика",
+  "brand": "КОФЕ ДОМА",
+  "accent": "#FFBA8D",
+  "background": "#211526",
+  "duration": 4,
+  "items": [
+    {"label": "Черновик", "value": "48 с", "detail": "Полный процесс"},
+    {"label": "Финал", "value": "30 с", "detail": "Убрали паузы и повторы"}
+  ]
+}

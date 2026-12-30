@@ -1,0 +1,13 @@
+{
+  "type": "diagram",
+  "title": "From bean to cup",
+  "brand": "SLOW MORNINGS",
+  "accent": "#FFC183",
+  "background": "#251911",
+  "duration": 5,
+  "items": [
+    {"label": "Grind", "detail": "Break the beans into grounds"},
+    {"label": "Brew", "detail": "Hot water draws out flavour"},
+    {"label": "Filter", "detail": "Paper catches the grounds"}
+  ]
+}

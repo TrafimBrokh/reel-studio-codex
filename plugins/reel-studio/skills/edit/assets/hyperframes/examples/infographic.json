@@ -1,0 +1,13 @@
+{
+  "type": "infographic",
+  "title": "One cup of filter coffee",
+  "brand": "SLOW MORNINGS",
+  "accent": "#FFC183",
+  "background": "#251911",
+  "duration": 5,
+  "items": [
+    {"label": "Coffee", "value": "15 g", "detail": "Medium grind"},
+    {"label": "Water", "value": "250 ml", "detail": "Two slow pours"},
+    {"label": "Brew time", "value": "3 min", "detail": "From the first pour"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "chart",
+  "title": "A 30-second coffee reel",
+  "brand": "SLOW MORNINGS",
+  "accent": "#77EBC6",
+  "background": "#0B1119",
+  "width": 720,
+  "duration": 4,
+  "items": [
+    {"label": "The first sip", "value": 3, "unit": "s", "cue": 0.1},
+    {"label": "The pour", "value": 21, "unit": "s", "cue": 1.1},
+    {"label": "The recipe", "value": 6, "unit": "s", "cue": 2.2}
+  ]
+}
