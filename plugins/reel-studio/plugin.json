@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "8.0.0",
-  "description": "Make short videos on macOS with eleven Codex skills. Write a shooting script, edit a clean story cut, time graphics to dialogue, review the export and prepare covers and platform drafts.",
+  "version": "9.0.0",
+  "description": "Make short videos on macOS with fourteen Codex skills. Organize a private creator library, compare openings, script, edit and review each episode, then reuse the evidence in your next one.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -42,14 +42,18 @@
     "cover-design",
     "editor-memory",
     "competitor-research",
-    "publication-calendar"
+    "publication-calendar",
+    "creator-library",
+    "project-agents",
+    "word-timing",
+    "shot-library"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "11 навыков для сценария, монтажа, проверки и выпуска ролика",
-        "longDescription": "Producer ведёт ролик от пяти вариантов начала до финального монтажа. Можно отдельно найти перебивки, анимировать схему через HyperFrames, проверить первые восемь секунд, выбрать обложку и подготовить тексты для трёх площадок. Локальная проверка работает на Mac. Для отправки ролика или реплик в Google Gemini нужно отдельное согласие.",
+        "shortDescription": "14 навыков для монтажа, проверки и библиотеки канала",
+        "longDescription": "Producer собирает контекст выпуска из профиля канала, прошлых сценариев, проверенных заметок и кадров. Четыре роли Codex помогают с исследованием, видеотекой, монтажом и проверкой. Настоящая статистика отделена от 255 примеров вступлений. Черновики остаются на Mac. Для отправки видео или текста в Gemini нужно отдельное согласие.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -58,7 +62,7 @@
         ],
         "defaultPrompt": [
           "Собери рилс в режиме Producer. Покажи черновик с голосом, затем добавь графику и проверь ролик на Mac.",
-          "Напиши пять вариантов начала, выбери самый наглядный и подготовь сценарий на 30 секунд с планом съёмки.",
+          "Собери библиотеку канала из моих записей и таблицы постов. Найди три варианта начала с подходящими кадрами и покажи источники.",
           "Проверь первые восемь секунд, сделай три обложки и подготовь черновики для Reels, TikTok и Shorts."
         ],
         "brandColor": "#027C67"

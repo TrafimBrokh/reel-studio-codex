@@ -1,10 +1,13 @@
-# A short video in Reel Studio 8
+# A short video in Reel Studio 9
 
 Start at the stage you need. From a new Codex chat, call `$reel-studio:producer` for a complete film. Use an individual skill for one deliverable. The examples below use a pour-over tutorial, but the workflow also accepts existing dialogue or an edited timeline.
 
 | Skill | Example request | What to inspect |
 | --- | --- | --- |
 | [producer](../plugins/reel-studio/skills/producer/SKILL.md) | Show me the story first. Keep my explanation of the second pour. | Clean cut, version ID, layered timeline and final review |
+| [library](../plugins/reel-studio/skills/library/SKILL.md) | Reuse the findings and measured results from my previous episode. | [Episode context](../plugins/reel-studio/skills/edit/references/production_library.md), matched sources and separate examples |
+| [fetch-media](../plugins/reel-studio/skills/fetch-media/SKILL.md) | Catalogue my original silent clips and label the kettle close-up. | Footage IDs, sheets and permitted ranges |
+| [fetch-image](../plugins/reel-studio/skills/fetch-image/SKILL.md) | Prepare the supplied logo and two approved product shots. | Image dimensions, credits and local candidates |
 | [competitors](../plugins/reel-studio/skills/competitors/SKILL.md) | Compare stronger posts with ordinary posts from the same accounts using this CSV. | Matched pairs, evidence, uncertainty and an original filming experiment |
 | [screenplay](../plugins/reel-studio/skills/screenplay/SKILL.md) | Write five opening lines. Show the difference in the cup before explaining the grind. | Five possible starts, one timed shooting plan, setup and spoken lines |
 | [sourcing](../plugins/reel-studio/skills/sourcing/SKILL.md) | Find the close-up where the scale reads 15 g in my footage. | Actual source times, rights, crop and proof of what is visible |
