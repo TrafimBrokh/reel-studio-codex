@@ -50,7 +50,8 @@ class StoryCut(unittest.TestCase):
             self.data["clips"][2]["text"] = "New"
             decorated = self.root/"polish.json"
             decorated.write_text(json.dumps(self.data))
-            final = self.finish(result, "--project", str(decorated))
+            with patch("producer._review_export", return_value={}):
+                final = self.finish(result, "--project", str(decorated))
             self.assertEqual(json.loads(Path(final["project"]).read_text())["clips"][-1]["text"], "New")
             self.assertEqual(self.project.read_bytes(), original)
             with self.assertRaises(FileExistsError):
@@ -73,6 +74,40 @@ class StoryCut(unittest.TestCase):
                 self.finish(result)
             render.assert_called_once()
             self.assertFalse((self.root/"delivery").exists())
+
+    def test_comparison_rejects_another_cut_before_render_or_upload(self):
+        with patch("timeline.render", side_effect=self._render) as render:
+            result = self.draft()
+            (self.root/"delivery.json").write_text(json.dumps(dict(schema=1, cut="wrong")))
+            with self.assertRaisesRegex(ValueError, "same reviewed"):
+                self.finish(result, "--compare", str(self.root), "--gemini-upload")
+            render.assert_called_once()
+
+    def test_local_default_and_scoped_review(self):
+        report = dict(quality=dict(duration=1, issues=[], summary=dict(errors=0, warnings=1)),
+                      faces=None, director=dict(recommendations=[]), frames=dict(hasAudio=False),
+                      warnings=[], gemini=None, repair=None)
+        with patch("timeline.render", side_effect=self._render), patch("film_review.review", return_value=report) as check:
+            result = self.draft()
+            old = self.finish(result)
+            self.assertFalse(check.call_args.kwargs["gemini"])
+            self.assertTrue(check.call_args.kwargs["frames"])
+            self.assertIn("дорожка отсутствует", Path(old["review"]).read_text())
+            report["gemini"] = dict(summary="[no](https://example.test/)", notes=[
+                dict(start=.1, end=.5, issue="Small", suggestion="Enlarge")])
+            report["quality"]["summary"]["warnings"] = 0
+            new = producer.cli(["finish", str(self.work), "--approved-cut", result["cut"], "--gemini-upload",
+                                "--fix", "--lock-track", "2", "--no-faces", "--compare", str(self.root/"delivery"),
+                                "-o", str(self.root/"v2")])
+            self.assertTrue(check.call_args.kwargs["gemini"])
+            self.assertFalse(check.call_args.kwargs["faces"])
+            self.assertTrue(check.call_args.kwargs["fix"])
+            self.assertEqual(check.call_args.kwargs["locked"], [2])
+            notes = Path(new["review"]).read_text()
+            self.assertIn("1 → 0", notes)
+            self.assertIn("00:00.100–00:00.500", notes)
+            self.assertNotIn("[no](", notes)
+            self.assertIn("Small → Enlarge", notes)
 
     def test_from_recordings(self):
         with patch("timeline.render", side_effect=self._render):
@@ -103,6 +138,11 @@ class StoryCut(unittest.TestCase):
         clean = json.loads((self.work/"cut"/"project.json").read_text())
         self.assertEqual(len(clean["clips"]), 1)
         final = self.finish(result)
+        self.assertEqual(final["status"], "needs_review")
+        self.assertTrue(Path(final["review"]).is_file())
+        self.assertTrue(Path(final["report"]).is_file())
+        self.assertTrue((self.root/"delivery/review/frames/contact-sheet.jpg").is_file())
+        self.assertFalse(final["checks"]["geminiReviewed"])
         self.assertTrue(Path(final["build"]).is_file())
         self.assertTrue(Path(final["video"]).is_file())
         self.assertEqual(len(json.loads(Path(final["project"]).read_text())["clips"]), 3)

@@ -159,16 +159,91 @@ def _approved(args):
     return case, raw, source
 
 
+def _previous(path, cut):
+    if not path:
+        return None
+    data = _json(path.expanduser()/"delivery.json")
+    if data.get("schema") != 1 or data.get("cut") != cut:
+        raise ValueError("Compare only deliveries from the same reviewed draft")
+    for key in ("errors", "warnings"):
+        if type(data.get(key)) is not int or data[key] < 0:
+            raise ValueError("Invalid previous review summary")
+    return data
+
+
+def _review_export(movie, out, args, previous):
+    import film_review
+    report = film_review.review(movie, out/"review", project=out/"project.json",
+                                frames=True, gemini=args.gemini_upload, fix=args.fix,
+                                locked=args.lock_track, faces=not args.no_faces)
+    qa = report["quality"]
+    ai = report["gemini"]
+    data = dict(schema=1, cut=args.approved_cut, duration=qa["duration"],
+                errors=qa["summary"]["errors"], warnings=qa["summary"]["warnings"],
+                geminiReviewed=bool(ai), framesReady=bool(report["frames"]))
+    lines = ["# Просмотр перед выпуском", "", "[Ролик](export/export.mp4) · "
+             "[Отчёт по сценам](review/review.html) · [Монтажный лист](export/build.md)", "",
+             f'Версия монтажа `{args.approved_cut}` · {data["duration"]:.2f} с',
+             "", f'Технические проверки · ошибок {data["errors"]}, предупреждений {data["warnings"]}.']
+    if previous:
+        lines += ["", "## Изменения с прошлого экспорта", "",
+                  f'Ошибки {previous["errors"]} → {data["errors"]}. '
+                  f'Предупреждения {previous["warnings"]} → {data["warnings"]}.',
+                  "Сравните также обе версии на слух и на соседних кадрах."]
+    if report["frames"]:
+        lines += ["", "[Карта кадров](review/frames/contact-sheet.jpg) · "
+                  "[Моменты для просмотра и прослушивания](review/frames/review.md)"]
+        if not report["frames"]["hasAudio"]:
+            lines += ["", "Звуковая дорожка отсутствует. Проверьте, запланирован ли немой ролик."]
+    for item in report["warnings"]:
+        lines += ["", "**Внимание.** " + _plain(item)]
+    observed = qa["issues"] + (report["faces"] or {}).get("issues", [])
+    observed.sort(key=lambda i: ({"error": 0, "warning": 1}.get(i.get("severity"), 2), i.get("start", 0)))
+    for title, items in (("Что проверить в кадре", observed),
+                         ("Темп и композиция", report["director"]["recommendations"])):
+        if items:
+            lines += ["", "## " + title, ""]
+            for item in items[:10]:
+                at = film_review._stamp(item.get("start", item.get("time", 0)))
+                lines.append(f'- [ ] {at} · {_plain(item["message"])}')
+            if len(items) > 10:
+                lines += ["", "Остальные замечания есть в отчёте по сценам."]
+    if ai:
+        lines += ["", "## Мнение Gemini о первом экспорте этой версии", "", _plain(ai["summary"]), ""]
+        for item in ai["notes"]:
+            lines.append(f'- [ ] {film_review._range(item)} · {_plain(item["issue"])} '
+                         f'→ {_plain(item["suggestion"])}')
+    else:
+        lines += ["", "Разбора Gemini нет. Сверьте изображение и звук при воспроизведении."]
+    repair = report["repair"]
+    if repair:
+        lines += ["", f'Исправлений в копии {len(repair["changes"])}. Пропущено {len(repair["skipped"])}.']
+        if repair["video"]:
+            lines += ["", "[Сравнить с исправленной копией](review/repair/export/export.mp4). "
+                      "Замечания выше относятся к исходному экспорту."]
+    lines += ["", "## Финальный просмотр", "",
+              "- [ ] В начале понятна тема, финал выполняет обещание.",
+              "- [ ] Слышны целые фразы. Склейки и перебивки согласованы с речью.",
+              "- [ ] Титры читаются. Важные детали и лица видны на экране телефона.",
+              "- [ ] Сверены факты, права на материалы и выбранная версия для выдачи."]
+    _write(out/"review.md", "\n".join(lines))
+    auto_edit.save(out/"delivery.json", data)
+    return dict(review=str(out/"review.md"), report=str(out/"review"/"review.html"),
+                checks=data, warnings=report["warnings"])
+
+
 def finish(args):
-    case, raw, source = _approved(args)
+    _, raw, source = _approved(args)
+    previous = _previous(args.compare, args.approved_cut)
     out = _new(args.out)
     copy_data = copy.deepcopy(raw)
     visual_repair._relink(copy_data, source.parent, out)
     auto_edit.save(out/"project.json", copy_data)
     movie = timeline.render(copy_data, out, out/"export")
     # Keep the rendered project and original inputs separate from automated changes.
-    result = dict(status="rendered", cut=args.approved_cut, video=str(movie),
+    result = dict(status="needs_review", cut=args.approved_cut, video=str(movie),
                   project=str(out/"project.json"), build=str(movie.parent/"build.md"))
+    result.update(_review_export(movie, out, args, previous))
     return result
 
 
@@ -195,6 +270,13 @@ def cli(argv=None):
     last.add_argument("draft", type=Path)
     last.add_argument("--approved-cut", required=True, help="Cut ID from the draft after creator approval")
     last.add_argument("--project", type=Path, help="Decorated copy of the proposed assembly")
+    last.add_argument("--compare", type=Path, help="Previous delivery folder for this approved cut")
+    last.add_argument("--gemini-upload", action="store_true",
+                      help="Send this complete export with audio to Google once. API fees may apply")
+    last.add_argument("--no-faces", action="store_true", help="Skip local Apple Vision")
+    last.add_argument("--fix", action="store_true", help="Try deterministic title repairs in a separate copy")
+    last.add_argument("--lock-track", action="append", type=int, default=[], choices=range(32), metavar="N",
+                      help="Leave this track untouched during repairs. Repeat as needed")
     for action in (first, last):
         action.add_argument("--out", "-o", type=Path, required=True, help="Fresh working directory")
     args = parser.parse_args(argv)

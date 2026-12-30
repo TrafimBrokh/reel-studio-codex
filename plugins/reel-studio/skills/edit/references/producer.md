@@ -35,3 +35,11 @@ python3 -B "$S/producer.py" finish work/story --approved-cut "$CUT_ID" \
 Set `CUT_ID` to the `cut` value from the reviewed draft. Omit the insert command and `--project` to render the existing assembly. The ID is a version check, not an authorization mechanism. It binds the preview, the selected story lane, its source file contents and the narration mix. The tool rejects a stale cut. It allows changes to other layers such as cutaways, titles, new audio beds and effects, so always review the final export in full. A user may delegate editorial approval up front. Never infer approval to upload media or spend money from that delegation.
 
 The final folder keeps an editable `project.json`, `export/export.mp4`, `export/build.md` and available subtitles. Keep the assembly, insert media and originals in place. Publication is a separate action.
+
+## Review and revise
+
+Every `finish` run also checks the actual MP4 locally. Open `review.md` for the action list and `review/review.html` for evidence. Inspect `review/frames/contact-sheet.jpg`, zoom in on individual images and play the audio at the marked moments. Review the entire short when possible. A missing frame guide or an optional module failure produces a warning. A successful export remains `needs_review` until the editor has checked it.
+
+Use `--no-faces` to skip Apple Vision. Use `--fix` for a separate, deterministic [repair copy](visual_repair.md) and repeat `--lock-track N` to protect additional tracks. The report describes the original render. A separate [Gemini review](gemini_review.md) of this version requires explicit consent for sending the final movie with sound and potential API charges. Only then add `--gemini-upload` to this one finish command, or run the standalone review on an existing MP4. Never do both for one review.
+
+After checking the notes, make the smallest justified edit in a copy. Mark declined suggestions and reasons. Use a fresh directory, for example `--out work/v2 --compare work/v1`. The comparison uses `delivery.json` for counts of local technical errors and warnings on the same approved story. It does not measure audience retention or prove the edit improved. If dialogue or the base picture changes, draft again and obtain a new version decision.
