@@ -37,13 +37,19 @@ def _check_export(data, verdict):
         raise ValueError("Review the full export at the original project size and frame rate")
 
 
-def _propose(source, verdict, edits, scope, locks):
+def _propose(source, verdict, edits, scope, locks, *, expected=None):
     if not isinstance(locks, list) or not isinstance(scope, list) or not 1 <= len(scope) <= 64:
         raise ValueError("Supply selected clips and optionally locked tracks")
     for track in locks:
         project.integer(track, 0, 31, "locked track")
     if len(set(locks)) != len(locks):
         raise ValueError("Supply each locked track once")
+    if (not isinstance(verdict, dict) or not isinstance(verdict.get("export"), dict)
+            or not {"width", "height", "fps"} <= verdict["export"].keys()
+            or "duration" not in verdict or not isinstance(verdict.get("fixes"), list)
+            or any(not isinstance(row, dict) or not {"id", "start", "end"} <= row.keys()
+                   for row in verdict["fixes"])):
+        raise ValueError("Supply a complete review verdict with export details and fixes")
     known = issue_ids(verdict)
     if not isinstance(edits, list) or not 1 <= len(edits) <= 64:
         raise ValueError("Choose 1 to 64 numeric fixes")
@@ -56,6 +62,10 @@ def _propose(source, verdict, edits, scope, locks):
 
     raw = load_json(source)
     source = source.expanduser().resolve(strict=True)
+    project_id, verdict_id = _digest([str(source), raw]), _digest(verdict)
+    # Reject a changed timeline before validation can open newly referenced files.
+    if expected is not None and (expected["project"] != project_id or expected["verdict"] != verdict_id):
+        raise ValueError("Project, media, review or plan changed. Preview a fresh proposal")
     revised = recut_ops.apply_operations(raw, operations, allowed_ids=scope)
     before = project.validate(raw, source.parent)
     _check_export(before, verdict)
@@ -88,9 +98,39 @@ def _propose(source, verdict, edits, scope, locks):
             raise ValueError("Remove edits that leave the clip unchanged")
         row = changes.setdefault(clip_id, dict(clip=clip_id, track=old["track"], values={}))
         row["values"].update(delta)
-    return dict(schemaVersion=1, project=_digest([str(source), raw]), media=_media(before),
-                verdict=_digest(verdict), clips=scope, lockedTracks=locks,
+    return dict(schemaVersion=1, project=project_id, media=_media(before),
+                verdict=verdict_id, clips=scope, lockedTracks=locks,
                 edits=edits, changes=list(changes.values())), revised
+
+
+def apply_plan(source, verdict, plan, approved_plan, out):
+    """Revalidate a human-approved preview and save a separate, unrendered project."""
+    fields = {"schemaVersion", "project", "media", "verdict", "clips", "lockedTracks", "edits", "changes"}
+    if (not isinstance(plan, dict) or set(plan) != fields
+            or type(plan["schemaVersion"]) is not int or plan["schemaVersion"] != 1
+            or not isinstance(plan["changes"], list) or not 1 <= len(plan["changes"]) <= 64):
+        raise ValueError("Supply a complete recut preview")
+    expected = _digest(plan)
+    if not isinstance(approved_plan, str) or approved_plan != expected[:20]:
+        raise ValueError("Use the exact reviewed plan ID")
+    # Pass scope through unchanged. _propose rejects absent or empty selections
+    # before recut_ops can interpret None as permission to edit every clip.
+    current, revised = _propose(source, verdict, plan["edits"], plan["clips"], plan["lockedTracks"],
+                                expected=plan)
+    if expected != _digest(current):
+        raise ValueError("Project, media, review or plan changed. Preview a fresh proposal")
+    root = source.expanduser().resolve(strict=True).parent
+    target = fresh(out)
+    try:
+        # The destination must exist before resolving rebased ../media links strictly.
+        _relink(revised, root, target)
+        project.validate(revised, target)
+    except Exception:
+        target.rmdir()
+        raise
+    path = target / "project.json"
+    write_json(path, revised)
+    return dict(status="needs_render_and_review", project=str(path), plan=approved_plan)
 
 
 def cli(argv=None):
@@ -115,24 +155,7 @@ def cli(argv=None):
         write_json(path, plan)
         return dict(status="awaiting_approval", plan=_digest(plan)[:20], preview=str(path))
 
-    plan = load_json(args.plan)
-    if args.approved_plan != _digest(plan)[:20]:
-        raise ValueError("Use the exact reviewed plan ID")
-    current, revised = _propose(args.project, verdict, plan["edits"], plan["clips"], plan["lockedTracks"])
-    if _digest(plan) != _digest(current):
-        raise ValueError("Project, media, review or plan changed. Preview a fresh proposal")
-    root = args.project.expanduser().resolve(strict=True).parent
-    target = fresh(args.out)
-    try:
-        # The destination must exist before resolving rebased ../media links strictly.
-        _relink(revised, root, target)
-        project.validate(revised, target)
-    except Exception:
-        target.rmdir()
-        raise
-    path = target / "project.json"
-    write_json(path, revised)
-    return dict(status="needs_render_and_review", project=str(path), plan=args.approved_plan)
+    return apply_plan(args.project, verdict, load_json(args.plan), args.approved_plan, args.out)
 
 
 if __name__ == "__main__":
