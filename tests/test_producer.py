@@ -109,6 +109,20 @@ class StoryCut(unittest.TestCase):
             self.assertNotIn("[no](", notes)
             self.assertIn("Small → Enlarge", notes)
 
+    def test_draft_and_delivery_in_linked_folder(self):
+        actual = self.root/"nested"/"renders"
+        actual.mkdir(parents=True)
+        alias = self.root/"alias"
+        alias.symlink_to(actual, target_is_directory=True)
+        self.work = alias/"draft"
+        with patch("timeline.render", side_effect=self._render), patch("producer._review_export", return_value={}):
+            result = self.draft()
+            final = producer.cli(["finish", str(self.work), "--approved-cut", result["cut"],
+                                  "--out", str(alias/"movie")])
+            for file in (Path(result["assembly"]), Path(final["project"])):
+                relative = json.loads(file.read_text())["clips"][0]["path"]
+                self.assertEqual((file.parent / relative).resolve(strict=True), self.video)
+
     def test_from_recordings(self):
         with patch("timeline.render", side_effect=self._render):
             result = producer.cli(["draft", str(self.video), "--no-speech", "--size", "240x320",
