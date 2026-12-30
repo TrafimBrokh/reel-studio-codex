@@ -9,6 +9,7 @@ import re
 import tempfile
 
 import dropbox_media as db
+import footage_search
 import project
 import scenes
 import semantic
@@ -388,6 +389,8 @@ def pull(root, args, folder):
 
 
 def dispatch(args):
+    if args.command in ("find", "annotate", "reuse"):
+        return footage_search.dispatch(args.library.expanduser().absolute(), args)
     root = args.library.expanduser().resolve()
     if args.command == "add":
         return add(root, args)
@@ -416,6 +419,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--library", type=Path, required=True, help="Local or synced folder")
     modes = parser.add_subparsers(dest="command", required=True)
+    footage_search.add_commands(modes)
     add_cmd = modes.add_parser("add", allow_abbrev=False)
     add_cmd.add_argument("project", type=Path)
     add_cmd.add_argument("--name", required=True)
