@@ -16,6 +16,14 @@ Open `review/first pass/review.html` locally. This self-contained Russian report
 - For actual [audience retention](retention.md), pass `--retention "metrics.csv"` with UTF-8 data for this exact cut. The report plots these measurements separately, including values above 100%. The CSV needs unambiguous units such as `seconds,retention_percent`.
 - To request a [local vision critique](film_vision.md), explicitly pass `--model` with an installed, local-only Ollama vision model. The selected frames go to the local model server. Model notes can be wrong and cannot trigger automatic changes. The default command makes no model request.
 
+## Producer review
+
+Add `--frames` for a [local sequence of frames](producer_frames.md) and a viewing checklist in `frames/review.md`. Review the spoken lines with the video playing. Frame samples alone cannot establish lip sync or meaning.
+
+Only when the user explicitly authorizes uploading this specific finished MP4, including its audio, and any API fees, use `--gemini-upload`. This runs [Google Gemini](gemini_review.md) on the input export once. The cloud service gets no CSV, project JSON, brand notes or source directory. The report keeps its recommendations separate from automatic repairs. If Gemini fails, read the warnings and use the local frame guide. A report without a `gemini` result does not establish that the video was never sent. Check cleanup status if a transfer began.
+
+The output JSON distinguishes `gemini`, `frames` and `vision`. The last field is the optional local Ollama pass. A revised movie always needs fresh permission for a new upload.
+
 ## Optional automatic repair
 
 After verifying the input pair, request [a repaired copy](visual_repair.md). Use the full export at the original frame size and rate. Pass `--lock-track` once per protected zero-based track, for example `--lock-track 2` to protect the third track.
@@ -29,6 +37,6 @@ On successful repair, open `review/copy/repair/project.json` to edit further. Ke
 
 ## Automation
 
-`film_review.review(video, out, *, project=None, model=None, csv_text=None, faces=True, fix=False, locked=(), progress=None)` accepts file paths and optional CSV text. Its return value is saved in `review.json`. A callback receives a stage name when that step starts, ending with `done` after writing the reports. The CLI prints a short JSON summary.
+`film_review.review(video, out, *, project=None, model=None, csv_text=None, faces=True, fix=False, locked=(), progress=None, gemini=False, frames=False)` accepts file paths and optional CSV text. Its return value is saved in `review.json`. A callback receives a stage name when that step starts, ending with `done` after writing the reports. The CLI prints a short JSON summary.
 
 The core `quality` and `director` stages must succeed. Optional `faces`, `vision`, `retention` and `repair` results are null if omitted or unavailable. Read `warnings` for incomplete checks, and inspect `repair.video` before claiming a new export. Optional failures leave the rest of the report available. A zero exit code means the report was written, including any unresolved issues. Invalid input files, an existing output directory or an unreadable CSV stop the CLI. After a failed run choose another fresh destination.
