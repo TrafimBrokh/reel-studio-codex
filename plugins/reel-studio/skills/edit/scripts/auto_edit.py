@@ -255,7 +255,7 @@ def save(path, data):
         file.write("\n")
 
 
-def build(args):
+def build(args, *, reserve_graphics=False):
     out = args.out.expanduser().absolute()
     if out.exists() or out.is_symlink():
         raise ValueError("Choose a fresh output directory")
@@ -277,6 +277,11 @@ def build(args):
         spoken = {p: sources[p] for p in ordered if p in sources}
         if spoken:
             project, groups = dialogue(spoken, edit, fields, out, report)
+            if reserve_graphics:
+                # Reserve lane 3 below captions on new Producer assemblies only.
+                for clip in project["clips"]:
+                    if clip.get("caption"):
+                        clip["track"] = 4
             extra.extend(p for p in ordered if p not in spoken and media_info(p)["kind"] == "video")
             if any(media_info(p)["kind"] == "image" for p in ordered):
                 report["warnings"].append("Stills skipped in dialogue mode")

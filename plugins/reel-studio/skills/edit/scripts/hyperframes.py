@@ -145,7 +145,12 @@ def attach(source, data, project, out, at, duration):
     if at + duration > max(c["at"]+c["duration"] for c in clips) + 1e-8:
         raise ValueError("Choose an insert that fits inside the existing edit")
     # Do not edit track settings, replace footage, or cover timed dialogue captions.
-    occupied = {c["track"] for c in clips} | {int(i) for i in project.get("trackSettings", {})}
+    protected = {int(i) for i in project.get("trackSettings", {})}
+    protected.update(int(i) for i in data.get("lockedTracks", []))
+    # A previous silent insert can share its lane outside its own time window.
+    occupied = protected | {c["track"] for c in clips if not (
+        c["kind"] == "video" and c["id"].startswith("hf-") and c.get("volume") == 0
+        and (c["at"] >= at + duration - 1e-8 or c["at"] + c["duration"] <= at + 1e-8))}
     active = [c for c in clips if c["kind"] != "audio" and
               at < c["at"] + c["duration"] - 1e-8 and c["at"] < at + duration - 1e-8]
     lower = max((c["track"] for c in active if not c.get("caption")), default=-1)

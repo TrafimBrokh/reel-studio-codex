@@ -123,7 +123,7 @@ def draft(args):
     else:
         opts = argparse.Namespace(**vars(args))
         opts.no_render, opts.out = True, out/"assembly"
-        result = auto_edit.build(opts)
+        result = auto_edit.build(opts, reserve_graphics=True)
         warnings = result["warnings"]
         transcript = _json(opts.out/"review.json")["cuts"]
     assembly = out/"assembly"/"project.json"
