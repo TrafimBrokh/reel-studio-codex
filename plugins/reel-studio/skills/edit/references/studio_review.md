@@ -1,0 +1,10 @@
+# Review the current edit
+
+Open a project in [Studio](studio.md). Choose **Инструменты → Проект → Проверка ролика**. After a normal export you can also click **Проверить** next to **Скачать**. A matching full MP4 from this session can be reused. Otherwise the editor renders a new full-resolution copy with the default settings. A custom export or a selected range does not stand in for the whole edit.
+
+1. Choose whether to produce a corrected copy, check faces with Apple Vision and include a local model. Optionally select the matching retention CSV up to 2 MiB. To enable the model control, set `REEL_REVIEW_MODEL` to an installed [local vision model](film_vision.md) before launching Studio. Frames go to Ollama only if you check that option.
+2. Click **Проверить ролик**. You can close the dialog and reopen it while the server works. Keep your media in place. The original, reports and any approved repair outputs are under `exports/`. When Studio reuses an export, it stays in its original folder. Review files can contain private frame evidence and audience measurements.
+3. On **Проверка**, click a finding to seek the player. When a safe correction is available, switch between **Оригинал** and **После правок**. Check the revised video and any remaining warnings. **Применить к монтажу** stages the verified numeric changes as one undoable edit. Save separately. If the timeline changed, review the new version before applying changes.
+4. **Режиссёр** shows estimated attention, energy, tone, pacing and composition. Scrub the graph to examine individual moments. **Удержание** uses only imported measurements. Both tabs and the optional model describe the original cut. Rerun after changes and only use analytics from the matching video.
+
+**Новая проверка** starts a fresh pass with new options. Previous files stay on disk. Download the standalone [HTML or JSON report](film_review.md) for later review. Conservative [repairs](visual_repair.md) can adjust simple titles or extend a shot into a tiny gap. A previously trimmed frame may become visible. Lock tracks you want to protect. Creative decisions and uncertain findings remain yours.
