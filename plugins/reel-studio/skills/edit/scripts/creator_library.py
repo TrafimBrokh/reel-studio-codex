@@ -57,7 +57,7 @@ def card(kind, title, text, *, origin="", episode="", tags=()):
         raise ValueError("Check entry type and tags")
     return dict(kind=kind, title=clean(title, 400), text=clean(text, MAX_BYTES, multiline=True),
                 origin=clean(origin, 1024, optional=True), episode=clean(episode, 160, optional=True),
-                tags=sorted({clean(t, 96).casefold() for t in tags}))
+                tags=sorted({clean(clean(t, 96).casefold(), 96) for t in tags}))
 
 
 def key(channel, value):

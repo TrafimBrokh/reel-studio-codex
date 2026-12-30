@@ -69,6 +69,12 @@ class CreatorLibrary(unittest.TestCase):
         lib.save(self.db, "North", [lib.card("idea", "Texture", "x " * 480 + "шёлк", episode="кадр")])
         self.assertIn("шёлк", lib.search(self.db, "North", "шелк", episode=" кадр ")[0]["excerpt"])
 
+    def test_casefold_cannot_break_subsequent_lookups(self):
+        with self.assertRaises(ValueError):
+            lib.card("idea", "Text", "Body", tags=["İ"*48])
+        lib.save(self.db, "North", [lib.card("idea", "Text", "Body", tags=["İ"])])
+        self.assertEqual(len(lib.search(self.db, "North")), 1)
+
     def test_relevance_beats_recency(self):
         lib.save(self.db, "x", [lib.card("hook", "Boat", "Morning"),
                                 lib.card("hook", "Light", "Boat in the distance")])
