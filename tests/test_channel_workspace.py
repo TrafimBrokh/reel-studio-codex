@@ -16,6 +16,9 @@ class ChannelWorkspace(unittest.TestCase):
     def test_project_roles_and_private_folder(self):
         info = ws.init(self.root, "Север", agents=True)
         self.assertEqual(len(info["agents"]), 4)
+        guide = (self.root / "AGENTS.md").read_text()
+        for name in ("reel-studio:producer", "reel-studio:library", "reel_researcher", "reel_librarian", "reel_reviewer"):
+            self.assertIn(name, guide)
         self.assertEqual(ws.home(self.root), (self.root, "Север"))
         self.assertTrue((self.root/"marketing/research/_runs").is_dir())
         for role in info["agents"]:
@@ -31,6 +34,7 @@ class ChannelWorkspace(unittest.TestCase):
         file.write_text("Proof on screen.")
         self.assertFalse(ws.init(self.root, "North", brand=file)["agents"])
         self.assertFalse((self.root/".codex").exists())
+        self.assertFalse((self.root/"AGENTS.md").exists())
         self.assertEqual((self.root/"brand.md").read_text().strip(), file.read_text())
         for bad in ["../outside", "/tmp", ".", ""]:
             with self.assertRaises(ValueError):

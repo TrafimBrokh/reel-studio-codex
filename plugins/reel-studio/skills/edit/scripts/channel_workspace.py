@@ -74,6 +74,7 @@ cleared illustrations under `graphics/` and locally authorised tracks under `mus
 Store approved channel preferences in `../feedback/` and short source-backed notes in `../library/`.
 """)
     if templates:
+        write(root / "AGENTS.md", read_text(ASSETS / "agents/workspace.md"))
         agent_dir = root / ".codex/agents"
         agent_dir.mkdir(mode=0o700, parents=True)
         for role, text in templates.items():
