@@ -86,10 +86,28 @@ class Mobile(unittest.TestCase):
         self.call(m.JOBS, 401, b"ignored", False)
         self.call("/private/clip.mp4", 404)
         self.data["clips"][0]["path"] = "../raw.mp4"
-        self.upload(b"no", expected=400)
-        self.name = "../raw.mp4"
-        self.upload(b"no", expected=400)
+        observed = []
+        deliver = m.Handler.deliver
+
+        def capture(handler, code, payload):
+            observed.append(list(handler.server.root.iterdir()))
+            return deliver(handler, code, payload)
+
+        with patch.object(m.Handler, "deliver", capture):
+            self.upload(b"no", expected=400)
+            self.name = "../raw.mp4"
+            self.upload(b"no", expected=400)
+        self.assertEqual(observed, [[], []])
         self.assertEqual(list(self.server.root.iterdir()), [])
+
+    def test_existing_job_survives_directory_collision(self):
+        existing = self.server.root/("a"*32)
+        existing.mkdir()
+        marker = existing/"status.json"
+        marker.write_bytes(b"existing")
+        with patch.object(m.secrets, "token_hex", return_value=existing.name):
+            self.upload(b"no", expected=400)
+        self.assertEqual(marker.read_bytes(), b"existing")
 
 
 if __name__ == "__main__":
