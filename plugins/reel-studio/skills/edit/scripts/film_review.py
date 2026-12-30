@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+import review_script
+
 
 def _file(value):
     path = Path(value).expanduser().resolve(strict=True)
@@ -16,15 +18,17 @@ def _file(value):
 
 
 def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
-           fix=False, locked=(), progress=None, gemini=False, frames=False):
+           fix=False, locked=(), progress=None, gemini=False, frames=False,
+           opening=False, script=None, allow_script=False):
     """Run core checks, then independently requested modules. Never edit inputs."""
     import visual_qa
     import film_director
 
-    if type(gemini) is not bool or type(frames) is not bool:
+    if any(type(flag) is not bool for flag in (gemini, frames, opening)):
         raise ValueError("Choose review modes with explicit boolean flags")
     if gemini and Path(video).expanduser().is_symlink():
         raise ValueError("Select the original local MP4 for a Gemini review")
+    script_snapshot = review_script.approved(script, allow_script, gemini)
     video = _file(video)
     if project is not None:
         project = _file(project)
@@ -35,7 +39,7 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
     out = Path(out).expanduser().absolute()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = dict(quality=None, director=None, faces=None, vision=None,
-                  retention=None, repair=None, gemini=None, frames=None, warnings=[])
+                  retention=None, repair=None, gemini=None, frames=None, opening=None, warnings=[])
 
     def stage(key):
         if progress is not None:
@@ -63,8 +67,11 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
         return film_vision.critique(video, model)
 
     def whole_film():
-        import gemini_review
-        return gemini_review.review(video, allow_upload=True)
+        return review_script.compare(video, script_snapshot)
+
+    def opening_guide():
+        from opening_review import review_opening
+        return review_opening(video, out/"opening")
 
     def picture_guide():
         import producer_frames
@@ -99,6 +106,8 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
             report["warnings"].append("Google не подтвердил удаление загруженного файла. Проверьте список файлов Gemini.")
     if frames or (gemini and not report["gemini"]):
         optional("frames", picture_guide, "Не удалось создать подборку кадров для ручного просмотра.")
+    if opening:
+        optional("opening", opening_guide, "Не удалось проверить начало. Просмотрите первые восемь секунд вручную.")
     if csv_text is not None:
         optional("retention", measured, "CSV не принят. Проверьте заголовки, единицы измерения и длительность ролика.")
     if fix:
@@ -253,16 +262,16 @@ def _gemini(data):
         label = priority.get(item["priority"], "Проверить")
         rows.append(dict(start=item["start"], end=item["end"],
                          message=f'{label} · {item["issue"]} {item["suggestion"]}'))
+    coverage = list(review_script.line_notes(data))
+    script = ("<h3>Сопоставление реплик и кадров</h3>" + _notes(coverage)) if coverage else ""
     return (f'<section><h2>Разбор всего ролика · Gemini</h2><p>{escape(data["summary"])}</p>'
             f'<p>Исходный экспорт {info}. Модель {escape(data["model"])}. '
             'Сверьте каждую рекомендацию с видео. Автоправки по ним не выполнялись.</p>'
-            + _notes(rows) + '</section>')
+            + _notes(rows) + script + '</section>')
 
 
-def _frames(data, folder):
-    if not data:
-        return ""
-    path = folder/"contact-sheet.jpg"
+def _sheet(folder, filename):
+    path = folder/filename
     sheet = ""
     if (not folder.is_symlink() and not path.is_symlink() and path.is_file()
             and path.stat().st_size <= 4*1024*1024):
@@ -270,6 +279,23 @@ def _frames(data, folder):
         if raw.startswith(b"\xff\xd8\xff"):
             image = base64.b64encode(raw).decode("ascii")
             sheet = f'<img class="sheet" alt="Кадры с таймкодами" src="data:image/jpeg;base64,{image}">'
+    return sheet
+
+
+def _opening(data, folder):
+    if not data:
+        return ""
+    summary = f'Кадров в выборке — {len(data["frames"])}. Первые {data["opening_s"]:.2f} с, 4 кадра в секунду.'
+    notes = "".join(f"<p>{escape(item)}</p>" for item in data["observations"])
+    questions = [dict(start=r["time_s"], message=r["question"]) for r in data["review_requests"]]
+    return ('<section><h2>Первые секунды</h2>' + f'<p>{summary}</p>' + notes +
+            _sheet(folder, "opening.jpg") + _notes(questions) + '</section>')
+
+
+def _frames(data, folder):
+    if not data:
+        return ""
+    sheet = _sheet(folder, "contact-sheet.jpg")
     return ('<section><h2>Просмотр по кадрам</h2>'
             '<p>Сверьте начало, смены планов и финал с исходным видео. '
             'Для проверки речи и звука включите сам ролик. Лист проверки находится в frames/review.md.</p>'
@@ -372,6 +398,7 @@ def _html(report, out):
          + _checks(qa, report["faces"], out/"quality", budget) + "</section>"),
         ("edits", "Исправления", _repairs(report["repair"], out/"repair", budget)),
         ("gemini", "Gemini", _gemini(report.get("gemini"))),
+        ("opening", "Начало", _opening(report.get("opening"), out/"opening")),
         ("frames", "Кадры", _frames(report.get("frames"), out/"frames")),
         ("direction", "Режиссура", _direction(director, duration)),
         ("audience", "Удержание", _audience(report["retention"], duration)),
@@ -403,6 +430,8 @@ def main():
     parser.add_argument("--gemini-upload", action="store_true",
                         help="Send this complete MP4, including audio, to Google Gemini once. Charges may apply.")
     parser.add_argument("--frames", action="store_true", help="Prepare a private contact sheet and viewing checklist")
+    parser.add_argument("--opening", action="store_true", help="Inspect the first eight seconds locally at 4 fps")
+    review_script.add_arguments(parser)
     parser.add_argument("--retention", type=Path, help="Local UTF-8 audience retention CSV")
     parser.add_argument("--no-faces", action="store_true", help="Skip Apple Vision")
     parser.add_argument("--fix", action="store_true", help="Repair a copy and render if changed")
@@ -419,10 +448,12 @@ def main():
             csv = raw.decode("utf-8-sig")
         result = review(args.video, args.out, project=args.project, model=args.model,
                         csv_text=csv, faces=not args.no_faces, fix=args.fix, locked=args.lock_track,
-                        gemini=args.gemini_upload, frames=args.frames)
+                        gemini=args.gemini_upload, frames=args.frames, opening=args.opening,
+                        script=args.script, allow_script=args.allow_script)
         print(json.dumps(dict(output=str(args.out.expanduser()), files=["review.json", "review.html"],
                               quality=result["quality"]["summary"], warnings=result["warnings"],
                               gemini=bool(result["gemini"]), frames=bool(result["frames"]),
+                              opening=bool(result["opening"]),
                               repaired=bool((result["repair"] or {}).get("video"))), ensure_ascii=False))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
