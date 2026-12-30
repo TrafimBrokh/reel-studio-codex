@@ -62,7 +62,7 @@ def _hook(post):
 
 def _format(post):
     kind = post.get("type")
-    return kind if kind in ("reel", "carousel", "image", "video", "photo") else "unknown"
+    return kind if kind in ("reel", "carousel", "image", "video", "photo", "short") else "unknown"
 
 
 def _summary(post, hook):

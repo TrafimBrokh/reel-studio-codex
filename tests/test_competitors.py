@@ -99,7 +99,9 @@ class Competitors(unittest.TestCase):
         self.assertEqual(self.request.call_args.args[1]["username"], ["one", "none"])
         self.assertEqual(self.request.call_args.args[2], "1.25")
         self.assertEqual(self.report()["coverage"], {"one": 3, "none": 0})
-        for path in self.out.iterdir():
+        for path in self.out.rglob("*"):
+            if not path.is_file():
+                continue
             self.assertNotIn("mock-only", path.read_text(encoding="utf-8") + output)
         with self.assertRaises(SystemExit):
             self.cli(*args)
@@ -108,6 +110,30 @@ class Competitors(unittest.TestCase):
         self.cli("--dataset", dataset)
         self.assertEqual(self.report()["summary"]["pairs"], 1)
         self.request.assert_called_once()
+
+    def test_private_handle_list_and_image_links(self):
+        names = self.root / "accounts.md"
+        names.write_text("# Examples\n- @sample\n", encoding="utf-8")
+        args = ["--handles-file", names, "--image-links"]
+        self.assertIn("No request sent", self.cli(*args))
+        with self.assertRaises(SystemExit):
+            self.cli("--dataset", self.data, "--image-links")
+        self.request.assert_not_called()
+        self.request.return_value = [
+            dict(ownerUsername="sample", type="Image", videoViewCount=50, timestamp="2025-02-31T37:42:00Z",
+                 displayUrl="https://i.cdninstagram.com/a.jpg?signature=test"),
+            dict(ownerUsername="sample", type="Short", videoViewCount=10, timestamp="2025-02-28T13:42:00Z"),
+            dict(ownerUsername="sample", type="Image", videoViewCount=1)]
+        with patch.dict(os.environ, {"APIFY_TOKEN": "mock-only"}):
+            self.cli(*args, "--execute", "--max-usd", "1.25")
+        self.assertTrue(self.request.call_args.kwargs["image_links"])
+        self.assertEqual(self.request.call_args.args[1]["username"], ["sample"])
+        report = self.report()
+        self.assertIsNone(report["pairs"][0]["standout"]["timestamp"])
+        self.assertEqual(report["pairs"][0]["typical"]["timestamp"], "2025-02-28T13:42:00Z")
+        self.assertNotIn("signature", str(report))
+        for page in self.out.rglob("*.md"):
+            self.assertNotIn("signature", page.read_text(encoding="utf-8"))
 
     @patch.dict(os.environ, {"APIFY_TOKEN": "mock-only"})
     def test_uncertain_run_never_retries(self):
