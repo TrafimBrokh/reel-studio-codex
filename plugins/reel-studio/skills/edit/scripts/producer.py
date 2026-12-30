@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unicodedata
 
 import auto_edit
@@ -104,6 +105,22 @@ def _cut_sheet(base, brief, transcript, token):
     return "\n".join(rows)
 
 
+def _short_project(assembly, out, hook):
+    import short_captions
+
+    raw = _json(assembly)
+    if hook is not None and any(c["id"] == "title" for c in raw["clips"]):
+        raise ValueError("Choose one opening title in the brief or --hook")
+    # Keep the Producer graphics lane available under the new caption plates.
+    settings = raw.setdefault("trackSettings", {})
+    for lane, name in (("1", "Cutaways"), ("2", "Titles"), ("3", "Graphics")):
+        settings.setdefault(lane, {"name": name})
+    source = assembly.with_name("for-captions.json")
+    auto_edit.save(source, raw)
+    words = json.loads(assembly.with_name("words.json").read_bytes())
+    return short_captions.build(source, words, out/"captions", replace=True, hook=hook)
+
+
 def draft(args):
     """Prepare a separate content-only preview and preserve the original layered proposal."""
     if bool(args.project) == bool(args.media):
@@ -111,8 +128,17 @@ def draft(args):
     if args.memory_library is not None and not args.channel:
         raise ValueError("Select --channel with --memory-library")
     if args.project and any((args.channel is not None, args.language, args.no_speech, args.srt, args.size,
-                             args.basic, args.end_with, args.exclude, args.topic, args.broll)):
+                             args.basic, args.end_with, args.exclude, args.topic, args.broll,
+                             args.talking_head, args.words, args.intimate, args.rapid_opening,
+                             args.trim_fillers, args.short_captions, args.hook is not None)):
         raise ValueError("Edit options apply only when building from recordings")
+    if args.hook is not None and not args.short_captions:
+        raise ValueError("--hook requires --short-captions")
+    if not args.talking_head and any((args.words, args.intimate, args.rapid_opening,
+                                      args.trim_fillers, args.short_captions)):
+        raise ValueError("Use --talking-head for word-timed editing and --short-captions")
+    if args.talking_head and args.no_speech:
+        raise ValueError("--talking-head requires speech")
     if not args.project and not args.brief.strip():
         raise ValueError("Describe the cut with --brief")
     out = _new(args.out)
@@ -130,12 +156,20 @@ def draft(args):
         warnings = result["warnings"]
         transcript = _json(opts.out/"review.json")["cuts"]
     assembly = out/"assembly"/"project.json"
+    if args.short_captions:
+        assembly = _short_project(assembly, out, args.hook)
     data = project.validate(_json(assembly), assembly.parent)
     base, track = _base(data, args.track, args.keep_audio)
     fingerprint = _fingerprint(base)
     movie = timeline.render(base, assembly.parent, out/"cut")
     case = dict(version=1, track=track, keepAudio=args.keep_audio,
                 fingerprint=fingerprint, preview=_digest(movie), brief=args.brief)
+    if not args.project:
+        case["assemblyReview"] = _digest(out/"assembly"/"review.json")
+    if args.talking_head:
+        case.update(talkingHead=True, shortCaptions=args.short_captions,
+                    style="intimate" if args.intimate else "rapid" if args.rapid_opening else None,
+                    words=_digest(out/"assembly"/"words.json"))
     token = _token(case)
     _write(out/"cut.md", _cut_sheet(base, args.brief, transcript, token))
     auto_edit.save(out/"decision.json", case)
@@ -153,7 +187,8 @@ def _approved(args):
     if (case.get("version") != 1 or args.approved_cut != _token(case)
             or case["preview"] != _digest(folder/"cut"/"export.mp4")):
         raise ValueError("Choose the exact draft that was reviewed")
-    source = (args.project or folder/"assembly"/"project.json").expanduser().resolve(strict=True)
+    layer = "captions" if case.get("shortCaptions") is True else "assembly"
+    source = (args.project or folder/layer/"project.json").expanduser().resolve(strict=True)
     raw = _json(source)
     data = project.validate(raw, source.parent)
     base, _ = _base(data, case["track"], case["keepAudio"])
@@ -180,6 +215,8 @@ def _review_export(movie, out, args, previous):
                                 frames=True, opening=not args.no_opening, gemini=args.gemini_upload,
                                 script=args.script, allow_script=args.allow_script, fix=args.fix,
                                 locked=args.lock_track, faces=not args.no_faces)
+    import review_loop
+    verdict = review_loop.record(report, out, cut=args.approved_cut, previous=args.compare)
     qa = report["quality"]
     ai = report["gemini"]
     data = dict(schema=1, cut=args.approved_cut, duration=qa["duration"],
@@ -188,10 +225,15 @@ def _review_export(movie, out, args, previous):
                 comparedLines=len((ai or {}).get("coverage", [])),
                 laterSamples=len((report.get("opening") or {}).get("rest_frames", [])),
                 openingSamples=len((report.get("opening") or {}).get("frames", [])))
+    data.update(verdict=verdict["verdict"], fixCount=len(verdict["fixes"]))
     lines = ["# Просмотр перед выпуском", "", "[Ролик](export/export.mp4) · "
              "[Отчёт по сценам](review/review.html) · [Монтажный лист](export/build.md)", "",
              f'Версия монтажа `{args.approved_cut}` · {data["duration"]:.2f} с',
              "", f'Технические проверки · ошибок {data["errors"]}, предупреждений {data["warnings"]}.']
+    lines += ["", f'[Разбор правок · {data["verdict"]}](verdict.md) · [Решения по монтажу](build.md)']
+    if (out/"talking-check.json").is_file():
+        data["talkingCheck"] = _json(out/"talking-check.json")["status"]
+        lines += ["", f'[Проверка первых секунд · {data["talkingCheck"]}](talking-check.json)']
     if previous:
         lines += ["", "## Изменения с прошлого экспорта", "",
                   f'Ошибки {previous["errors"]} → {data["errors"]}. '
@@ -244,14 +286,62 @@ def _review_export(movie, out, args, previous):
     _write(out/"review.md", "\n".join(lines))
     auto_edit.save(out/"delivery.json", data)
     return dict(review=str(out/"review.md"), report=str(out/"review"/"review.html"),
-                checks=data, warnings=report["warnings"])
+                checks=data, warnings=list(report["warnings"]), verdict=verdict["verdict"],
+                verdictFile=str(out/"verdict.json"))
+
+
+def _package(args, out):
+    """Include just the verified assets explicitly selected for this delivery."""
+    import publish_assets
+
+    files = {}
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        stage = Path(tmp)
+        if args.cover:
+            decision = publish_assets.copy_selection(args.cover.expanduser(), stage/"cover")
+            files["cover"] = str(out/"cover"/"cover.png")
+        if args.kit:
+            kit = publish_assets.copy_kit(args.kit.expanduser(), stage/"kit")
+            if args.cover and "cover" in kit and kit["cover"] != decision:
+                raise ValueError("The chosen cover and the kit cover decisions differ")
+            files["kit"] = str(out/"kit"/"kit.json")
+        for name in files:
+            (stage/name).rename(out/name)
+    return files
+
+
+def _ledger(args, out, case, result):
+    import build_book
+
+    # An old draft has no trusted sidecars. Changed transcripts should never
+    # supply timing evidence for a new delivery of an approved story.
+    folder = args.draft.expanduser().resolve(strict=True)/"assembly"
+    sidecars = {}
+    for key, name, field in (("assemblyReview", "review.json", "assembly"), ("words", "words.json", "words")):
+        if key in case:
+            path = folder/name
+            if (not folder.is_symlink() and not path.is_symlink() and path.is_file()
+                    and _digest(path) == case[key]):
+                sidecars[field] = path
+            else:
+                result.setdefault("warnings", []).append(f"Skipped changed or missing draft {name}")
+    evidence = [out/name for name in ("verdict.md", "verdict.json", "talking-check.json",
+                                       "cover/cover.png", "kit/kit.md") if (out/name).is_file()]
+    return build_book.write_book(out/"project.json", out/"build.md", track=case["track"],
+                                 evidence=evidence, **sidecars)
 
 
 def finish(args):
-    _, raw, source = _approved(args)
+    case, raw, source = _approved(args)
+    style = args.talking_check
+    if style == "draft" and not args.no_faces:
+        style = case.get("style")
+        if style not in ("rapid", "intimate"):
+            raise ValueError("Choose --talking-check rapid or --talking-check intimate")
     args.script = review_script.approved(args.script, args.allow_script, args.gemini_upload)
     previous = _previous(args.compare, args.approved_cut)
     out = _new(args.out)
+    assets = _package(args, out) if args.cover or args.kit else {}
     copy_data = copy.deepcopy(raw)
     visual_repair._relink(copy_data, source.parent, out)
     auto_edit.save(out/"project.json", copy_data)
@@ -259,7 +349,20 @@ def finish(args):
     # Keep the rendered project and original inputs separate from automated changes.
     result = dict(status="needs_review", cut=args.approved_cut, video=str(movie),
                   project=str(out/"project.json"), build=str(movie.parent/"build.md"))
+    result.update(assets)
+    if style and not args.no_faces:
+        import talking_check
+        try:
+            check = talking_check.analyze(movie, style)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+            # A failed optional detector must not prevent the main review.
+            check = dict(status="unknown", style=style, notes=["Check the opening manually. Sampling failed."])
+        auto_edit.save(out/"talking-check.json", check)
+        result["talkingCheck"] = str(out/"talking-check.json")
     result.update(_review_export(movie, out, args, previous))
+    if style and args.no_faces:
+        result.setdefault("warnings", []).append("Skipped --talking-check because --no-faces is set")
+    result["book"] = str(_ledger(args, out, case, result))
     return result
 
 
@@ -282,6 +385,10 @@ def cli(argv=None):
     first.add_argument("--end-with", default="")
     first.add_argument("--basic", action="store_true")
     first.add_argument("--size")
+    auto_edit.talking_head_options(first)
+    first.add_argument("--short-captions", action="store_true",
+                       help="Add short word-highlighted captions to a --talking-head draft")
+    first.add_argument("--hook", help="Editable opening title for --short-captions")
     first.add_argument("--channel", help="Use approved channel defaults on a new assembly from recordings")
     first.add_argument("--memory-library", type=Path, help="Local director memory folder for this channel")
     last = actions.add_parser("finish", allow_abbrev=False, help="Render the approved story with its overlays")
@@ -289,6 +396,10 @@ def cli(argv=None):
     last.add_argument("--approved-cut", required=True, help="Cut ID from the draft after creator approval")
     last.add_argument("--project", type=Path, help="Decorated copy of the proposed assembly")
     last.add_argument("--compare", type=Path, help="Previous delivery folder for this approved cut")
+    last.add_argument("--cover", type=Path, help="Local cover_select.py selection directory")
+    last.add_argument("--kit", type=Path, help="Copy a verified publish_kit.py draft directory")
+    last.add_argument("--talking-check", nargs="?", const="draft", choices=("rapid", "intimate", "draft"),
+                      help="Review opening faces and pace with the chosen or saved draft style")
     last.add_argument("--gemini-upload", action="store_true",
                       help="Send this complete export with audio to Google once. API fees may apply")
     review_script.add_arguments(last)
