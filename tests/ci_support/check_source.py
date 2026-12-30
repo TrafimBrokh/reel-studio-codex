@@ -32,7 +32,7 @@ def check_manifest():
     require(isinstance(prompts, list) and prompts and all(isinstance(s, str) and s.strip() for s in prompts),
             "Expected non-empty default prompts")
     skills = ("edit", "producer", "competitors", "screenplay", "sourcing", "motion-graphics", "opening",
-              "film-review", "editor-memory", "covers", "publish-kit")
+              "film-review", "editor-memory", "covers", "publish-kit", "library", "fetch-image", "fetch-media")
     for name in skills:
         skill = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
         header = re.match(r"^---\n(.+?)\n---\n", skill, re.S)
@@ -40,8 +40,24 @@ def check_manifest():
                 and re.search(r"^description: +\S", header[1], re.M), f"Invalid {name} skill header")
     for entry in ("studio", "producer", "hyperframes", "gemini_review", "producer_frames", "film_review",
                   "competitors", "screenplay", "scenes", "opening_review", "director_memory",
-                  "covers", "publish_kit", "review_script"):
+                  "covers", "publish_kit", "review_script", "production", "creator_results", "creator_library",
+                  "channel_workspace", "channel_intake", "research_library", "fetch-media", "fetch-image",
+                  "media_library", "build_book", "review_loop", "short_captions", "music_library", "story_mix",
+                  "recut_plan", "simulator_capture", "cover_select", "talking_check", "hook_examples"):
         require((SKILL / "scripts" / f"{entry}.py").is_file(), f"Missing {entry} entry point")
+    agents = SKILL / "assets/agents"
+    for role in ("reel_producer", "reel_researcher", "reel_librarian", "reel_reviewer"):
+        path = agents / (role + ".toml")
+        require(path.is_file(), f"Missing role {role}")
+        try:
+            import tomllib
+        except ModuleNotFoundError:
+            continue  # Python 3.9/3.10. Parse on the Python 3.12 CI job.
+        definition = tomllib.loads(path.read_text(encoding="utf-8"))
+        require(definition.get("name") == role, f"Unexpected role name for {path.name}")
+        require(all(isinstance(definition.get(k), str) and definition[k].strip()
+                    for k in ("description", "developer_instructions")), f"Check instructions in {path.name}")
+    require((agents / "workspace.md").is_file(), "Missing project instructions")
     print("Validated Reel Studio", plugin["version"], "with", len(skills), "skills")
 
 
