@@ -268,6 +268,19 @@ def attach(source, data, project, out, at, duration):
     return data
 
 
+def _edit(project):
+    source = Path(project).expanduser().resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("Provide a local project JSON file")
+    data = json.loads(source.read_text(encoding="utf-8"))
+    validated = validate(data, source.parent)
+    # normalize_clip retains text captions but omits the karaoke flag on image plates.
+    for raw, clip in zip(data["clips"], validated["clips"]):
+        if clip["kind"] == "image" and raw.get("karaoke") is True:
+            clip["caption"] = True
+    return source, data, validated
+
+
 def create(out, *, project=None, at=None, html_only=False, scene=None, **options):
     out = Path(out).expanduser().absolute()
     if out.exists() or out.is_symlink():
@@ -277,14 +290,8 @@ def create(out, *, project=None, at=None, html_only=False, scene=None, **options
     if project is not None:
         if at is None or html_only:
             raise ValueError("Use --project with --at and a rendered insert")
-        source = Path(project).expanduser().resolve(strict=True)
-        data = json.loads(source.read_text(encoding="utf-8"))
-        validated = validate(data, source.parent)
+        source, data, validated = _edit(project)
         options["fps"] = validated["fps"]
-        # normalize_clip retains text captions but omits the karaoke flag on image plates.
-        for raw, clip in zip(data["clips"], validated["clips"]):
-            if clip["kind"] == "image" and raw.get("karaoke") is True:
-                clip["caption"] = True
     if scene is None:
         spec, markup = composition(**options)
     else:
@@ -320,6 +327,67 @@ def create(out, *, project=None, at=None, html_only=False, scene=None, **options
     return out
 
 
+def compose(spec, out, *, words=None, at=None, project=None, html_only=False, offline=False):
+    """Render only validated data. Never load an existing page or its scripts."""
+    import hf_compose
+    import hf_html
+    import hf_paint
+
+    out = out.expanduser().absolute()
+    if out.exists() or out.is_symlink():
+        raise FileExistsError("Choose a fresh output directory")
+    fps = updated = engine = None
+    if project is not None:
+        if at is None or html_only:
+            raise ValueError("Use --project with --at and a rendered insert")
+        source, data, validated = _edit(project)
+        fps = validated["fps"]
+    out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp)
+        animation, start, notes = hf_compose.prepare(spec, stage, words, 0 if at is None else at, fps)
+        if project is not None:
+            updated = attach(source, data, validated, out.resolve(), start, animation["duration"])
+        (stage/"index.html").write_text(hf_html.markup(animation), encoding="utf-8")
+        names = ["index.html", "animation.md", "animation.json"]
+        if not html_only:
+            if offline:
+                hf_paint.render(stage, animation)
+                verify(stage/"insert.mp4", animation)
+                engine = "Pillow and FFmpeg"
+            else:
+                render(stage, animation)
+                engine = "HyperFrames " + VERSION
+            names.append("insert.mp4")
+        if updated:
+            names.append("project.json")
+        for name, obj in (("animation.json", animation), ("project.json", updated)):
+            if obj:
+                (stage/name).write_text(json.dumps(obj, ensure_ascii=False, allow_nan=False, indent=2)+"\n",
+                                        encoding="utf-8")
+        report = hf_compose.report(animation, start, notes, engine, updated)
+        (stage/"animation.md").write_text(report, encoding="utf-8")
+        # Publish an allowlist only. Native renderers can leave working files behind.
+        assets = [layer["file"] for layer in animation["layers"] if layer["kind"] == "image"]
+        out.mkdir(mode=0o700)
+        published = []
+        try:
+            if assets:
+                (out/"assets").mkdir(mode=0o700)
+            for name in assets + names:
+                (stage/name).chmod(0o600)
+                os.link(stage/name, out/name)
+                published.append(out/name)
+        except OSError:
+            for path in published:
+                path.unlink(missing_ok=True)
+            if assets and (out/"assets").is_dir():
+                (out/"assets").rmdir()
+            out.rmdir()
+            raise
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -343,10 +411,22 @@ def main():
     scene.add_argument("--project", type=Path)
     scene.add_argument("--at", type=float, help="Seconds on the edited timeline")
     scene.add_argument("--html-only", action="store_true")
+    layers = commands.add_parser("compose", help="Build a layered insert timed to edited narration")
+    layers.add_argument("--spec", type=Path, required=True, help="Local layer JSON or generated animation.json")
+    layers.add_argument("--out", type=Path, required=True)
+    layers.add_argument("--words", type=Path, help="Edited word timestamps for anchor layers")
+    layers.add_argument("--project", type=Path, help="Attach to a copy of this project")
+    layers.add_argument("--at", type=float, help="Edited start in seconds, required with --project")
+    mode = layers.add_mutually_exclusive_group()
+    mode.add_argument("--html-only", action="store_true", help="Only build editable preview files")
+    mode.add_argument("--offline", action="store_true", help="Render with Pillow and FFmpeg without a browser")
     args = vars(parser.parse_args())
     try:
-        if args.pop("action") == "setup":
+        action = args.pop("action")
+        if action == "setup":
             setup()
+        elif action == "compose":
+            print(compose(**args))
         else:
             if "spec" in args:
                 path = args.pop("spec").expanduser()
