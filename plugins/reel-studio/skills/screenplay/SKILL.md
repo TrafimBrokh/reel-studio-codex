@@ -16,6 +16,8 @@ For the first seconds alone, use [Opening](../opening/SKILL.md). For a finished 
 
 For a new detailed brief, follow the [lamp experiment](../edit/assets/screenplay-arc.json). Give each opening a distinct `archetype`, `reason` and one-based `proof_beat`. Track intended `emotion` through each shot. Add `--require-arc` to the command below to check these references and changes of emotion. Compare the selected promise with the actual proof shot before recording the final voiceover. Ordinary briefs can omit this metadata.
 
+When the creator has authorised use of a [channel notebook](../edit/references/creator_library.md), search the topic before choosing a first line. Compare finalists with [measured openings](../edit/references/creator_results.md) from the same platform. Keep text similarity separate from above-median performance. Tell the producer which record informed the choice, what you changed and which shot will prove it. With no comparable data, describe the choice as an experiment.
+
 ## Time and check the read
 
 Set `SKILL_DIR` to the absolute path of the sibling `../edit` directory relative to this file. From the project, save your brief as `brief.json` in a fresh private work folder. Run [screenplay.py](../edit/scripts/screenplay.py) there with an unused output path. This example selects the second opening.

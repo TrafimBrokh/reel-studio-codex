@@ -27,3 +27,5 @@ python3 "${S}/covers.py" --source covers-01/source.json --title "Hidden trail" -
 ```
 
 Give a recommendation with the source timestamp and one visible reason. When the creator picks a style or asks you to choose, use [cover_select.py](../edit/scripts/cover_select.py) with the chosen report and style, e.g. `covers-02/covers.json --style bold --out selected`. Return the selected `cover.png`, comparison sheet and editable source locally. Keep `decision.json` beside the PNG for reuse. Never treat a style match or selection as approval to publish.
+
+Hand the selected **directory** to [Publish kit](../publish-kit/SKILL.md) for a single source. For a recurring series, record the decision path, design settings and crop that constrained the choice in the episode notes. When reuse is requested, give the librarian the approved series treatment for a [brand note](../edit/references/creator_library.md). Recheck the next subject's face and title at each crop.

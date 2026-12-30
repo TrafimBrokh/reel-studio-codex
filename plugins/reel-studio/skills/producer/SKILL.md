@@ -17,6 +17,18 @@ Choose only the stages needed. Never require a new script when the creator has a
 - When research is part of the task, compare a [breakout post and an ordinary post](../competitors/SKILL.md) from the same account. Verify a repeated pattern against the controls. Turn it into one original testable idea and cite the evidence. Treat a small sample as tentative.
 - Use [sourcing](../sourcing/SKILL.md) to find visual proof in permitted material. Carry the original file, source times, attribution and usage limits into the shot list. A post URL alone cannot establish usage rights.
 
+## Coordinate one episode
+
+For a continuing series, follow the [channel workspace](../edit/references/channel_workspace.md) and [library workflow](../library/SKILL.md). Use the existing episode's `context.md` and `context.json` when available. Verify the channel, platform, source dates and asset permissions. Keep measured results, creative examples and approved editing rules separate. For a one-off production, work in the creator's current folder.
+
+When delegation is available, `reel_producer` owns the timeline and final decision within the creator's scope. Assign independent tasks with specific inputs and separate output paths.
+
+- `reel_researcher` returns the dated comparison and one testable idea in `research/brief.md`.
+- `reel_librarian` finds permitted visual evidence and relevant [notebook entries](../edit/references/creator_library.md). Require IDs, source times, permissions and missing shots.
+- `reel_reviewer` inspects the actual export independently. Request the most consequential issue first, with timestamps and any unchecked sections.
+
+Check each handoff before using it. Work through the same steps directly if custom roles are unavailable. A generated role file does not establish that an agent ran.
+
 ## Decide what the viewer will see
 
 - Look for `brand.md` and the supplied brief, references, channel style and approved assets. Use the [brand guide](../edit/assets/brand.example.md) for missing context. Resolve routine details from the footage. Ask only when a missing decision affects the outcome or permission.
@@ -26,9 +38,10 @@ Choose only the stages needed. Never require a new script when the creator has a
 ## Cut before adding graphics
 
 1. Build `producer.py draft` from recordings and an [edit brief](../edit/references/auto_edit.md), or use `--project` with an existing v2 timeline. Verify the selected picture lane and narration. Check `cut.md`, the clean MP4 and any unmet brief items. Listen at cuts for clipped words, missing context or unintended pauses.
+   For a speaker-led cut, use `--talking-head` with verified word timings. Check the quiet removed and the line each insert illustrates. When requested, add `--short-captions` and an optional `--hook`. Use the editable assembly path returned by the draft.
 2. Present the clean preview for the creator’s decision before decorating it. When they have delegated the complete edit, review the cut yourself and proceed. Use the returned cut ID for the reviewed version. Handle IDs and paths yourself. A changed story, timing or narration requires a new preview.
 3. Preserve the assembly. Select [cutaways](../edit/references/broll.md) that clarify specific lines on the **edited** clock. Inspect actual shots. Use [motion graphics](../motion-graphics/SKILL.md) and [HyperFrames](../edit/references/hyperframes.md) for full-frame charts, comparisons, diagrams, interface steps or infographics. Match each reveal to the word that introduces it. Inspect the first and last rendered frames and caption overlap. Use the channel colors, check the timing on speech and keep its editable source. For transparent labels or lists, use [Remotion](../edit/references/motion.md). Use [local graphics](../edit/references/animation.md) if needed and disclose a renderer substitution.
-4. Check captions against the voice and [position them](../edit/references/caption_position.md) away from faces and interface controls. Keep the final word and intended pauses audible. Respect the approved voice and music choices. For original music use the Sound skill when available. Edit a copy of the [timeline](../edit/references/timeline.md) or use [Studio](../edit/references/studio.md).
+4. Check captions against the voice and [position them](../edit/references/caption_position.md) away from faces and interface controls. Keep the final word and intended pauses audible. Respect the approved voice and music choices. For supplied tracks, check the [local music index](../edit/references/music-library.md) and [mix against dialogue](../edit/references/story-mix.md). For original music use the Sound skill when available. Edit a copy of the [timeline](../edit/references/timeline.md) or use [Studio](../edit/references/studio.md).
 
 ## Watch and revise
 
@@ -38,6 +51,10 @@ Use [Gemini](../edit/references/gemini_review.md) for a whole-export critique wi
 
 Prioritize wrong meaning and broken audio, then unreadable text and distracting timing. Compare local findings and any model notes. Apply only verified corrections within scope. Use `--fix` for a separate automatic repair copy when requested. Recheck changes against the export. For another pass on the same cut, run `finish` in a fresh directory with `--compare`. Stop when the brief is met or a specific choice needs the creator.
 
+Open the [build notes](../edit/references/build-book.md) and [verdict](../edit/references/review_loop.md). Trace the opening through its proof shot. Compare each requested fix on the actual revision and keep unresolved items visible. If a checked cover or post kit is part of delivery, include its selected directory through `finish --cover` or `--kit` and verify the copies.
+
 ## Deliver
 
 Give the creator the selected MP4, editable project, notes on significant changes and remaining caveats. For a launch package, compare [three clean cover designs](../covers/SKILL.md) on the mobile crop sheet. Hand the selected dialogue and delivered `project.json` to [publish kit](../publish-kit/SKILL.md). Resolve caption mismatches against the actual audio, including lines drawn into graphics. Check each platform draft and any tentative calendar against the brief. If asked to remember feedback, preview one scoped rule and request approval for its exact change. Keep original media and generated layers available for relinking. Publishing, paid work and sharing assets externally each require the user's authorization for that action.
+
+For requested reuse, review the episode notes before archiving only the selected summaries. Include source IDs, the decision and what remains uncertain. Verify saved IDs and report which records were added or already present. Keep the rendered media, private transcripts and raw account exports in their original locations.

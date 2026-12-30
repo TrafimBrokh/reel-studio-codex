@@ -31,3 +31,5 @@ Use the [review loop](../edit/references/review_loop.md) to record six manual ch
 ## Check the revision
 
 When edits are requested, apply only the agreed changes to a copy of the matching timeline. Render it, review the new export in a fresh folder and compare verdicts. Seek to each affected scene at its new time before claiming a fix. List remaining issues and any regressions. Keep one-off decisions with the cut. For a preference the creator wants reused, follow [Editor memory](../editor-memory/SKILL.md) for the named channel.
+
+When acting as `reel_reviewer`, hand the producer the exact export version, top issue, evidence times, unresolved checks and verdict location. Leave the timeline unchanged. For a requested revision, the editor can [preview a scoped repair](../edit/references/review_loop.md) and apply the exact approved plan to a copy. For authorised reuse, send the librarian a [review note](../edit/references/creator_library.md) with the observed problem, change and verified result. Keep an untested suggestion labelled as such.
