@@ -7,6 +7,7 @@ import re
 
 from captions import timecode
 from content_plan import local_text, md
+from hook_library import load_cards
 from screenplay_timing import timings, word_count
 
 
@@ -37,7 +38,27 @@ def index(value, label, maximum):
     return value
 
 
-def prepare(data, pick=None):
+def check_arc(hooks, beats, required):
+    cards = load_cards() if any("archetype" in h for h in hooks) else {}
+    seen = set()
+    for i, hook in enumerate(hooks, 1):
+        if required or "archetype" in hook or "proof_beat" in hook:
+            tag = hook.get("archetype")
+            if tag not in cards:
+                raise ValueError(f"Hook {i} needs a known archetype from hook_library.py.")
+            if tag in seen:
+                raise ValueError(f"Hook {i} repeats an archetype. Choose a different approach.")
+            seen.add(tag)
+            # Beat numbers omit the opening. The last beat is the close, after the evidence.
+            number = index(hook.get("proof_beat"), f"Hook {i} proof_beat", len(beats) - 1)
+            hook["proof_fact"] = beats[number - 1]["fact"]
+        if required:
+            feelings = {re.sub(r"[\W_]+", "", s.get("emotion", "").casefold()) for s in [hook] + beats}
+            if "" in feelings or len(feelings) < 2:
+                raise ValueError(f"Hook {i} needs an emotion on every shot and at least one change.")
+
+
+def prepare(data, pick=None, require_arc=False):
     if not isinstance(data, dict) or data.get("language") not in ("en", "ru"):
         raise ValueError("Expected a JSON object with language en or ru.")
     script = {key: line(data.get(key), key) for key in
@@ -56,6 +77,14 @@ def prepare(data, pick=None):
             raise ValueError(f"Use plain speech without voice commands in {label}.")
         if hook:
             result["angle"] = line(raw.get("angle"), label + ".angle", 80)
+            if "archetype" in raw:
+                result["archetype"] = line(raw["archetype"], label + ".archetype", 80)
+            if "proof_beat" in raw:
+                result["proof_beat"] = raw["proof_beat"]
+            if "reason" in raw:
+                result["reason"] = line(raw["reason"], label + ".reason")
+        if "emotion" in raw:
+            result["emotion"] = line(raw["emotion"], label + ".emotion", 100)
         if "fact" in raw or not (hook or closing):
             result["fact"] = index(raw.get("fact"), label + ".fact", len(script["facts"]))
         if "asset" in raw:
@@ -69,6 +98,7 @@ def prepare(data, pick=None):
             raise ValueError(f"Give each hook a distinct {key}.")
     body = items(data, "beats", 2, 36)
     beats = [scene(v, f"beats[{i}]", closing=i == len(body)-1) for i, v in enumerate(body)]
+    check_arc(hooks, beats, require_arc)
     # Check every alternate against the same body so a hook swap stays shootable.
     for i, hook in enumerate(hooks, 1):
         lines = [part["spoken"] for part in [hook] + beats]
@@ -105,7 +135,16 @@ def sheet(script):
         out += [f"**{mark}{n}. {md(hook['angle'])}** · {hook['seconds']:.2f} {tr('sec', 'сек')}", "",
                 f"- {tr('Say', 'Речь')} · {md(hook['spoken'])}",
                 f"- {tr('Show', 'Кадр')} · {md(hook['visual'])}",
-                f"- {tr('On screen', 'Текст')} · {md(hook['super'])}", ""]
+                f"- {tr('On screen', 'Текст')} · {md(hook['super'])}"]
+        if "archetype" in hook:
+            out.append(f"- {tr('Opening', 'Приём')} · {md(hook['archetype'])} · "
+                       f"{tr('Proof in shot', 'Подтверждение в кадре')} {hook['proof_beat'] + 1} · "
+                       f"{tr('Fact', 'Факт')} {hook['proof_fact']}")
+        if "emotion" in hook:
+            out.append(f"- {tr('Intended feeling', 'Задуманная эмоция')} · {md(hook['emotion'])}")
+        if "reason" in hook:
+            out.append(f"- {tr('Why this works here', 'Почему подходит')} · {md(hook['reason'])}")
+        out.append("")
     out += ["## " + tr("Timed script and shot list", "Сценарий и план съёмки"), "",
             tr("Estimated cues. Time a rehearsal before recording.",
                "Время примерное. Перед записью прочитайте текст с секундомером."), ""]
@@ -117,6 +156,11 @@ def sheet(script):
                 f"- {tr('On screen', 'Текст')} · {md(shot['super'])}"]
         if "asset" in shot:
             out.append(f"- {tr('Asset', 'Материал')} · {md(shot['asset'])}")
+        if "emotion" in shot:
+            out.append(f"- {tr('Intended feeling', 'Задуманная эмоция')} · {md(shot['emotion'])}")
+        if n == script["shots"][0].get("proof_beat", -1) + 1:
+            out.append("- [ ] " + tr("Check the opening promise against this take.",
+                                    "Сверить обещание из начала с этим дублем."))
         out.append("")
     out += ["## " + tr("Facts to check", "Факты для сверки"), ""]
     out.extend(f"{i}. {md(v)}" for i, v in enumerate(script["facts"], 1))
@@ -146,10 +190,12 @@ def main():
     parser.add_argument("--brief", required=True, type=Path, help="Local UTF-8 JSON, see references/screenplay.md")
     parser.add_argument("--out", required=True, type=Path, help="New shoot folder")
     parser.add_argument("--pick", type=int, choices=range(1, 6), help="Use this opening instead of the brief's pick")
+    parser.add_argument("--require-arc", action="store_true",
+                        help="Require five archetypes, proof beats and a change of emotion for each opening")
     args = parser.parse_args()
     try:
         data = json.loads(local_text(args.brief), object_pairs_hook=unique_object)
-        script = prepare(data, args.pick)
+        script = prepare(data, args.pick, args.require_arc)
         save(script, args.out)
     except (OSError, ValueError, RecursionError, OverflowError) as exc:
         parser.error(str(exc))
