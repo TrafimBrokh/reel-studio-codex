@@ -11,7 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  # A pull request merged before scheduling can resolve to refs/heads/main.
+  # Only newer work for the same PR should supersede its checks.
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
