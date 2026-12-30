@@ -11,10 +11,12 @@ from statistics import fmean
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 from captions import FPS, read_srt, remap
 from project import FRAME_RATES, media_info, number, portable, validate
 from reel import FF, dimensions, local
+from take_voice import DELIVERIES, rank as rank_delivery
 
 WINDOW = 40  # observations per second
 QUIET_DB = -48
@@ -190,6 +192,21 @@ def similarity(a, b):
     return SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
+def _take_similarity(a, b, delivery):
+    # Ordinary word tokenisation discards signs and currency. Never let an
+    # optional delivery preference substitute a different numerical claim.
+    def figures(line):
+        text = line["text"].replace("−", "-")
+        if not any(c.isdigit() for c in text):
+            return []
+        parts = re.findall(r"\d+(?:[.,]\d+)*|[^\w\s]", text)
+        return [part for part in parts if part[0].isdigit() or part in ("+", "-", "%", "‰")
+                or unicodedata.category(part[0]) == "Sc"]
+    if delivery != "off" and figures(a) != figures(b):
+        return 0
+    return similarity(a["words"], b["words"])
+
+
 def score(levels, floor, start, end, text):
     blocks = levels[start*WINDOW//FPS:math.ceil(end*WINDOW/FPS)]
     if not blocks:
@@ -339,6 +356,11 @@ def read_lines(video, transcript, args, word_path=None):
 
 
 def assemble(args):
+    delivery = getattr(args, "delivery", None)
+    if delivery is None:
+        delivery = "off"
+    if delivery not in DELIVERIES:
+        raise ValueError(f"Choose delivery from {', '.join(DELIVERIES)}")
     tight = getattr(args, "tight", False)
     word_path = getattr(args, "words", None)
     alternates = getattr(args, "alternate_words", [])
@@ -356,7 +378,7 @@ def assemble(args):
     groups = []
     for line in lines:
         if (groups and line["start"]-groups[-1][-1]["end"] <= FPS*args.window
-                and similarity(groups[-1][0]["words"], line["words"]) >= args.threshold):
+                and _take_similarity(groups[-1][0], line, delivery) >= args.threshold):
             groups[-1].append(line)
         else:
             groups.append([line])
@@ -370,7 +392,7 @@ def assemble(args):
         cursor = 0
         for line in replacements:
             targets = {i for word in line["words"] for i in lookup.get(word, ()) if i >= cursor}
-            best = max(((similarity(groups[i][0]["words"], line["words"]), -i)
+            best = max(((_take_similarity(groups[i][0], line, delivery), -i)
                         for i in targets), default=(0, 0))
             if best[0] >= args.threshold:
                 cursor = -best[1]
@@ -381,9 +403,13 @@ def assemble(args):
     root = args.out.parent.resolve()
     for i, group in enumerate(groups):
         longest = max(len(line["words"]) for line in group)
-        def rating(line):
+        def base_rating(line):
             completeness = min(35, 10*(longest-len(line["words"])))
             return line["quality"] - completeness - line["metrics"].get("visual", {}).get("penalty", 0)
+        def rating(line):
+            return base_rating(line) + line["metrics"].get("delivery", {}).get("adjustment", 0)
+        if delivery != "off":
+            decision = rank_delivery(group, delivery, FPS)
         chosen = max(group, key=rating)
         cuts = chosen.get("cuts", [])
         starts = [chosen["start"]] + [b for a, b in cuts]
@@ -404,6 +430,9 @@ def assemble(args):
             dict(selected=c is chosen, text=c["text"], file=os.path.relpath(c["path"], root),
                  start=c["start"]/FPS, end=c["end"]/FPS, score=round(rating(c), 2), **c["metrics"])
             for c in group]))
+        if delivery != "off":
+            decision["changed"] = chosen is not max(group, key=base_rating)
+            review[-1]["delivery"] = decision
         if tight:
             review[-1].update(speechProtection=chosen["protection"],
                               silenceCuts=[dict(start=a/FPS, end=b/FPS) for a, b in cuts])
@@ -411,6 +440,8 @@ def assemble(args):
         at += duration
     project = dict(version=2, fps=FPS, name="Selected takes", width=width, height=height,
                    clips=clips, takeReview=review, takeVisualMode=visual)
+    if delivery != "off":
+        project["takeDeliveryMode"] = delivery
     if tight:
         project["takeSilence"] = dict(thresholdDb=QUIET_DB, minSeconds=args.min_silence,
                                       padFrames=round(args.pad*FPS), removedSeconds=removed/FPS,
@@ -429,6 +460,8 @@ def main():
     parser.add_argument("--captions", action="store_true", help="Keep retimed editable subtitles")
     parser.add_argument("--visual", choices=("auto", "frames", "off"), default="auto",
                         help="Also rank picture and head pose (auto), picture only, or skip both")
+    parser.add_argument("--delivery", choices=DELIVERIES, default="off",
+                        help="Prefer a measured speaking style among comparable retakes (default off)")
     parser.add_argument("--threshold", type=float, default=.82, help="Match threshold, 1 for exact")
     parser.add_argument("--gap", type=float, default=.55, help="Pause between sentences, seconds")
     parser.add_argument("--window", type=float, default=25, help="Maximum gap between retakes")
