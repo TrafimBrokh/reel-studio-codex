@@ -245,3 +245,43 @@ dialog.workbench{width:min(540px,95vw);max-height:90dvh;overflow:auto;overscroll
 .chatReview p{background:transparent;padding:0 0 8px}
 @media(max-width:1110px){#saved{display:none}}
 @media(max-width:835px){#chatTool span{display:none}#projectName{width:96px}}
+
+/* Export review, with a persistent preview alongside timecoded notes. */
+#download[hidden]+.fr-header{display:none}
+.fr-header{color:var(--accent)}
+dialog.film-review.fr-wide{width:min(920px,94vw)}
+.film-review h3{margin:18px 0 7px;font-size:14px}
+.film-review .tool-note{margin:8px 0 12px;overflow-wrap:anywhere}
+.film-review progress{width:100%;accent-color:var(--accent)}
+.fr-options label{display:block;margin:16px 0 6px}
+.fr-options input{vertical-align:middle}
+.fr-options input[type=file]{margin-top:8px}
+.film-review [role=alert]{margin-top:10px;color:#ffad98}
+.fr-grid{display:grid;grid-template-columns: minmax(0,4fr) minmax(0,5fr);gap:22px;align-items:start}
+.fr-view{position:sticky;top:56px}
+.fr-view video{display:block;width:100%;height:min(49vh,495px);background:#08090b;border-radius:9px;object-fit:contain}
+.fr-switch,.fr-tabs,.fr-download{display:flex;align-items:center;margin-top:8px;gap:4px;flex-wrap:wrap}
+.fr-tabs,.fr-switch{background:#101116;padding:4px;border-radius:8px}
+.fr-switch button,.fr-tabs button,.fr-download a{flex:auto;font-size:12px}
+.fr-download a{padding:0 6px}
+.fr-metrics{display:flex;justify-content:space-between;text-align:center;gap:8px;color:var(--muted);font-size:11px;padding:4px 0 10px}
+.fr-metrics b{display:block;font:600 24px/1.35 -apple-system,sans-serif;color:var(--accent);font-variant-numeric:tabular-nums}
+.fr-cue{margin:6px 0;display:grid;grid-template-columns:auto 1fr;width:100%;align-items:baseline;text-align:left;background:#23252d;padding:11px;gap:12px;line-height:1.45;overflow-wrap:anywhere}
+.fr-cue b{color:#f4c783;font-variant-numeric:tabular-nums}
+.fr-ok b{color:var(--accent)}
+.fr-error b{color:#ffa792}
+.fr-graph{position:relative;margin:18px 0 8px;color:var(--accent)}
+.fr-graph.fr-measured{color:#b4adff}
+.fr-graph svg{display:block;width:100%;height:92px;margin-top:6px;background:#101116;border-radius:5px}
+.fr-graph i{position:absolute;height:92px;bottom:15px;width:1px;background:#fff8}
+.fr-graph small{display:flex;height:15px;justify-content:space-between;color:var(--muted)}
+.fr-graph input[type=range]{position:absolute;inset:auto 0 15px;height:92px;opacity:0;cursor:crosshair}
+.fr-graph:focus-within{outline:2px solid currentColor}
+.fr-detail{line-height:1.6;background:#212a28;white-space:pre-line;border-radius:8px;padding:10px}
+.film-review .tool-actions small{color:var(--muted);margin-right:auto;user-select:text;-webkit-user-select:text}
+@media(max-width:720px){
+  .fr-grid{grid-template-columns:minmax(0,1fr)}
+  .fr-view{position:static}
+  .fr-view video{height:34vh}
+  .fr-header{display:none}
+}

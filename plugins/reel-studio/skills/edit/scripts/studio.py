@@ -124,6 +124,7 @@ class Project:
         self.lock = threading.RLock()
         self.state = {"state": "idle", "progress": 0}
         self.cache = cache
+        self.last_full_export = None
         self.semantic_index = None
         self.semantic_lock = threading.Lock()
         self.import_indices = {}
@@ -419,8 +420,13 @@ class Project:
         def work():
             try:
                 result = timeline.render(project, self.root, folder, progress=progress, **(options or {}))
-                self.state = {"state": "done", "progress": 1, "url": self.serve(result),
-                              "filename": "Reel" + result.suffix}
+                with self.lock:
+                    if not options:
+                        self.last_full_export = (project, result)
+                    else:
+                        self.last_full_export = None
+                    self.state = {"state": "done", "progress": 1, "url": self.serve(result),
+                                  "filename": "Reel" + result.suffix}
             except Exception as exc:
                 self.state = {"state": "error", "progress": 0, "error": str(exc)[:700]}
 

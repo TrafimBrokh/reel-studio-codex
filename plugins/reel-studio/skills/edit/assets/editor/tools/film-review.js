@@ -1,0 +1,161 @@
+"use strict";
+(() => {
+  const title="Проверка ролика";
+  const stages={render:"Экспорт текущего монтажа",quality:"Анализ кадров и титров",director:"Разбор ритма и композиции",
+    faces:"Проверка лиц и текста",vision:"Разбор сцен в Ollama",retention:"Сопоставление статистики",
+    repair:"Исправление копии и повторный анализ",report:"Подготовка отчёта",done:"Готово"};
+  const call=(action,params={})=>request("tool/film_review",{action,project,...params});
+  const stamp=t=>clock(Math.max(0,Number(t)||0));
+  const media=(url,label,file)=>`<a class="secondary" href="./${esc(url)}" download="${file}">${label}</a>`;
+  const note=text=>`<p class="tool-note">${esc(text)}</p>`;
+  const cue=(item,kind="")=>`<button class="fr-cue ${kind}" data-time="${Number(item.start)||0}"><b>${stamp(item.start)}</b><span>${esc(item.message)}</span></button>`;
+
+  function chart(values,max,cls,label,duration) {
+    if(!values.length)return "";
+    const points=values.map(([s,v])=>`${s/duration*600},${87-76*v/max}`).join(" ");
+    return `<div class="fr-graph ${cls}"><strong>${esc(label)}</strong>
+      <svg viewBox="0 0 600 92" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 10H600 M0 49H600 M0 86H600" fill="none" stroke="#363941" stroke-dasharray="4 5"/>
+        <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+      </svg><i></i><input aria-label="${esc(label)} · позиция видео" type="range" min="0" max="${duration}" value="0" step="0.01">
+      <small><span>0:00</span><span>${stamp(duration)}</span></small></div>`;
+  }
+
+  function result(d,state) {
+    const report=state.report, {quality,director,faces,retention,vision,repair}=report;
+    const issues=[...quality.issues,...(faces?.issues||[]),...(vision?.issues||[])].sort((a,b)=>a.start-b.start);
+    const links=state.links, m=director.summary, secs=quality.duration;
+    const remaining=(repair?.after?.issues?.length||0)+(repair?.afterFaces?.issues?.length||0);
+    const changes=repair?.changes||[], skipped=repair?.skipped||[];
+    const values=director.segments.flatMap(s=>[[s.start,s.attention],[s.end,s.attention]]);
+    const metrics=`<div class="fr-metrics"><span><b>${quality.samples}</b>Кадров проверено</span><span><b>${issues.length}</b>Замечаний</span><span><b>${changes.length}</b>Правок в копии</span></div>`;
+    const viewer=`<section class="fr-view">
+      <video playsinline controls preload="auto" src="./${esc(links.original)}"></video>
+      ${links.fixed?'<div class="fr-switch"><button class="active">Оригинал</button><button>После правок</button></div>':""}
+      <div class="fr-download">${media(links.original,"Исходный MP4","original.mp4")}${links.fixed?media(links.fixed,"Исправленный MP4","fixed.mp4"):""}</div>
+      <div class="fr-download">${media(links.html,"Отчёт HTML","review.html")}${media(links.json,"JSON","review.json")}</div>
+      </section>`;
+    const body=d.querySelector(".tool-body");
+    body.innerHTML=`${state.current?"":note("Монтаж изменился. Здесь показан предыдущий экспорт. Для правок запустите новую проверку.")}
+      ${report.warnings.map(note).join("")}<div class="fr-grid">${viewer}<div>
+      ${metrics}<nav class="fr-tabs"><button class="active">Проверка</button><button>Режиссёр</button><button>Удержание</button></nav>
+      <section class="fr-tab">
+        ${links.fixed?`<h3>Исправленная копия</h3>${changes.map(i=>cue(i,"fr-ok")).join("")}
+          ${note("После повторной проверки замечаний по кадрам и проверенным лицам — "+remaining+". Посмотрите копию перед применением.")}
+          ${state.current?'<button class="primary fr-apply">Применить к монтажу</button>':""}`:""}
+        ${skipped.map(i=>cue(i,"")).join("")}
+        <h3>Исходный ролик</h3>
+        ${issues.length?issues.map(i=>cue(i,i.severity==="error"?"fr-error":"")).join(""):note("На проверенных кадрах замечаний нет. Просмотрите ролик перед публикацией.")}
+        ${!repair&&issues.length&&state.current?note("Для автоматических правок выберите «Новая проверка» и включите создание исправленной копии."):""}
+        ${quality.summary.truncated?note("Часть повторяющихся замечаний скрыта."):""}
+        ${vision?note(vision.summary):""}
+      </section>
+      <section class="fr-tab" hidden>
+        ${chart(values,100,"","Индекс внимания · 0–100",secs)}
+        ${note("Оценка по звуку, движению и склейкам. Статистика зрителей доступна отдельно.")}
+        <div class="fr-detail"></div>
+        <h3>Начало и темп</h3>${note(m.hook)}${note(m.pace)}
+        <h3>Эмоциональная дуга и композиция</h3>${note(m.arc)}${note(m.focus)}
+        ${vision?(vision.beats||[]).map(b=>cue({...b,message:[b.emotion,b.composition,b.suggestion].join(" · ")})).join(""):""}
+        <h3>Предложения</h3>${director.recommendations.map(i=>cue(i)).join("")||note("Нет дополнительных рекомендаций.")}
+      </section>
+      <section class="fr-tab" hidden>
+        ${retention?chart(retention.points.map(p=>[p.time,p.percent]),Math.max(100,retention.summary.maxPercent),"fr-measured","Удержание из CSV · %",secs)
+          +note("Замеров — "+retention.points.length+". Максимум — "+retention.summary.maxPercent+"%.")
+          +retention.warnings.map(note).join("")+retention.drops.map(i=>cue(i,"fr-error")).join("")
+          +retention.peaks.map(i=>cue({...i,start:i.time},"fr-ok")).join("")
+          :note("Для фактических показателей загрузите CSV со статистикой этого ролика при новой проверке. Поддерживаются столбцы seconds и retention_percent.")}
+      </section></div></div>
+      <div class="tool-actions"><small>exports/${esc(state.folder)}</small><button class="secondary fr-again">Новая проверка</button></div>`;
+    const player=body.querySelector("video"),tabButtons=body.querySelectorAll(".fr-tabs button");
+    tabButtons.forEach((b,i)=>b.onclick=()=>{
+      tabButtons.forEach(item=>item.classList.toggle("active",item===b));
+      body.querySelectorAll(".fr-tab").forEach((tab,k)=>tab.hidden=k!==i);
+    });
+    const graphs=body.querySelectorAll(".fr-graph"),detail=body.querySelector(".fr-detail");
+    function update(){
+      const t=player.currentTime;
+      graphs.forEach(g=>{g.querySelector("i").style.left=100*t/secs+"%";g.querySelector("input").value=t;});
+      const s=director.segments.find(seg=>t>=seg.start&&t<seg.end)||director.segments[director.segments.length-1];
+      if(s)detail.textContent=stamp(t)+" · Внимание "+s.attention+" · Энергия "+s.energy+"\n"+s.emotion+" · "+s.composition;
+    }
+    player.ontimeupdate=update;update();
+    graphs.forEach(g=>g.querySelector("input").oninput=e=>{player.currentTime=+e.target.value;update();});
+    body.querySelectorAll("[data-time]").forEach(b=>b.onclick=()=>{
+      player.pause();player.currentTime=Math.min(+b.dataset.time,Math.max(0,secs-.01));update();
+    });
+    const modes=body.querySelectorAll(".fr-switch button");
+    modes.forEach((b,i)=>b.onclick=()=>{
+      if(b.classList.contains("active"))return;
+      const t=player.currentTime;
+      player.pause();player.src="./"+(i?links.fixed:links.original);
+      player.onloadedmetadata=()=>{player.currentTime=t;};
+      modes.forEach(item=>item.classList.toggle("active",item===b));
+    });
+    const apply=body.querySelector(".fr-apply");
+    if(apply)apply.onclick=async()=>{
+      apply.disabled=true;
+      try{
+        const before=snapshot(),answer=await call("apply",{id:state.id,locked:[...locked]});
+        if(before!==snapshot())throw Error("Монтаж изменился. Проверьте проект ещё раз.");
+        edit(()=>{project=answer.project;});d.close();toast("Исправления применены. Отменить можно через ⌘Z.");
+      }catch(e){apply.disabled=false;toast(e.message,true);apply.insertAdjacentHTML("beforebegin",note(e.message));}
+    };
+    body.querySelector(".fr-again").onclick=()=>setup(d,state);
+  }
+
+  function setup(d,state){
+    d.classList.remove("fr-wide");
+    const body=d.querySelector(".tool-body");
+    body.innerHTML=`${note(state.reuse?"Проверим последний полный экспорт текущего монтажа.":"Для проверки сохраним новый MP4 текущего монтажа в папке exports. Проект останется без изменений.")}
+      <div class="fr-options">
+        <label><input type="checkbox" class="fr-fix" checked> Создать исправленную копию</label>
+        ${note("Если найдены обрезанные титры, наложения или короткие пропуски до трёх кадров, редактор попробует их исправить и проверит результат. Это может открыть ранее обрезанные кадры.")}
+        <label><input type="checkbox" class="fr-faces" ${state.faces?"checked":"disabled"}> Проверить лица и текст через Apple Vision</label>
+        <label><input type="checkbox" class="fr-vision" ${state.model?"":"disabled"}> Разобрать кадры в локальной модели Ollama</label>
+        ${note(state.model?"Модель получит выборку кадров для рекомендаций.":"Для смыслового анализа укажите установленную модель с поддержкой изображений в REEL_REVIEW_MODEL перед запуском.")}
+        <label>Удержание аудитории · CSV до 2 МиБ, необязательно<input class="fr-file" type="file" accept=".csv,text/csv"></label>
+      </div>
+      <div role="alert"></div><div class="tool-actions"><button class="primary fr-start">Проверить ролик</button></div>`;
+    const start=body.querySelector(".fr-start");
+    start.onclick=async()=>{
+      start.disabled=true;
+      try{
+        const f=body.querySelector(".fr-file").files[0];
+        if(f&&f.size>2*1024**2)throw Error("Выберите CSV до 2 МиБ.");
+        const params={locked:[...locked]};
+        for(const flag of ["faces","vision","fix"])params[flag]=body.querySelector(".fr-"+flag).checked;
+        if(f)params.csv=await f.text();
+        if(!d.open)return;
+        draw(d,await call("start",params));
+      }catch(e){start.disabled=false;body.querySelector("[role=alert]").textContent=e.message;}
+    };
+  }
+  async function draw(d,status){
+    if(!d.open)return;
+    const body=d.querySelector(".tool-body");
+    try{
+      const state=status||await call("status");
+      if(!d.open)return;
+      if(state.state==="done"){d.classList.add("fr-wide");result(d,state);}
+      else if(state.state==="running"){
+        body.innerHTML=`<progress aria-label="Идёт проверка"></progress><h3>${esc(stages[state.stage]||"Проверяем ролик")}…</h3>${note("Можно закрыть окно. Проверка продолжится, пока работает сервер редактора.")}`;
+        setTimeout(()=>draw(d),850);
+      }else{
+        setup(d,state);
+        if(state.error)body.querySelector("[role=alert]").textContent=state.error;
+      }
+    }catch(e){body.textContent=e.message;}
+  }
+  function open(){
+    if(!project.clips.length)throw Error("Сначала добавьте материал на таймлайн.");
+    const d=toolDialog(title,"Подготовка…");d.classList.add("film-review");
+    d.addEventListener("close",()=>d.querySelector("video")?.pause(),{once:true});
+    draw(d);
+  }
+  registerTool({id:"film-review",group:"Проект",title,run:open});
+  const button=document.createElement("button");
+  button.className="secondary fr-header";button.textContent="Проверить";button.title=title;
+  button.onclick=()=>{try{open();}catch(e){toast(e.message,true);}};
+  $("download").after(button);
+})();
