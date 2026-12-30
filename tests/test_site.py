@@ -60,6 +60,12 @@ class Showcase(unittest.TestCase):
             else:
                 self.assertIn(target.fragment, page.ids)
 
+    def test_english_default_and_language_switch(self):
+        html = (SITE/"index.html").read_text(encoding="utf-8")
+        self.assertIn('<html lang="en">', html)
+        self.assertIn('aria-label="Switch to Russian"', html)
+        subprocess.run(["node", str(ROOT/"tests/ci_support/site_language.cjs")], check=True)
+
     def test_public_media(self):
         for name, (width, height, duration) in FILMS.items():
             with self.subTest(film=name):

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Reel Studio — Open-source video editing with Codex</title>
-  <meta name="description" content="A local macOS video editor for creators and Codex. Edit a timeline, inspect actual renders and compare repairs. Watch original examples and rebuild them from source.">
+  <meta name="description" content="A local macOS video editor for creators and Codex. Edit a timeline, inspect actual renders and compare repairs. Watch the demos and recreate them from source.">
   <meta name="theme-color" content="#0b0e13">
-  <meta property="og:image" content="https://trafimbrokh.github.io/reel-studio-codex/media/panorama.jpg">
+  <meta property="og:image" content="https://raw.githubusercontent.com/TrafimBrokh/reel-studio-codex/main/site/media/panorama.jpg">
   <meta property="og:title" content="Reel Studio">
   <meta property="og:description" content="An open-source video editor for macOS and Codex.">
   <link rel="icon" href="mark.svg" type="image/svg+xml">
@@ -29,7 +29,7 @@
     <a href="https://github.com/TrafimBrokh/reel-studio-codex#readme" data-guide><span lang="en">Docs</span><span lang="ru">Справка</span> <svg><use href="#out"/></svg></a>
   </nav>
   <div class="top-actions">
-    <button id="lang" aria-label="Переключить на русский">RU</button>
+    <button id="lang" aria-label="Switch to Russian">RU</button>
     <a href="https://github.com/TrafimBrokh/reel-studio-codex" class="repo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.7-1.3-3.7-1.3-.5-1.28-1.23-1.62-1.23-1.62-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.58 1.2 3.2.92.1-.71.39-1.2.7-1.48-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.18 1.13-2.95-.11-.28-.49-1.4.11-2.91 0 0 .93-.3 3.02 1.12a10.5 10.5 0 0 1 5.51 0c2.1-1.42 3.02-1.12 3.02-1.12.6 1.51.23 2.63.11 2.91.71.77 1.14 1.75 1.14 2.95 0 4.23-2.58 5.16-5.03 5.43.4.35.75 1.02.75 2.06v3.01c0 .3.2.64.76.53A11 11 0 0 0 12 1Z"/></svg>GitHub</a>
   </div>
 </header>
@@ -56,8 +56,8 @@
   <section id="review" class="wrap section review">
     <div class="copy">
       <div class="kicker"><span lang="en">01 / Export review</span><span lang="ru">01 / Проверка экспорта</span></div>
-      <h2><span lang="en">Catch the cut-off <em>title.</em></span><span lang="ru">Заметь обрезанный <em>титр.</em></span></h2>
-      <p><span lang="en">Reel Studio checks the rendered frames and marks issues on a timeline. Ask it to repair a copy, then switch between both versions before applying the changes.</span><span lang="ru">Reel Studio проверяет кадры и отмечает проблемы по времени. Сравни исходный ролик с исправленной копией и реши, применять ли правки.</span></p>
+      <h2><span lang="en">Spot clipped <em>titles.</em></span><span lang="ru">Заметь обрезанный <em>титр.</em></span></h2>
+      <p><span lang="en">Reel Studio checks the rendered frames and marks issues on a timeline. Compare the original with a corrected copy before you apply the changes.</span><span lang="ru">Reel Studio проверяет кадры и отмечает проблемы по времени. Сравни исходный ролик с исправленной копией и реши, применять ли правки.</span></p>
       <a href="https://github.com/TrafimBrokh/reel-studio-codex/blob/main/plugins/reel-studio/skills/edit/references/studio_review.md" class="inline"><span lang="en">Read the review guide</span><span lang="ru">Как проверить ролик</span><svg><use href="#out"/></svg></a>
     </div>
     <a class="feature still" href="media/review-demo.mp4" data-film="review-demo">
@@ -105,7 +105,7 @@
   <section class="wrap section install" id="install">
     <div class="copy">
       <div class="kicker"><span lang="en">03 / Install</span><span lang="ru">03 / Установка</span></div>
-      <h2><span lang="en">Start on <em>Mac.</em></span><span lang="ru">Запусти на <em>Mac.</em></span></h2>
+      <h2><span lang="en">Get started on <em>your Mac.</em></span><span lang="ru">Запусти на <em>Mac.</em></span></h2>
       <p><span lang="en">You’ll need macOS 14+, Xcode Command Line Tools, Python 3.9+ and FFmpeg. Run these commands in Terminal to open Wild North in the local editor.</span><span lang="ru">Нужны macOS 14+, Xcode Command Line Tools, Python 3.9+ и FFmpeg. Введи команды в Терминале, чтобы открыть Wild North в локальном редакторе.</span></p>
       <a class="inline" data-guide href="https://github.com/TrafimBrokh/reel-studio-codex#readme"><span lang="en">Full setup guide</span><span lang="ru">Инструкция по установке</span><svg><use href="#out"/></svg></a>
     </div>
@@ -117,7 +117,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install 'Pillow&gt;=9.1'
 ./Reel-Studio.command</code></pre>
-      <details><summary><span lang="en">Add the Codex plugin</span><span lang="ru">Подключить плагин Codex</span></summary><p><span lang="en">With Codex CLI installed, run these from the project directory in a second terminal.</span><span lang="ru">Установи Codex CLI. В другом окне Терминала зайди в папку проекта и выполни команды.</span></p>
+      <details><summary><span lang="en">Add the Codex plugin</span><span lang="ru">Подключить плагин Codex</span></summary><p><span lang="en">If you have the Codex CLI, open another Terminal window in the project directory and run these commands.</span><span lang="ru">Установи Codex CLI. В другом окне Терминала зайди в папку проекта и выполни команды.</span></p>
       <pre><code>codex plugin marketplace add "$PWD"
 codex plugin add reel-studio@reel-studio-local</code></pre></details>
     </div>

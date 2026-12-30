@@ -11,12 +11,12 @@
     form:["Form","Form","make_gallery"]
   };
   const query=new URLSearchParams(location.search);
-  let ru=query.has("lang")?query.get("lang")==="ru":navigator.language.toLowerCase().startsWith("ru");
+  let ru=query.get("lang")==="ru";
   function labels(){
     document.documentElement.lang=ru?"ru":"en";
     document.title=ru?"Reel Studio — монтаж видео с Codex":"Reel Studio — Open-source video editing with Codex";
     lang.textContent=ru?"EN":"RU";
-    lang.setAttribute("aria-label",ru?"Switch to English":"Переключить на русский");
+    lang.setAttribute("aria-label",ru?"Переключить на английский":"Switch to Russian");
     $("#close").setAttribute("aria-label",ru?"Закрыть":"Close");
     seek.setAttribute("aria-label",ru?"Фоновое видео":"Background video");
     document.querySelectorAll("[data-guide]").forEach(a=>a.href=repo+(ru?"/blob/main/README.ru.md":"#readme"));
