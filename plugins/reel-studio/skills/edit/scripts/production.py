@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
+import channel_intake
 import channel_workspace as ws
 import creator_library as lib
 import creator_results
@@ -164,6 +165,7 @@ def cli(argv=None):
     save.add_argument("--include", nargs="+", choices=tuple(FILES), required=True)
     save.add_argument("--tag", action="append", default=[])
     save.set_defaults(handler=archive)
+    channel_intake.register(actions)
     args = parser.parse_args(argv)
     return args.handler(args)
 
