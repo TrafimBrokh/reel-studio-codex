@@ -1,6 +1,6 @@
 # Reel Studio для Codex
 
-[Сайт](https://trafimbrokh.github.io/reel-studio-codex/?lang=ru) · [Галерея](https://trafimbrokh.github.io/reel-studio-codex/?lang=ru#gallery) · [Демо до и после](site/media/review-demo.mp4) · [![Reel Studio checks](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml)
+[Сайт](https://reel-studio-codex.trafim-brokh.chatgpt.site/?lang=ru) · [Галерея](https://reel-studio-codex.trafim-brokh.chatgpt.site/?lang=ru#gallery) · [Демо до и после](site/media/review-demo.mp4) · [![Reel Studio checks](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml)
 
 [English](README.md) · [Формат проекта](plugins/reel-studio/skills/edit/references/timeline.md) · [Управление редактором](plugins/reel-studio/skills/edit/references/studio.md) · [Лицензия MIT](LICENSE)
 
@@ -67,7 +67,7 @@ codex plugin add reel-studio@reel-studio-local
 - [Панель редактора](plugins/reel-studio/skills/edit/references/studio_review.md) и [общий отчёт](plugins/reel-studio/skills/edit/references/film_review.md) показывают замечания с таймкодами и сохраняют HTML и JSON на Mac.
 - [Проверка кадров](plugins/reel-studio/skills/edit/references/visual_qa.md) отмечает возможные вспышки, зависания, засветку, чёрные кадры и проблемы с титрами. [Apple Vision](plugins/reel-studio/skills/edit/references/face_review.md) ищет пересечения лиц и текста. [Автоисправление](plugins/reel-studio/skills/edit/references/visual_repair.md) может переместить простые титры или заполнить короткий пропуск в изображении и затем проверить новый экспорт. Просмотри спорные фрагменты вручную.
 - [Режиссёрский разбор](plugins/reel-studio/skills/edit/references/film_director.md) оценивает динамику, композицию и эмоциональный тон по картинке и звуку. Для [фактического удержания](plugins/reel-studio/skills/edit/references/retention.md) загрузи статистику соответствующего ролика. [Локальная модель Ollama](plugins/reel-studio/skills/edit/references/film_vision.md) по запросу даёт дополнительные рекомендации по выборке кадров.
-- В [галерее](https://trafimbrokh.github.io/reel-studio-codex/?lang=ru#gallery) можно воспроизвести ролики и открыть код. [Инструкция по сборке](docs/showcase.md) описывает все пять примеров и публикацию сайта. [GitHub Actions](docs/checks.md) проверяет исходники и запускает тесты для изменений в `main`.
+- В [галерее](https://reel-studio-codex.trafim-brokh.chatgpt.site/?lang=ru#gallery) можно воспроизвести ролики и открыть код. [Инструкция по сборке](docs/showcase.md) описывает все пять примеров и публикацию сайта. [GitHub Actions](docs/checks.md) проверяет исходники и запускает тесты для изменений в `main`.
 
 ```sh
 S=plugins/reel-studio/skills/edit/scripts

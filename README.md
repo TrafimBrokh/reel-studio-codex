@@ -1,6 +1,6 @@
 # Reel Studio for Codex
 
-[Website](https://trafimbrokh.github.io/reel-studio-codex/) · [Gallery](https://trafimbrokh.github.io/reel-studio-codex/#gallery) · [Before and after demo](site/media/review-demo.mp4) · [![Reel Studio checks](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml)
+[Website](https://reel-studio-codex.trafim-brokh.chatgpt.site/) · [Gallery](https://reel-studio-codex.trafim-brokh.chatgpt.site/#gallery) · [Before and after demo](site/media/review-demo.mp4) · [![Reel Studio checks](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml)
 
 [Русская версия](README.ru.md) · [Timeline format](plugins/reel-studio/skills/edit/references/timeline.md) · [Editor controls](plugins/reel-studio/skills/edit/references/studio.md) · [MIT](LICENSE)
 
@@ -57,7 +57,7 @@ Open **Инструменты → Проект → Проверка ролика
 - The [review panel](plugins/reel-studio/skills/edit/references/studio_review.md) and [combined command](plugins/reel-studio/skills/edit/references/film_review.md) provide timecoded notes and save a local HTML and JSON report.
 - [Frame inspection](plugins/reel-studio/skills/edit/references/visual_qa.md) flags potential flashes, freezes, blown highlights, black frames and title defects. [Apple Vision](plugins/reel-studio/skills/edit/references/face_review.md) checks face and text overlap. [Automatic repair](plugins/reel-studio/skills/edit/references/visual_repair.md) can move simple titles or fill a tiny picture gap, then render and check a copy. Review flagged moments before delivery.
 - [Director notes](plugins/reel-studio/skills/edit/references/film_director.md) estimate pace, composition and mood from the picture and sound. For [observed retention](plugins/reel-studio/skills/edit/references/retention.md), import measurements for that exact cut. An optional [local Ollama vision model](plugins/reel-studio/skills/edit/references/film_vision.md) can comment on selected frames.
-- Watch the [gallery](https://trafimbrokh.github.io/reel-studio-codex/#gallery) and open the generator behind each film. [Rebuild the examples](docs/showcase.md) or inspect the [GitHub Actions checks](docs/checks.md) that run for changes to `main`.
+- Watch the [gallery](https://reel-studio-codex.trafim-brokh.chatgpt.site/#gallery) and open the generator behind each film. [Rebuild the examples](docs/showcase.md) or inspect the [GitHub Actions checks](docs/checks.md) that run for changes to `main`.
 
 ```sh
 S=plugins/reel-studio/skills/edit/scripts
