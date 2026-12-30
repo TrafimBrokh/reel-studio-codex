@@ -1,6 +1,6 @@
 ---
 name: opening
-description: "Audit or improve the first eight seconds of a Reel, Short or TikTok. Use for hook feedback, first-frame clarity, opening lines and the timing of the first reveal. Leave full screenplays, covers and whole-video reviews to their own workflows. Для разбора первых секунд ролика, первого кадра и первой фразы."
+description: "Audit or improve the first eight seconds of a Reel, Short or TikTok. Use for hook feedback, first-frame clarity, opening lines, talking-head visibility and pacing, and the timing of the first reveal. Leave full screenplays, covers and whole-video reviews to their own workflows. Для разбора первых секунд ролика, видимости лица в кадре, темпа монтажа и первой фразы."
 ---
 
 # Review the opening
@@ -17,6 +17,12 @@ python3 "${S}/opening_review.py" "cut.mp4" --out "opening-01"
 ```
 
 The sampler takes four frames per second for up to eight seconds. See [measurement limits](../edit/references/opening_review.md) for cut and audio thresholds. Add `--rest-every 2` to sample later shots when checking whether the film delivers on the opening. Open `opening.jpg`, read `review.json` and inspect individual frames at the times listed in `review_requests`. Confirm suspected cuts in playback. Audio onset can come from music or noise. Listen for the first intelligible word and disclose any playback limits.
+
+## Optional talking-head check
+
+When the creator requests a talking-head check, use the [local face and pacing guide](../edit/references/talking-check.md) on the same export. Choose `rapid` for frequent visual changes or `intimate` for a sustained direct address, following the brief. If neither fits, review by eye. Check the first three seconds at phone size. Can you see the speaker as the first line lands? Does a title or cutaway hide the expression that gives the line meaning?
+
+Report visibility and pace separately. Keep ambiguous detections and unavailable checks labelled `unknown`. Confirm each proposed change in playback, including any deliberate pause or insert. Skip the detector for a product-only opening.
 
 ## Give the editor a decision
 
