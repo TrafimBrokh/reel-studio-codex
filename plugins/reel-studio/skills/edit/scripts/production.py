@@ -13,6 +13,7 @@ import creator_results
 import director_memory
 import footage_search
 import music_library
+import research_library
 
 FILES = {"research": "research/brief.md", "script": "script/script.json",
          "review": "delivery/verdict.md", "lesson": "lesson.md", "copy": "publish/kit.md",
@@ -165,6 +166,7 @@ def cli(argv=None):
     save.add_argument("--include", nargs="+", choices=tuple(FILES), required=True)
     save.add_argument("--tag", action="append", default=[])
     save.set_defaults(handler=archive)
+    research_library.register(actions)
     channel_intake.register(actions)
     args = parser.parse_args(argv)
     return args.handler(args)

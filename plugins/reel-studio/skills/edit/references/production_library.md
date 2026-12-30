@@ -33,6 +33,14 @@ python3 -B "$S/media_library.py" --library "$M/assets" find --kind video mountai
 
 Use [competitive research](../../competitors/SKILL.md) to compare a strong post to an ordinary one. Save a concise finding with the original public source and date. Never import another account's results as your own.
 
+To file measurements from an authorised CSV or JSON dataset, give the researcher one platform and observation window per file. Use the actual snapshot date. The example uses an illustrative date. Add `--episode sunrise` only after starting that episode.
+
+```sh
+python3 -B "$S/production.py" collect --home "$H" --dataset comparisons.csv --topic mountains --observed 2026-02-01 --metric views
+```
+
+This creates one research card per selected pair. Each card keeps the account, counts, median, dataset digest, row numbers and available canonical post URLs. It omits captions and raw files. Samples under three scored posts carry a warning. Repeating the same inputs reuses the IDs. The researcher should check the evidence and file a separate creative hypothesis. Use `--winners 2` to keep up to two above-median comparisons per account, across up to 30 accounts.
+
 If you have [your own comparable posts](creator_results.md), import the checked CSV before creating the episode. Columns are `post,hook,topic,views` with optional `retention3,archetype`. Specify a real exposure window. Omit this step without data.
 
 ```sh
