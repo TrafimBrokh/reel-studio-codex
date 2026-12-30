@@ -71,6 +71,6 @@ def layers(beats, values, colors, *, folder):
 
     size = min(fit_size(beat["text"], 420, 200, 156) for beat in beats)
     for x, key, beat in zip((_LEFT, _RIGHT), ("ink", "accent"), beats):
-        result.append(dict(kind="text", text=beat["text"], size=size, color=colors[key],
+        result.append(dict(kind="text", text=beat["text"].rstrip(".,!?:;"), size=size, color=colors[key],
                            box=[x // 2 - 110, 322, 420, 200], cue=beat["cue"], motion="rise"))
     return result

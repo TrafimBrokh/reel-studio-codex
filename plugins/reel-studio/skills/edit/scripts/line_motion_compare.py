@@ -23,7 +23,7 @@ def layers(beats, values, colors):
 
     for beat, width, y, text_y, color in zip(
             beats, widths, (top, bottom), (250, 1080), ("ink", "accent")):
-        result.append(dict(kind="text", text=beat["text"], size=size, color=colors[color],
+        result.append(dict(kind="text", text=beat["text"].rstrip(".,!?:;"), size=size, color=colors[color],
                            box=[left, text_y, span, 210], motion="rise", cue=beat["cue"]))
         # A zero-length bar has no fill. Its spoken value remains visible.
         if width:
