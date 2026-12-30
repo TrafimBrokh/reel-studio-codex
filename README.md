@@ -1,5 +1,7 @@
 # Reel Studio for Codex
 
+[Website](https://trafimbrokh.github.io/reel-studio-codex/) · [Gallery](https://trafimbrokh.github.io/reel-studio-codex/#gallery) · [Before and after demo](site/media/review-demo.mp4) · [![Reel Studio checks](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/TrafimBrokh/reel-studio-codex/actions/workflows/checks.yml)
+
 [Русская версия](README.ru.md) · [Timeline format](plugins/reel-studio/skills/edit/references/timeline.md) · [Editor controls](plugins/reel-studio/skills/edit/references/studio.md) · [MIT](LICENSE)
 
 Turn a folder of clips into an editable short video on macOS. Ask Codex to make the first cut, adjust the layers in a browser and export the same project from the command line. The editor and renderer run locally. You can also use them without Codex.
@@ -45,6 +47,23 @@ Open a new Codex thread in your footage folder. Make sure the Python interpreter
 > $reel-studio:edit Cut long pauses from interview.mov and retime my transcript.srt. Find close-ups of the phone in demo.mp4, mute those inserts and open the 9:16 timeline for review.
 
 For offline transcription, run `sh plugins/reel-studio/skills/edit/scripts/setup-speech.sh` once. It uses a separate Python 3.10+ environment and downloads the multilingual Whisper base model. Set `PYTHON` to select an interpreter, preferably Python 3.12. Skip this step when using existing subtitles.
+
+## Reel Studio 6.0
+
+Open **Инструменты → Проект → Проверка ролика** in the editor, or choose **Проверить** after a full export. Click a finding to seek the player. Compare both cuts and select **Применить к монтажу** to apply the verified changes. Use **⌘Z** to undo them together. Save separately.
+
+> $reel-studio:edit Inspect the finished video, fix clipped titles in a separate project and show me what changed. Review the pace of the first ten seconds.
+
+- The [review panel](plugins/reel-studio/skills/edit/references/studio_review.md) and [combined command](plugins/reel-studio/skills/edit/references/film_review.md) provide timecoded notes and save a local HTML and JSON report.
+- [Frame inspection](plugins/reel-studio/skills/edit/references/visual_qa.md) flags potential flashes, freezes, blown highlights, black frames and title defects. [Apple Vision](plugins/reel-studio/skills/edit/references/face_review.md) checks face and text overlap. [Automatic repair](plugins/reel-studio/skills/edit/references/visual_repair.md) can move simple titles or fill a tiny picture gap, then render and check a copy. Review flagged moments before delivery.
+- [Director notes](plugins/reel-studio/skills/edit/references/film_director.md) estimate pace, composition and mood from the picture and sound. For [observed retention](plugins/reel-studio/skills/edit/references/retention.md), import measurements for that exact cut. An optional [local Ollama vision model](plugins/reel-studio/skills/edit/references/film_vision.md) can comment on selected frames.
+- Watch the [gallery](https://trafimbrokh.github.io/reel-studio-codex/#gallery) and open the generator behind each film. [Rebuild the examples](docs/showcase.md) or inspect the [GitHub Actions checks](docs/checks.md) that run for changes to `main`.
+
+```sh
+S=plugins/reel-studio/skills/edit/scripts
+python3 -B "$S/film_review.py" "edit/export/export.mp4" \
+  --project "edit/project.json" --fix --out "review/first"
+```
 
 ## Reel Studio 5.0
 
