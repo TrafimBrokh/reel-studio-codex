@@ -38,6 +38,41 @@ class FilmReview(unittest.TestCase):
             upload.assert_not_called()
         self.assertFalse((self.root/"alias report").exists())
 
+    def test_script_is_opt_in_and_bound_before_local_checks(self):
+        spoken = self.root/"spoken.txt"
+        spoken.write_text("A private line.\n", encoding="utf-8")
+        out = self.root/"spoken review"
+        for options in [dict(script=spoken, gemini=True), dict(script=spoken, allow_script=True),
+                        dict(gemini=True, allow_script=True), dict(script=spoken, allow_script=1, gemini=True)]:
+            with self.assertRaises(ValueError):
+                film_review.review(self.video, out, **options)
+            self.assertFalse(out.exists())
+
+        def compare(movie, *, allow_upload, script, allow_script):
+            self.assertTrue(allow_upload and allow_script)
+            self.assertEqual(script.read_text(), "A private line.")
+            return dict(model="test", summary="Demo", deleted=True, hasAudio=False, notes=[],
+                        coverage=[dict(line=1, start=None, end=None, audio="no_track", evidence="missing",
+                                       graphicTiming="late", cognitiveLoad="overloaded", heard="",
+                                       visuals="<img>", discrepancy="Late", suggestion="Shorten")])
+
+        def changed(stage):
+            if stage == "gemini":
+                spoken.write_text("Edited after approval")
+
+        with patch("gemini_review.review", side_effect=compare) as send:
+            result = film_review.review(self.video, out, script=spoken, allow_script=True,
+                                        gemini=True, faces=False, progress=changed)
+        send.assert_called_once()
+        self.assertFalse(send.call_args.kwargs["script"].exists())
+        self.assertEqual(result["warnings"], [])
+        html = (out/"review.html").read_text()
+        self.assertIn("Реплика 1 · Нет аудио", html)
+        self.assertIn("перегруженный кадр", html)
+        self.assertIn("&lt;img&gt;", html)
+        self.assertNotIn("A private line", html)
+        self.assertNotIn("start", next(film_review.review_script.line_notes(result["gemini"])))
+
     def test_self_contained_report_with_csv(self):
         csv = self.root/"retention.csv"
         csv.write_text("seconds,retention_percent\n0,100\n0.5,91\n0.9,104\n1.2,80\n1.8,79\n2,72\n")
