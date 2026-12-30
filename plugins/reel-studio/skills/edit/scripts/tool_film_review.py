@@ -5,6 +5,7 @@ import os
 import secrets
 import sys
 import threading
+import time
 
 import film_review
 import timeline
@@ -15,13 +16,18 @@ def _model():
     return os.environ.get("REEL_REVIEW_MODEL", "").strip()
 
 
+def _gemini_ready():
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip())
+
+
+def _stamp(path):
+    info = path.stat()
+    return info.st_ino, info.st_size, info.st_mtime_ns
+
+
 def _media_key(session, project):
     # A same-path replacement must not inherit the previous file's review.
-    stamp = []
-    for path in sorted(set(session.media_paths(project))):
-        info = (session.root/path).stat()
-        stamp.append((path, info.st_ino, info.st_size, info.st_mtime_ns))
-    return stamp
+    return [(path, *_stamp(session.root/path)) for path in sorted(set(session.media_paths(project)))]
 
 
 def _same(job, data, session):
@@ -31,11 +37,31 @@ def _same(job, data, session):
 
 def _status(session, data):
     job = getattr(session, "film_job", None)
+    options = dict(model=bool(_model()), geminiReady=_gemini_ready(), faces=sys.platform == "darwin",
+                   reuse=_reuse(session, data["project"]) is not None)
     if not job:
-        return dict(state="idle", model=bool(_model()), faces=sys.platform == "darwin",
-                    reuse=_reuse(session, data["project"]) is not None)
-    return dict(job["view"], current=_same(job, data, session), model=bool(_model()),
-                faces=sys.platform == "darwin", reuse=_reuse(session, data["project"]) is not None)
+        return dict(state="idle", **options)
+    return dict(job["view"], current=_same(job, data, session), **options)
+
+
+def _prepare_gemini(session, data):
+    # Do not expose keys or persist approvals in projects, exports or job history.
+    if not _gemini_ready():
+        raise ValueError("Для Gemini задайте GEMINI_API_KEY перед запуском редактора.")
+    project = data["project"]
+    token = secrets.token_urlsafe(24)
+    session.gemini_pending = dict(token=token, project=copy.deepcopy(project),
+                                  stamp=_media_key(session, project), expires=time.monotonic()+120)
+    return dict(token=token)
+
+
+def _consume_gemini(session, data):
+    pending = getattr(session, "gemini_pending", None)
+    session.gemini_pending = None
+    if (not _gemini_ready() or not pending or data.get("geminiToken") != pending["token"]
+            or time.monotonic() > pending["expires"] or not _same(pending, data, session)):
+        raise ValueError("Подтвердите отправку текущего монтажа в Google Gemini ещё раз.")
+    return pending["stamp"]
 
 
 def _reuse(session, project):
@@ -50,6 +76,9 @@ def _reuse(session, project):
 def _run(session, job, folder, video, options):
     def stage(name):
         with session.lock:
+            if name == "gemini" and (video.is_symlink() or _stamp(video) != rendered
+                                      or _media_key(session, job["project"]) != job["stamp"]):
+                raise ValueError("Исходники или экспорт изменились до отправки.")
             job["view"]["stage"] = name
 
     try:
@@ -61,6 +90,7 @@ def _run(session, job, folder, video, options):
             json.dump(raw, stream, ensure_ascii=False, allow_nan=False, indent=2)
         if video is None:
             video = timeline.render(job["project"], session.root, folder/"original")
+        rendered = _stamp(video)
         review_dir = folder/"analysis"
         report = film_review.review(video, review_dir, project=file, progress=stage, **options)
         repair = report.get("repair") or {}
@@ -70,13 +100,21 @@ def _run(session, job, folder, video, options):
             session.last_full_export = (job["project"], video)
             links = dict(original=session.serve(video), html=session.serve(review_dir/"review.html"),
                          json=session.serve(review_dir/"review.json"))
+            frames = review_dir/"frames"
+            if report.get("frames") and not frames.is_symlink():
+                for field, name in (("sheet", "contact-sheet.jpg"), ("notes", "review.md")):
+                    path = frames/name
+                    if path.is_file() and not path.is_symlink():
+                        links[field] = session.serve(path)
             if repair.get("video") and repair.get("changes"):
                 links["fixed"] = session.serve(review_dir/"repair"/"export"/"export.mp4")
             job["view"] = dict(id=job["id"], state="done", report=report, links=links,
                                folder=folder.name)
     except Exception as exc:
         with session.lock:
-            job["view"] = dict(id=job["id"], state="error", error=str(exc)[:420] or "Сбой проверки.")
+            error = ("Не удалось завершить проверку с Gemini. Проверьте проект и настройки сервиса."
+                     if options.get("gemini") else str(exc)[:420] or "Сбой проверки.")
+            job["view"] = dict(id=job["id"], state="error", error=error)
 
 
 def _locks(data):
@@ -117,7 +155,7 @@ def handle(session, data):
         return _status(session, data)
     if action == "apply":
         return _apply(session, job, data)
-    if action != "start":
+    if action not in ("start", "prepareGemini"):
         raise ValueError("Неизвестная команда проверки.")
     if job and job["view"]["state"] == "running":
         raise ValueError("Проверка уже запущена.")
@@ -125,7 +163,9 @@ def handle(session, data):
         raise ValueError("Дождитесь окончания экспорта.")
     project = data["project"]
     session.check(project)
-    flags = {k: data.get(k, False) for k in ("faces", "vision", "fix")}
+    if action == "prepareGemini":
+        return _prepare_gemini(session, data)
+    flags = {k: data.get(k, False) for k in ("faces", "vision", "fix", "gemini", "frames")}
     if any(type(x) is not bool for x in flags.values()):
         raise ValueError("Проверьте параметры анализа.")
     model = _model() if flags["vision"] else None
@@ -134,15 +174,23 @@ def handle(session, data):
     csv = data.get("csv")
     if csv is not None and (not isinstance(csv, str) or len(csv.encode()) > 2*1024**2):
         raise ValueError("Используйте CSV до 2 МиБ.")
-    opts = dict(csv_text=csv, model=model, faces=flags["faces"], fix=flags["fix"], locked=sorted(_locks(data)))
+    opts = dict(csv_text=csv, model=model, faces=flags["faces"], fix=flags["fix"],
+                locked=sorted(_locks(data)), frames=flags["frames"])
     exports = session.root/"exports"
     if exports.is_symlink():
         raise ValueError("Папка экспорта не должна быть ссылкой.")
     exports.mkdir(mode=0o700, exist_ok=True)
     key = secrets.token_hex(8)
     folder = exports/("review-"+key)
-    video = _reuse(session, project)
-    stamp = _media_key(session, project)
+    if flags["gemini"]:
+        # Render the approved edit afresh. A previous MP4 may have been replaced.
+        stamp = _consume_gemini(session, data)
+        video = None
+        opts["gemini"] = True
+    else:
+        session.gemini_pending = None
+        video = _reuse(session, project)
+        stamp = _media_key(session, project)
     folder.mkdir(mode=0o700)
     job = dict(id=key, project=copy.deepcopy(project), stamp=stamp,
                view=dict(id=key, state="running", stage="quality" if video else "render"))
