@@ -327,7 +327,7 @@ def create(out, *, project=None, at=None, html_only=False, scene=None, **options
     return out
 
 
-def compose(spec, out, *, words=None, at=None, project=None, html_only=False, offline=False):
+def compose(spec, out, *, words=None, at=None, project=None, html_only=False, offline=False, line=None):
     """Render only validated data. Never load an existing page or its scripts."""
     import hf_compose
     import hf_html
@@ -346,9 +346,14 @@ def compose(spec, out, *, words=None, at=None, project=None, html_only=False, of
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp)
         animation, start, notes = hf_compose.prepare(spec, stage, words, 0 if at is None else at, fps)
+        if line and (line["fps"], line["at"], line["duration"]) != (animation["fps"], start, animation["duration"]):
+            raise ValueError("Edited timing changed while preparing this line. Re-select it.")
         if project is not None:
             updated = attach(source, data, validated, out.resolve(), start, animation["duration"])
-        (stage/"index.html").write_text(hf_html.markup(animation), encoding="utf-8")
+        markup = hf_html.markup(animation)
+        if line:
+            markup = markup.replace('<div class="layer text ', '<div dir="auto" class="layer text ')
+        (stage/"index.html").write_text(markup, encoding="utf-8")
         names = ["index.html", "animation.md", "animation.json"]
         if not html_only:
             if offline:
@@ -361,7 +366,9 @@ def compose(spec, out, *, words=None, at=None, project=None, html_only=False, of
             names.append("insert.mp4")
         if updated:
             names.append("project.json")
-        for name, obj in (("animation.json", animation), ("project.json", updated)):
+        if line:
+            names.append("line.json")
+        for name, obj in (("animation.json", animation), ("project.json", updated), ("line.json", line)):
             if obj:
                 (stage/name).write_text(json.dumps(obj, ensure_ascii=False, allow_nan=False, indent=2)+"\n",
                                         encoding="utf-8")
