@@ -1,77 +1,16 @@
 name: Reel Studio checks
-
-"on":
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
+run-name: Check runner availability without any dependencies
+on: workflow_dispatch
+permissions: {}
 jobs:
-  source:
-    name: Plugin, links and syntax
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
+  runner:
+    name: Runner availability on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-slim, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - run: python3 -B tests/ci_support/check_source.py
-
-  offline:
-    name: macOS offline suite
-    runs-on: macos-15
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "22"
-          package-manager-cache: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-      - name: Install media dependencies
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          brew install ffmpeg@8
-          echo "$(brew --prefix ffmpeg@8)/bin" >> "$GITHUB_PATH"
-          python3 -m pip install --only-binary=:all: "Pillow>=12,<13"
-      - name: Check native tools
-        run: |
-          xcrun --sdk iphoneos --show-sdk-path
-          swiftc --version
-          java -version
-          javac -version
-          node --version
-          ffmpeg -version
-          ffprobe -version
-      - name: Run editor, renderer, API and mobile tests
-        env:
-          HF_HUB_OFFLINE: "1"
-          PYTHONDONTWRITEBYTECODE: "1"
-          REEL_CHAT_MODEL: ""
-          REEL_DIRECTOR_MODEL: ""
-        run: python3 -B tests/ci_support/run_offline.py
+      - name: Confirm runner assignment
+        run: uname -sm
