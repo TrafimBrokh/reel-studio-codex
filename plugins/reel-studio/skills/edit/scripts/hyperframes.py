@@ -1,0 +1,229 @@
+"""Create an editable HyperFrames title or progress card and an optional timeline insert."""
+import argparse
+from html import escape
+import json
+import os
+from pathlib import Path
+import shutil
+from string import Template
+import subprocess
+import tempfile
+
+from animate import FONTS, fit
+from project import FRAME_RATES, color, frames, number, string, validate
+from reel import run
+from visual_repair import _relink
+
+
+ASSETS = Path(__file__).resolve().parents[1] / "assets/hyperframes"
+VERSION = "0.10.82"
+RUNTIME = Path.home() / ".local/share/reel-studio" / ("hyperframes-" + VERSION)
+CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+
+def node_bin():
+    # GUI launches may see an older system Node than an interactive nvm shell.
+    candidates = [Path(p) for p in (shutil.which("node"), "/opt/homebrew/bin/node") if p]
+    candidates += sorted((Path.home()/".nvm/versions/node").glob("v*/bin/node"), reverse=True)
+    for node in candidates:
+        try:
+            version = subprocess.check_output([str(node), "--version"], text=True, timeout=5)
+            if tuple(map(int, version.strip().lstrip("v").split("."))) >= (22, 19, 0):
+                return node.parent
+        except (OSError, ValueError, subprocess.SubprocessError):
+            continue
+    raise ValueError("Install Node.js 22.19 or newer with npm")
+
+
+def environment():
+    safe = {k: os.environ[k] for k in ("HOME", "USER", "TMPDIR", "LANG", "LC_ALL", "SHELL",
+                                       "XDG_CACHE_HOME", "HYPERFRAMES_BROWSER_PATH") if k in os.environ}
+    return dict(safe, PATH=str(node_bin()) + os.pathsep + os.environ.get("PATH", ""),
+                CI="1", DO_NOT_TRACK="1", HYPERFRAMES_NO_TELEMETRY="1",
+                HYPERFRAMES_NO_UPDATE_CHECK="1", HYPERFRAMES_NO_AUTO_INSTALL="1",
+                HYPERFRAMES_NO_OPTIONAL_INSTALL="1", HYPERFRAMES_SKIP_SKILLS="1")
+
+
+def setup():
+    """Only this explicit command installs packages, in a dedicated per-user directory."""
+    env = environment()
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    for name in ("package.json", "package-lock.json"):
+        dest = RUNTIME/name
+        if dest.is_symlink() or (dest.exists() and dest.read_bytes() != (ASSETS/name).read_bytes()):
+            raise ValueError(f"Unexpected package manifest at {dest}")
+        if not dest.exists():
+            shutil.copyfile(ASSETS/name, dest)
+    subprocess.run(["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"],
+                   cwd=RUNTIME, env=env, check=True, timeout=360)
+    print(f"Installed HyperFrames {VERSION} in {RUNTIME}")
+
+
+def text(value, limit, field):
+    value = " ".join(string(value, limit, field).split())
+    if not value.isprintable():
+        raise ValueError(f"Unsupported control character in {field}")
+    return value
+
+
+def composition(value, label, *, duration=3, progress=None, brand="", accent="#77EBC6",
+                background="#0B1119", width=1080, fps=30):
+    """Build a script-free HTML animation. Text values only enter escaped text nodes."""
+    if type(width) is not int or width not in (720, 1080) or type(fps) is not int or fps not in FRAME_RATES:
+        raise ValueError("Use width 720 or 1080 and a supported project frame rate")
+    value = text(value, 18, "value")
+    label = text(label, 48, "label")
+    brand = text(brand, 20, "brand") if brand != "" else ""
+    accent, background = color(accent), color(background)
+    if accent.lower() == background.lower():
+        raise ValueError("Choose different accent and background colors")
+    metric = progress is not None
+    fraction = number(progress, 0, 1, "progress") if metric else 0
+    seconds = frames(number(duration, 1, 10, "duration"), fps)
+    font_path = next((p for p in FONTS if Path(p).is_file()), None)
+    if not font_path:
+        raise ValueError("Install Arial Bold or DejaVu Sans Bold to measure text")
+    font, _ = fit(value, font_path, 542 if metric else 816, 242, 211)
+    brightness = sum(int(background[k:k+2], 16)*w for k, w in zip((1, 3, 5), (.21, .72, .07)))
+    ribbons = []
+    for i in range(24):
+        d = f"M -270 {250+i*17} C 320 {500-i*18}, 680 {-200+i*34}, 1350 {240-i*6}"
+        ribbons.append(f'          <path d="{d}" opacity="{.17+i*.022:.3f}"/>')
+    spec = dict(value=value, label=label, brand=brand, accent=accent, background=background,
+                duration=seconds, fps=fps, width=width, progress=progress)
+    markup = Template((ASSETS/"index.html").read_text(encoding="utf-8")).substitute(
+        value=escape(value), label=escape(label), brand=escape(brand),
+        kind="metric" if metric else "title", width=width, height=width*16//9,
+        widthpx=f"{width}px", heightpx=f"{width*16//9}px", scale=width/1080, fps=fps,
+        duration=f"{seconds:.8f}", seconds=f"{seconds:.8f}s", fontpx=f"{font.size}px",
+        captionpx=f"{round(860+font.size*1.12)}px", accent=accent,
+        accent17=accent+"17", accent33=accent+"33", background=background,
+        ink="#FBFCFA" if brightness < 140 else "#0B1119", ribbons="\n".join(ribbons),
+        angle=f"{fraction*360:.5f}deg", offset=f"{1000*(1-fraction):.5f}", marker=int(fraction > 0))
+    return spec, markup
+
+
+def verify(movie, spec):
+    fields = "stream=codec_name,codec_type,width,height,duration,nb_frames"
+    data = json.loads(run(["ffprobe", "-v", "error", "-show_entries", fields,
+                           "-of", "json", str(movie)]).stdout)
+    streams = data["streams"]
+    if len(streams) != 1 or streams[0].get("codec_type") != "video":
+        raise ValueError("Expected one silent video track")
+    video = streams[0]
+    if (video["codec_name"] != "h264" or video["width"] != spec["width"]
+            or video["height"] != spec["width"]*16//9
+            or int(video["nb_frames"]) != round(spec["fps"]*spec["duration"])
+            or abs(float(video["duration"])-spec["duration"]) > .5/spec["fps"]):
+        raise ValueError("Unexpected HyperFrames codec, dimensions or timing")
+
+
+def render(folder, spec):
+    cli = RUNTIME/"node_modules/.bin/hyperframes"
+    manifest = RUNTIME/"node_modules/hyperframes/package.json"
+    if not cli.is_file() or not manifest.is_file() or json.loads(manifest.read_text())["version"] != VERSION:
+        raise ValueError("Run hyperframes.py setup first, or request --html-only")
+    env = environment()
+    chrome = Path(env.get("HYPERFRAMES_BROWSER_PATH") or CHROME).expanduser().resolve()
+    if not chrome.is_file() or not os.access(chrome, os.X_OK):
+        raise ValueError("Set HYPERFRAMES_BROWSER_PATH to a local Chrome executable")
+    env["HYPERFRAMES_BROWSER_PATH"] = str(chrome)
+    lint = subprocess.run([str(cli), "lint", ".", "--json"], cwd=folder, env=env,
+                          capture_output=True, text=True, timeout=60)
+    if lint.returncode or not json.loads(lint.stdout).get("ok"):
+        raise ValueError("HyperFrames lint failed. " + (lint.stdout or lint.stderr)[-900:])
+    movie = folder/"insert.mp4"
+    subprocess.run([str(cli), "render", ".", "--fps", str(spec["fps"]), "--workers", "1",
+                    "--no-browser-gpu", "--quiet", "--output", str(movie)],
+                   cwd=folder, env=env, check=True, timeout=300)
+    verify(movie, spec)
+
+
+def attach(source, data, project, out, at, duration):
+    fps, clips = project["fps"], project["clips"]
+    at = frames(number(at, 0, 86400, "at"), fps)
+    if at + duration > max(c["at"]+c["duration"] for c in clips) + 1e-8:
+        raise ValueError("Choose an insert that fits inside the existing edit")
+    # Do not edit track settings, replace footage, or cover timed dialogue captions.
+    occupied = {c["track"] for c in clips} | {int(i) for i in project.get("trackSettings", {})}
+    active = [c for c in clips if c["kind"] != "audio" and
+              at < c["at"] + c["duration"] - 1e-8 and c["at"] < at + duration - 1e-8]
+    lower = max((c["track"] for c in active if not c.get("caption")), default=-1)
+    upper = min((c["track"] for c in active if c.get("caption")), default=32)
+    track = next((i for i in range(lower+1, upper) if i not in occupied), None)
+    if track is None:
+        raise ValueError("Free a track above the picture and below any active dialogue captions")
+    ids = {c["id"] for c in clips}
+    name = next(f"hf-{i}" for i in range(len(ids)+1) if f"hf-{i}" not in ids)
+    _relink(data, source.parent, out)
+    data["clips"].append(dict(id=name, kind="video", path="insert.mp4", track=track,
+                              at=at, duration=duration, volume=0, fit="contain"))
+    return data
+
+
+def create(out, *, project=None, at=None, html_only=False, **options):
+    out = Path(out).expanduser().absolute()
+    if out.exists() or out.is_symlink():
+        raise FileExistsError("Choose a fresh output directory")
+    if project is None and at is not None:
+        raise ValueError("--at requires --project")
+    if project is not None:
+        if at is None or html_only:
+            raise ValueError("Use --project with --at and a rendered insert")
+        source = Path(project).expanduser().resolve(strict=True)
+        data = json.loads(source.read_text(encoding="utf-8"))
+        validated = validate(data, source.parent)
+        options["fps"] = validated["fps"]
+    spec, markup = composition(**options)
+    updated = None
+    if project is not None:
+        updated = attach(source, data, validated, out.resolve(), at, spec["duration"])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        stage = Path(tmp)
+        (stage/"index.html").write_text(markup, encoding="utf-8")
+        files = ["index.html", "card.json"]
+        if not html_only:
+            render(stage, spec)
+            files.append("insert.mp4")
+        for filename, obj in (("card.json", spec), ("project.json", updated)):
+            if obj:
+                (stage/filename).write_text(json.dumps(obj, ensure_ascii=False, allow_nan=False, indent=2)+"\n",
+                                            encoding="utf-8")
+        if updated:
+            files.append("project.json")
+        out.mkdir()
+        for name in files:
+            (stage/name).rename(out/name)
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("setup", help="Install the optional locked npm runtime")
+    card = commands.add_parser("create", help="Build one silent 9:16 insert")
+    card.add_argument("--out", type=Path, required=True)
+    card.add_argument("--value", required=True)
+    card.add_argument("--label", required=True)
+    card.add_argument("--brand", default="")
+    card.add_argument("--duration", type=float, default=3)
+    card.add_argument("--progress", type=float)
+    card.add_argument("--accent", default="#77EBC6")
+    card.add_argument("--background", default="#0B1119")
+    card.add_argument("--width", type=int, choices=(720, 1080), default=1080)
+    card.add_argument("--project", type=Path)
+    card.add_argument("--at", type=float, help="Seconds on the edited timeline")
+    card.add_argument("--html-only", action="store_true")
+    args = vars(parser.parse_args())
+    try:
+        if args.pop("action") == "setup":
+            setup()
+        else:
+            print(create(**args))
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+        parser.error(str(error))
+
+
+if __name__ == "__main__":
+    main()
