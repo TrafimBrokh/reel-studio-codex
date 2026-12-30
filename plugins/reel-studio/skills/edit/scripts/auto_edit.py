@@ -62,7 +62,15 @@ def requests(brief, topic="", end_with="", exclude=()):
     return layout, fields
 
 
+def quality_options(parser):
+    parser.add_argument("--delivery", choices=takes.DELIVERIES,
+                        default="off", help="Compare vocal delivery within repeated spoken takes")
+    parser.add_argument("--adaptive-opening", action="store_true",
+                        help="Adapt the first five seconds to observed footage and timed speech")
+
+
 def talking_head_options(parser):
+    quality_options(parser)
     group = parser.add_argument_group("Word-timed dialogue")
     group.add_argument("--talking-head", action="store_true",
                        help="Tighten only measured quiet and cue inserts on real words")
@@ -113,14 +121,14 @@ def transcripts(files, supplied, language, disabled, work, report, *, timing=Non
     return result
 
 
-def passages(sources, fps, fields, out, report, timing=None):
+def passages(sources, fps, fields, out, report, timing=None, delivery="off", bridges=None):
     """Keep original cue times and a disjoint source clock for global ranking."""
     cues, records, base = [], {}, 0
     for source, srt in sources.items():
         settings = argparse.Namespace(video=source, srt=srt, out=out/"project.json",
                                       alternate=[], captions=True, gap=.55, pad=.1,
                                       cue_lines=False, threshold=.82, window=25,
-                                      size="source", visual="frames")
+                                      size="source", visual="frames", delivery=delivery)
         data = takes.assemble(settings)
         groups = {}
         for clip in data["clips"]:
@@ -130,11 +138,16 @@ def passages(sources, fps, fields, out, report, timing=None):
                 groups[clip["id"]] = clip, current
             else:
                 current.append(clip)
+        pending = None
         for group in data["takeReview"]:
             choices = group["candidates"]
             chosen = next(c for c in choices if c["selected"])
             if len(choices) > 1:
                 report["retakes"].append(choices)
+                if delivery != "off":
+                    report["delivery"]["decisions"].append(dict(
+                        file=os.path.relpath(source, out), group=group["id"],
+                        retakeIndex=len(report["retakes"])-1, **group["delivery"]))
             # A context pair spans the entire source interval. A break on
             # either side of a rejected take keeps it out of that interval.
             if choices[0] is not chosen:
@@ -150,6 +163,14 @@ def passages(sources, fps, fields, out, report, timing=None):
                              for cue, item in zip(subtitles, items)]
             start, end = subtitles[0][0], subtitles[-1][1]
             cues.append((base+start, base+end, chosen["text"]))
+            # Preserve a selected question when another take lies between it
+            # and the reply. Never span the rejected material in a single cut.
+            if bridges is not None:
+                if pending and chosen is choices[0] and 0 <= start/fps - pending[1] <= 1.5:
+                    bridges[base+start] = pending[0]
+                pending = None
+                if chosen is not choices[-1] and highlights.QUESTION.search(chosen["text"]):
+                    pending = base+start, choices[-1]["end"]
             records[base+start] = (source, subtitles, round(chosen["start"]*fps),
                                    round(chosen["end"]*fps))
             if choices[-1] is not chosen:
@@ -161,14 +182,33 @@ def passages(sources, fps, fields, out, report, timing=None):
     return lines, records
 
 
-def dialogue(sources, edit, fields, out, report, *, timing=None, words=None, trim_fillers=False):
+def dialogue(sources, edit, fields, out, report, *, timing=None, words=None, trim_fillers=False,
+             delivery="off"):
     fps = edit.get("fps", 30)
     width, height = director.SIZES[edit.get("aspect", "9:16")]
     target = edit.get("seconds", 60)
     budget = math.floor(target*fps+1e-8)
-    lines, records = passages(sources, fps, fields, out, report, timing)
+    if delivery != "off":
+        report["delivery"] = dict(target=delivery, decisions=[])
+    bridges = {} if delivery != "off" else None
+    lines, records = passages(sources, fps, fields, out, report, timing, delivery, bridges)
+    if delivery != "off" and not report["delivery"]["decisions"]:
+        report["warnings"].append("No comparable repeated takes within any one recording")
     picks = highlights.choose(lines, budget, fps, fields["topic"])
     slack = budget - sum(p.frames for p in picks)
+    if bridges:
+        questions = {line.cues[0][0]: line for line in lines if line.allowed}
+        linked = []
+        for pick in picks:
+            question = questions.get(bridges.get(pick.start))
+            if question and not highlights.QUESTION.search(pick.lines[0].text):
+                start, end, _ = question.cues[0]
+                if (end-start <= slack and highlights.similarity(question, pick.lines[0]) < .8
+                        and not any(p.start <= start < p.end for p in picks)):
+                    linked.append(highlights.Candidate((question,), start, end, 0., [], False))
+                    slack -= end-start
+            linked.append(pick)
+        picks = linked
     for name in ("shotSeconds", "speed", "loop", "tail", "audio", "audioVolume", "captions"):
         if edit.get(name):
             report["warnings"].append(f"Ignored {name} in speech mode")
@@ -280,7 +320,7 @@ def selected_moments(library, clips):
 
 
 def illustrate(project, groups, files, extra, ending, work, basic, report, *,
-               words=None, rapid=False, intimate=False, library=None):
+               words=None, rapid=False, intimate=False, library=None, adaptive=False):
     fps = project["fps"]
     total = max(round((c["at"]+c["duration"])*fps) for c in project["clips"])
     report["seconds"] = total/fps
@@ -315,8 +355,11 @@ def illustrate(project, groups, files, extra, ending, work, basic, report, *,
         matches = report["broll"] = {}
         eligible = [s for s in shots if Path(s["path"]) in extra]
         additions = talking_head_plan.plan(validate(project, work), words, eligible, matches,
-                                           rapid=rapid, intimate=intimate)
+                                           rapid=rapid, intimate=intimate,
+                                           **(dict(adaptive=True, faces=not basic) if adaptive else {}))
         project["clips"].extend(additions)
+        if adaptive:
+            talking_head_plan.apply_opening(project, matches)
         if matches["coverage"]["longGaps"]:
             report["warnings"].append("Check long stretches without cutaways in review.json")
     elif groups and extra:
@@ -339,6 +382,12 @@ def build(args, *, reserve_graphics=False):
     if out.exists() or out.is_symlink():
         raise ValueError("Choose a fresh output directory")
     strict = getattr(args, "talking_head", False)
+    adaptive = getattr(args, "adaptive_opening", False)
+    delivery = getattr(args, "delivery", "off")
+    if adaptive and not strict:
+        raise ValueError("--adaptive-opening requires --talking-head")
+    if delivery != "off" and args.no_speech:
+        raise ValueError("Delivery comparison requires spoken takes")
     rapid, intimate = getattr(args, "rapid_opening", False), getattr(args, "intimate", False)
     trim_fillers = getattr(args, "trim_fillers", False)
     supplied = getattr(args, "words", []) or []
@@ -375,7 +424,7 @@ def build(args, *, reserve_graphics=False):
             if strict and not edit.get("sourceVolume", 1):
                 raise ValueError("--talking-head requires audible speech")
             project, groups = dialogue(spoken, edit, fields, out, report, timing=timing,
-                                       words=words, trim_fillers=trim_fillers)
+                                       words=words, trim_fillers=trim_fillers, delivery=delivery)
             if reserve_graphics:
                 # Reserve lane 3 below captions on new Producer assemblies only.
                 for clip in project["clips"]:
@@ -387,6 +436,8 @@ def build(args, *, reserve_graphics=False):
         else:
             if strict:
                 raise ValueError("--talking-head requires at least one source with timed speech")
+            if delivery != "off":
+                raise ValueError("Delivery comparison requires a transcript and spoken takes")
             if fields["topic"] or fields["exclude"]:
                 raise ValueError("Supply a transcript for speech selection or remove the speech filters")
             project, groups = director.plan(layout, files, model="", channel=channel,
@@ -395,7 +446,8 @@ def build(args, *, reserve_graphics=False):
             if extra and not fields["ending"]:
                 report["warnings"].append("No spoken cues to match cutaways")
         illustrate(project, groups, ordered, extra, fields["ending"], work, args.basic, report,
-                   words=words, rapid=rapid, intimate=intimate, library=getattr(args, "cutaway_library", None))
+                   words=words, rapid=rapid, intimate=intimate, adaptive=adaptive,
+                   library=getattr(args, "cutaway_library", None))
     if len(project["clips"]) > 512:
         raise ValueError("Shorten the edit to at most 512 clips including captions")
     if args.size:

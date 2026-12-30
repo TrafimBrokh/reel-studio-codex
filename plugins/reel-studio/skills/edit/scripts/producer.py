@@ -130,12 +130,15 @@ def draft(args):
     if args.project and any((args.channel is not None, args.language, args.no_speech, args.srt, args.size,
                              args.basic, args.end_with, args.exclude, args.topic, args.broll,
                              getattr(args, "cutaway_library", None),
+                             args.delivery != "off", args.adaptive_opening,
                              args.talking_head, args.words, args.intimate, args.rapid_opening,
                              args.trim_fillers, args.short_captions, args.hook is not None)):
         raise ValueError("Edit options apply only when building from recordings")
     if args.hook is not None and not args.short_captions:
         raise ValueError("--hook requires --short-captions")
-    if not args.talking_head and any((args.words, args.intimate, args.rapid_opening,
+    if args.delivery != "off" and args.no_speech:
+        raise ValueError("Delivery comparison requires spoken takes")
+    if not args.talking_head and any((args.words, args.intimate, args.rapid_opening, args.adaptive_opening,
                                       args.trim_fillers, args.short_captions)):
         raise ValueError("Use --talking-head for word-timed editing and --short-captions")
     if args.talking_head and args.no_speech:
@@ -143,7 +146,7 @@ def draft(args):
     if not args.project and not args.brief.strip():
         raise ValueError("Describe the cut with --brief")
     out = _new(args.out)
-    warnings, transcript = [], []
+    warnings, transcript, analysis = [], [], {}
     if args.project:
         source = args.project.expanduser().resolve(strict=True)
         raw = _json(source)
@@ -153,9 +156,18 @@ def draft(args):
     else:
         opts = argparse.Namespace(**vars(args))
         opts.no_render, opts.out = True, out/"assembly"
-        result = auto_edit.build(opts, reserve_graphics=True)
+        try:
+            result = auto_edit.build(opts, reserve_graphics=True)
+        except Exception:
+            # This call alone created the draft folder. Do not erase partial work.
+            try:
+                out.rmdir()
+            except OSError:
+                pass
+            raise
         warnings = result["warnings"]
-        transcript = _json(opts.out/"review.json")["cuts"]
+        analysis = _json(opts.out/"review.json")
+        transcript = analysis["cuts"]
     assembly = out/"assembly"/"project.json"
     if args.short_captions:
         assembly = _short_project(assembly, out, args.hook)
@@ -167,12 +179,32 @@ def draft(args):
                 fingerprint=fingerprint, preview=_digest(movie), brief=args.brief)
     if not args.project:
         case["assemblyReview"] = _digest(out/"assembly"/"review.json")
+    if args.delivery != "off":
+        case["delivery"] = args.delivery
+    if args.adaptive_opening:
+        case["adaptiveOpening"] = True
     if args.talking_head:
         case.update(talkingHead=True, shortCaptions=args.short_captions,
                     style="intimate" if args.intimate else "rapid" if args.rapid_opening else None,
                     words=_digest(out/"assembly"/"words.json"))
     token = _token(case)
-    _write(out/"cut.md", _cut_sheet(base, args.brief, transcript, token))
+    sheet = _cut_sheet(base, args.brief, transcript, token)
+    if args.delivery != "off" or args.adaptive_opening:
+        notes = ["", "## Монтажные решения", "", "[Подробные измерения](assembly/review.json)"]
+        if args.delivery != "off":
+            decisions = analysis["delivery"]["decisions"]
+            notes += ["", f"Сравнение подачи · {args.delivery}. Групп повторов · {len(decisions)}."]
+            for decision in decisions:
+                index = decision["retakeIndex"]
+                chosen = next(x for x in analysis["retakes"][index] if x["selected"])
+                notes.append(f'- {_plain(decision["file"])} · {chosen["start"]:.2f} с · '
+                             f'{_plain(decision["status"])} · {_plain(decision["reason"])}')
+        if args.adaptive_opening:
+            mode = analysis["broll"]["opening"]["mode"]
+            notes += ["", "Первые пять секунд · " + _plain(mode) + ". "
+                      "Проверьте вставки в многослойном проекте. Черновик содержит основную дорожку."]
+        sheet += "\n" + "\n".join(notes) + "\n"
+    _write(out/"cut.md", sheet)
     auto_edit.save(out/"decision.json", case)
     return dict(status="awaiting_cut_review", cut=token, preview=str(movie), sheet=str(out/"cut.md"),
                 assembly=str(assembly), track=track, warnings=warnings)
@@ -215,11 +247,13 @@ def _review_export(movie, out, args, previous):
     report = film_review.review(movie, out/"review", project=out/"project.json",
                                 frames=True, opening=not args.no_opening, gemini=args.gemini_upload,
                                 script=args.script, allow_script=args.allow_script, fix=args.fix,
-                                locked=args.lock_track, faces=not args.no_faces)
+                                locked=args.lock_track, faces=not args.no_faces,
+                                **({"review_format": args.review_format} if getattr(args, "review_format", None) else {}))
     import review_loop
     verdict = review_loop.record(report, out, cut=args.approved_cut, previous=args.compare)
     qa = report["quality"]
     ai = report["gemini"]
+    silent = (report.get("frames") or {}).get("hasAudio") is False
     data = dict(schema=1, cut=args.approved_cut, duration=qa["duration"],
                 errors=qa["summary"]["errors"], warnings=qa["summary"]["warnings"],
                 geminiReviewed=bool(ai), framesReady=bool(report["frames"]),
@@ -232,6 +266,12 @@ def _review_export(movie, out, args, previous):
              f'Версия монтажа `{args.approved_cut}` · {data["duration"]:.2f} с',
              "", f'Технические проверки · ошибок {data["errors"]}, предупреждений {data["warnings"]}.']
     lines += ["", f'[Разбор правок · {data["verdict"]}](verdict.md) · [Решения по монтажу](build.md)']
+    if report.get("reviewProfile"):
+        data["reviewProfile"] = profile = report["reviewProfile"]
+        lines += ["", "## Проверка формата · " + _plain(profile["format"]), ""]
+        if not ai:
+            lines += ["Список для локальной проверки. Ответа Gemini нет.", ""]
+        lines += ["- [ ] " + _plain(item) for item in profile["checklist"]]
     if (out/"talking-check.json").is_file():
         data["talkingCheck"] = _json(out/"talking-check.json")["status"]
         lines += ["", f'[Проверка первых секунд · {data["talkingCheck"]}](talking-check.json)']
@@ -272,7 +312,8 @@ def _review_export(movie, out, args, previous):
             stamp = film_review._range(item) if "start" in item else "Без таймкода"
             lines.append(f'- [ ] {stamp} · {_plain(item["message"])}')
     else:
-        lines += ["", "Разбора Gemini нет. Сверьте изображение и звук при воспроизведении."]
+        playback = "Проверьте изображение без звука." if silent else "Сверьте изображение и звук при воспроизведении."
+        lines += ["", "Разбора Gemini нет. " + playback]
     repair = report["repair"]
     if repair:
         lines += ["", f'Исправлений в копии {len(repair["changes"])}. Пропущено {len(repair["skipped"])}.']
@@ -281,7 +322,8 @@ def _review_export(movie, out, args, previous):
                       "Замечания выше относятся к исходному экспорту."]
     lines += ["", "## Финальный просмотр", "",
               "- [ ] В начале понятна тема, финал выполняет обещание.",
-              "- [ ] Слышны целые фразы. Склейки и перебивки согласованы с речью.",
+              ("- [ ] Склейки понятны без звука. Отсутствие аудио задумано." if silent else
+               "- [ ] Слышны целые фразы. Склейки и перебивки согласованы с речью."),
               "- [ ] Титры читаются. Важные детали и лица видны на экране телефона.",
               "- [ ] Сверены факты, права на материалы и выбранная версия для выдачи."]
     _write(out/"review.md", "\n".join(lines))
@@ -402,6 +444,8 @@ def cli(argv=None):
     last.add_argument("--kit", type=Path, help="Copy a verified publish_kit.py draft directory")
     last.add_argument("--talking-check", nargs="?", const="draft", choices=("rapid", "intimate", "draft"),
                       help="Review opening faces and pace with the chosen or saved draft style")
+    import gemini_format
+    gemini_format.add_arguments(last)
     last.add_argument("--gemini-upload", action="store_true",
                       help="Send this complete export with audio to Google once. API fees may apply")
     review_script.add_arguments(last)

@@ -73,7 +73,7 @@ def draft(args):
     if args.hook is not None and not args.short_captions:
         raise ValueError("--hook requires --short-captions")
     if not args.talking_head and (args.words or args.short_captions or args.rapid_opening
-                                  or args.intimate or args.trim_fillers):
+                                  or args.intimate or args.trim_fillers or args.adaptive_opening):
         raise ValueError("Word timing and speech editing options require --talking-head")
     marketing = root / "marketing"
     command = ["draft", *map(_source, args.media), "--out", out, "--brief=" + args.brief,
@@ -84,7 +84,9 @@ def draft(args):
         command.extend(["--broll", _cutaway(marketing / "assets", ident)])
     for path in args.words:
         command.extend(["--words", "-" if str(path) == "-" else _source(path)])
-    for option in ("talking_head", "short_captions", "rapid_opening", "intimate", "trim_fillers"):
+    if args.delivery != "off":
+        command.extend(["--delivery", args.delivery])
+    for option in ("talking_head", "short_captions", "rapid_opening", "adaptive_opening", "intimate", "trim_fillers"):
         if getattr(args, option):
             command.append("--" + option.replace("_", "-"))
     if args.hook is not None:
@@ -107,6 +109,8 @@ def register(subparsers):
     cut.set_defaults(handler=draft)
     for parser in (intake, cut):
         parser.add_argument("--home", required=True, type=Path)
+    from auto_edit import quality_options
+    quality_options(cut)
     cut.add_argument("--episode", required=True)
     cut.add_argument("--brief", default="montage", help="Edit instructions for the local producer")
     cut.add_argument("--media", type=Path, action="append", required=True, help="Original recording. Repeat in order")
