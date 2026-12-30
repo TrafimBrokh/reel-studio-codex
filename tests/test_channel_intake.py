@@ -43,6 +43,38 @@ class ChannelIntake(unittest.TestCase):
                         "testsrc2=s=160x96:r=10:d=1", *sound, "-threads", "1",
                         "-c:v", "libx264", str(self.original)], check=True)
 
+    def test_verified_intervals_feed_the_actual_cutaway_planner(self):
+        import auto_edit
+        import footage_search
+        import talking_head_plan
+        self.clip()
+        item, = self.invoke("ingest", "--confirm-silent")["added"]
+        library = self.marketing / "assets"
+        video = Path(item["file"])
+        self.assertEqual(auto_edit.selected_moments(library, [video]), ([], set()))
+        args = argparse.Namespace(id=item["id"], tag=["alpine"], category="location",
+                                  moment=[(.15, .95, "Yellow balloon over ridge")])
+        footage_search.annotate(library, args)
+        import production
+        result, = production.clips(library, "video", "alpine")
+        self.assertEqual(result["reviewedMoments"], [{"start": .15, "end": .95, "label": "Yellow balloon over ridge"}])
+        shots, marked = auto_edit.selected_moments(library, [video])
+        self.assertEqual(marked, {video})
+        self.assertEqual((shots[0]["start"], shots[0]["end"]), (.15, .95))
+        project = dict(fps=30, clips=[dict(id="main", at=0, duration=12, kind="video",
+                                           path=str(self.original), track=0)])
+        report = {}
+        words = [dict(start=5.1, end=5.55, text="balloon")]
+        clip, = talking_head_plan.plan(project, words, shots, report)
+        self.assertGreaterEqual(clip["offset"], .15)
+        self.assertLessEqual(clip["offset"] + clip["duration"], .950001)
+        self.assertAlmostEqual(clip["at"], 5.1)
+        self.assertEqual(clip["volume"], 0)
+        self.assertTrue(report["cues"][0]["scene"].endswith("-m1"))
+        video.write_bytes(b"changed")
+        with self.assertRaises(ValueError):
+            auto_edit.selected_moments(library, [video])
+
     def test_ingest_and_explicit_cutaway(self):
         self.clip()
         before = self.original.read_bytes()
@@ -66,6 +98,7 @@ class ChannelIntake(unittest.TestCase):
             self.assertEqual(data["cut"], "test")
             self.assertEqual(cmd[3:6], ["draft", str(self.original), str(second)])
             self.assertEqual(cmd[cmd.index("--broll")+1], item["file"])
+            self.assertEqual(cmd[cmd.index("--cutaway-library")+1], str(self.marketing / "assets"))
             self.assertEqual(cmd[cmd.index("--out")+1], str(self.episode / "draft"))
             self.assertEqual(cmd[cmd.index("--memory-library")+1], str(self.marketing / "feedback"))
             self.assertEqual(cmd[cmd.index("--words"):cmd.index("--words")+4], ["--words", str(words), "--words", "-"])

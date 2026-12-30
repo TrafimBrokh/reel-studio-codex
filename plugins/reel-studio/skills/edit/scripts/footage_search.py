@@ -75,7 +75,9 @@ def find(root, args):
         row = records.load_record(path)
         review = path.with_name(row["id"] + ".review.json")
         if row["kind"] == "video" and os.path.lexists(review):
-            row = reviewed(row, records.read_metadata(review))
+            note = records.read_metadata(review)
+            row = reviewed(row, note)
+            row["reviewedMoments"] = note["moments"]
             row["review"] = str(review)
         if args.category and row["category"] != args.category:
             continue

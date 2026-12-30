@@ -78,6 +78,8 @@ def draft(args):
     marketing = root / "marketing"
     command = ["draft", *map(_source, args.media), "--out", out, "--brief=" + args.brief,
                "--channel=" + channel, "--memory-library", marketing / "feedback"]
+    if args.use_clip:
+        command.extend(["--cutaway-library", marketing / "assets"])
     for ident in args.use_clip:
         command.extend(["--broll", _cutaway(marketing / "assets", ident)])
     for path in args.words:

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "9.0.0",
+  "version": "9.0.1",
   "description": "Make short videos on macOS with fourteen Codex skills. Organize a private creator library, compare openings, script, edit and review each episode, then reuse the evidence in your next one.",
   "author": {
     "name": "TrafimBrokh",

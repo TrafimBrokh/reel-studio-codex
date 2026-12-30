@@ -129,6 +129,7 @@ def draft(args):
         raise ValueError("Select --channel with --memory-library")
     if args.project and any((args.channel is not None, args.language, args.no_speech, args.srt, args.size,
                              args.basic, args.end_with, args.exclude, args.topic, args.broll,
+                             getattr(args, "cutaway_library", None),
                              args.talking_head, args.words, args.intimate, args.rapid_opening,
                              args.trim_fillers, args.short_captions, args.hook is not None)):
         raise ValueError("Edit options apply only when building from recordings")
@@ -380,6 +381,7 @@ def cli(argv=None):
     first.add_argument("--no-speech", action="store_true")
     first.add_argument("--srt", action="append", type=Path, default=[])
     first.add_argument("--broll", action="append", type=Path, default=[])
+    first.add_argument("--cutaway-library", type=Path, help="Verify indexed videos and respect annotated ranges")
     first.add_argument("--topic", default="")
     first.add_argument("--exclude", action="append", default=[])
     first.add_argument("--end-with", default="")
