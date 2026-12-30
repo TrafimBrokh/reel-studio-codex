@@ -89,6 +89,54 @@ class FilmReview(unittest.TestCase):
         self.assertNotIn("<iframe>", html)
         self.assertIn("&lt;script&gt;note", html)
 
+    def test_full_movie_is_an_explicit_separate_pass(self):
+        verdict = dict(model="example", hasAudio=True, deleted=True, summary="<script>raw</script>",
+                       notes=[dict(start=.15, end=.5, priority="high", category="sync",
+                                   issue="Timing", suggestion="<b>check</b>")])
+        stages = []
+        with patch("gemini_review.review", return_value=verdict) as send:
+            for bad in ["yes", 1, None]:
+                with self.assertRaises(ValueError):
+                    film_review.review(self.video, self.root/"no upload", gemini=bad)
+            local = film_review.review(self.video, self.root/"default", faces=False)
+            send.assert_not_called()
+            self.assertIsNone(local["gemini"])
+            out = self.root/"remote"
+            with patch("visual_repair.repair", side_effect=ValueError("test")) as repair:
+                result = film_review.review(self.video, out, project=self.project, gemini=True,
+                                            fix=True, faces=False, progress=stages.append)
+            send.assert_called_once_with(self.video.resolve(), allow_upload=True)
+            self.assertEqual(repair.call_args.kwargs["report"]["issues"], result["quality"]["issues"])
+            self.assertIn("gemini", stages)
+            self.assertIsNone(result["frames"])
+            html = (out/"review.html").read_text()
+            self.assertIn("00:00.150", html)
+            self.assertIn("со звуком", html)
+            self.assertIn("&lt;b&gt;check", html)
+            self.assertNotIn("<script>", html)
+
+    def test_missing_google_service_keeps_local_guide(self):
+        with patch("gemini_review.review", side_effect=ValueError("private response")) as send:
+            out = self.root/"fallback"
+            report = film_review.review(self.video, out, faces=False, gemini=True)
+        self.assertEqual(send.call_count, 1)
+        self.assertIsNone(report["gemini"])
+        self.assertTrue(report["frames"]["frames"])
+        self.assertTrue((out/"frames"/"review.md").is_file())
+        html = (out/"review.html").read_text()
+        self.assertIn("Gemini", html)
+        self.assertIn('class="sheet"', html)
+        self.assertNotIn("private response", html)
+        self.assertNotIn("Разбор всего ролика · Gemini", html)
+
+    def test_cleanup_warning_is_visible(self):
+        verdict = dict(model="demo", hasAudio=False, deleted=False, summary="No audio", notes=[])
+        with patch("gemini_review.review", return_value=verdict):
+            out = self.root/"unconfirmed"
+            result = film_review.review(self.video, out, faces=False, gemini=True)
+            self.assertIn("удаление", result["warnings"][0])
+            self.assertIn("без звуковой дорожки", (out/"review.html").read_text())
+
     def test_output_must_be_fresh(self):
         with self.assertRaises(FileExistsError):
             film_review.review(self.video, self.root)

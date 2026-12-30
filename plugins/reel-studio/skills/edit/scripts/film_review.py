@@ -1,4 +1,4 @@
-"""Review an export, write an offline report and optionally repair a project copy."""
+"""Review an export locally. Whole-video analysis by Google requires --gemini-upload."""
 import argparse
 import base64
 from html import escape
@@ -16,11 +16,13 @@ def _file(value):
 
 
 def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
-           fix=False, locked=(), progress=None):
+           fix=False, locked=(), progress=None, gemini=False, frames=False):
     """Run core checks, then independently requested modules. Never edit inputs."""
     import visual_qa
     import film_director
 
+    if type(gemini) is not bool or type(frames) is not bool:
+        raise ValueError("Choose review modes with explicit boolean flags")
     video = _file(video)
     if project is not None:
         project = _file(project)
@@ -31,7 +33,7 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
     out = Path(out).expanduser().absolute()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = dict(quality=None, director=None, faces=None, vision=None,
-                  retention=None, repair=None, warnings=[])
+                  retention=None, repair=None, gemini=None, frames=None, warnings=[])
 
     def stage(key):
         if progress is not None:
@@ -58,6 +60,14 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
         import film_vision
         return film_vision.critique(video, model)
 
+    def whole_film():
+        import gemini_review
+        return gemini_review.review(video, allow_upload=True)
+
+    def picture_guide():
+        import producer_frames
+        return producer_frames.create(video, out/"frames")
+
     def measured():
         import retention
         return retention.analyze(csv_text, director["duration"], segments=director["segments"])
@@ -78,6 +88,15 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
             report["warnings"].append("Поиск лиц через Apple Vision доступен на macOS.")
     if model is not None:
         optional("vision", critique, "Нет разбора от модели. Проверьте локальный сервер Ollama и поддержку изображений.")
+    if gemini:
+        # Consent covers only this render, never a repair copy or a retry.
+        optional("gemini", whole_film, "Gemini не вернул разбор. Проверьте GEMINI_API_KEY, доступ к модели "
+                 "и формат MP4. Если началась загрузка, проверьте удаление файла в Google.")
+        verdict = report["gemini"]
+        if verdict and not verdict.get("deleted"):
+            report["warnings"].append("Google не подтвердил удаление загруженного файла. Проверьте список файлов Gemini.")
+    if frames or (gemini and not report["gemini"]):
+        optional("frames", picture_guide, "Не удалось создать подборку кадров для ручного просмотра.")
     if csv_text is not None:
         optional("retention", measured, "CSV не принят. Проверьте заголовки, единицы измерения и длительность ролика.")
     if fix:
@@ -222,6 +241,39 @@ def _vision(data):
     <details><summary>По кадрам · {len(rows)}</summary>{_notes(rows)}</details></section>"""
 
 
+def _gemini(data):
+    if not data:
+        return ""
+    priority = {"high": "В первую очередь", "medium": "Проверить", "low": "По желанию"}
+    info = "со звуком" if data.get("hasAudio") else "без звуковой дорожки"
+    rows = []
+    for item in data["notes"]:
+        label = priority.get(item["priority"], "Проверить")
+        rows.append(dict(start=item["start"], end=item["end"],
+                         message=f'{label} · {item["issue"]} {item["suggestion"]}'))
+    return (f'<section><h2>Разбор всего ролика · Gemini</h2><p>{escape(data["summary"])}</p>'
+            f'<p>Исходный экспорт {info}. Модель {escape(data["model"])}. '
+            'Сверьте каждую рекомендацию с видео. Автоправки по ним не выполнялись.</p>'
+            + _notes(rows) + '</section>')
+
+
+def _frames(data, folder):
+    if not data:
+        return ""
+    path = folder/"contact-sheet.jpg"
+    sheet = ""
+    if (not folder.is_symlink() and not path.is_symlink() and path.is_file()
+            and path.stat().st_size <= 4*1024*1024):
+        raw = path.read_bytes()
+        if raw.startswith(b"\xff\xd8\xff"):
+            image = base64.b64encode(raw).decode("ascii")
+            sheet = f'<img class="sheet" alt="Кадры с таймкодами" src="data:image/jpeg;base64,{image}">'
+    return ('<section><h2>Просмотр по кадрам</h2>'
+            '<p>Сверьте начало, смены планов и финал с исходным видео. '
+            'Для проверки речи и звука включите сам ролик. Лист проверки находится в frames/review.md.</p>'
+            + sheet + '</section>')
+
+
 def _checks(qa, faces, folder, budget):
     meta = qa["summary"]
     title = f'Проверено кадров · {qa["samples"]}. Замечаний по видео и монтажу · {meta["total"]}.'
@@ -290,6 +342,7 @@ ul{list-style:none;padding:0}
 li{display:flex;align-items:center;gap:1rem;border-top:1px solid #dae7e5;padding:.9rem 0;break-inside:avoid}
 li:first-child{margin-top:1rem}
 img{max-width:22%;max-height:8.5rem;border-radius:.5rem}
+img.sheet{max-width:100%;max-height:none;display:block;margin:1rem auto 0}
 .alert{color:#085951;font-size:.84rem}
 table{width:100%;border-collapse:collapse;font-size:.93rem}
 td,th{padding:.75rem;text-align:left;border-bottom:1px solid #dfe7ea;vertical-align:top}
@@ -316,6 +369,8 @@ def _html(report, out):
         ("picture", "Качество", "<section><h2>Контроль качества</h2>"
          + _checks(qa, report["faces"], out/"quality", budget) + "</section>"),
         ("edits", "Исправления", _repairs(report["repair"], out/"repair", budget)),
+        ("gemini", "Gemini", _gemini(report.get("gemini"))),
+        ("frames", "Кадры", _frames(report.get("frames"), out/"frames")),
         ("direction", "Режиссура", _direction(director, duration)),
         ("audience", "Удержание", _audience(report["retention"], duration)),
         ("vision", "Модель", _vision(report["vision"])),
@@ -343,6 +398,9 @@ def main():
     parser.add_argument("--out", "-o", required=True, type=Path, help="New folder for private reports")
     parser.add_argument("--project", type=Path, help="Trusted project used for this full export")
     parser.add_argument("--model", help="Opt in to a local Ollama vision model")
+    parser.add_argument("--gemini-upload", action="store_true",
+                        help="Send this complete MP4, including audio, to Google Gemini once. Charges may apply.")
+    parser.add_argument("--frames", action="store_true", help="Prepare a private contact sheet and viewing checklist")
     parser.add_argument("--retention", type=Path, help="Local UTF-8 audience retention CSV")
     parser.add_argument("--no-faces", action="store_true", help="Skip Apple Vision")
     parser.add_argument("--fix", action="store_true", help="Repair a copy and render if changed")
@@ -358,9 +416,11 @@ def main():
                 raise ValueError("Provide up to 2 MiB of UTF-8 CSV data")
             csv = raw.decode("utf-8-sig")
         result = review(args.video, args.out, project=args.project, model=args.model,
-                        csv_text=csv, faces=not args.no_faces, fix=args.fix, locked=args.lock_track)
+                        csv_text=csv, faces=not args.no_faces, fix=args.fix, locked=args.lock_track,
+                        gemini=args.gemini_upload, frames=args.frames)
         print(json.dumps(dict(output=str(args.out.expanduser()), files=["review.json", "review.html"],
                               quality=result["quality"]["summary"], warnings=result["warnings"],
+                              gemini=bool(result["gemini"]), frames=bool(result["frames"]),
                               repaired=bool((result["repair"] or {}).get("video"))), ensure_ascii=False))
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
