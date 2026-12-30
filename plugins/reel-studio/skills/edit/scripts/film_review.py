@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+import gemini_format
 import review_script
 
 
@@ -19,13 +20,14 @@ def _file(value):
 
 def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
            fix=False, locked=(), progress=None, gemini=False, frames=False,
-           opening=False, script=None, allow_script=False):
+           opening=False, script=None, allow_script=False, review_format=None):
     """Run core checks, then independently requested modules. Never edit inputs."""
     import visual_qa
     import film_director
 
     if any(type(flag) is not bool for flag in (gemini, frames, opening)):
         raise ValueError("Choose review modes with explicit boolean flags")
+    profile = gemini_format.checklist(review_format) if review_format is not None else None
     if gemini and Path(video).expanduser().is_symlink():
         raise ValueError("Select the original local MP4 for a Gemini review")
     script_snapshot = review_script.approved(script, allow_script, gemini)
@@ -40,6 +42,8 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = dict(quality=None, director=None, faces=None, vision=None,
                   retention=None, repair=None, gemini=None, frames=None, opening=None, warnings=[])
+    if profile is not None:
+        report["reviewProfile"] = profile
 
     def stage(key):
         if progress is not None:
@@ -67,6 +71,8 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
         return film_vision.critique(video, model)
 
     def whole_film():
+        if profile is not None:
+            return review_script.compare(video, script_snapshot, review_format=profile["format"])
         return review_script.compare(video, script_snapshot)
 
     def opening_guide():
@@ -252,6 +258,16 @@ def _vision(data):
     <details><summary>По кадрам · {len(rows)}</summary>{_notes(rows)}</details></section>"""
 
 
+def _review_plan(profile):
+    if not profile:
+        return ""
+    items = "".join(f"<li>{escape(item)}</li>" for item in profile["checklist"])
+    return (f'<section><h2>План проверки · {escape(profile["format"])}</h2>'
+            '<p>Проверяйте только применимые пункты. Для замечаний отмечайте таймкоды. '
+            'Если нет звуковой дорожки, пропустите проверку звука.</p>'
+            f'<ul lang="en">{items}</ul></section>')
+
+
 def _gemini(data):
     if not data:
         return ""
@@ -396,6 +412,7 @@ def _html(report, out):
     if director.get("warnings"):
         notices += "<aside>" + "".join(f"<p>{escape(n)}</p>" for n in director["warnings"]) + "</aside>"
     sections = [
+        ("plan", "План проверки", _review_plan(report.get("reviewProfile"))),
         ("picture", "Качество", "<section><h2>Контроль качества</h2>"
          + _checks(qa, report["faces"], out/"quality", budget) + "</section>"),
         ("edits", "Исправления", _repairs(report["repair"], out/"repair", budget)),
@@ -434,6 +451,7 @@ def main():
     parser.add_argument("--frames", action="store_true", help="Prepare a private contact sheet and viewing checklist")
     parser.add_argument("--opening", action="store_true", help="Inspect the first eight seconds locally at 4 fps")
     review_script.add_arguments(parser)
+    gemini_format.add_arguments(parser)
     parser.add_argument("--retention", type=Path, help="Local UTF-8 audience retention CSV")
     parser.add_argument("--no-faces", action="store_true", help="Skip Apple Vision")
     parser.add_argument("--fix", action="store_true", help="Repair a copy and render if changed")
@@ -451,7 +469,7 @@ def main():
         result = review(args.video, args.out, project=args.project, model=args.model,
                         csv_text=csv, faces=not args.no_faces, fix=args.fix, locked=args.lock_track,
                         gemini=args.gemini_upload, frames=args.frames, opening=args.opening,
-                        script=args.script, allow_script=args.allow_script)
+                        script=args.script, allow_script=args.allow_script, review_format=args.review_format)
         print(json.dumps(dict(output=str(args.out.expanduser()), files=["review.json", "review.html"],
                               quality=result["quality"]["summary"], warnings=result["warnings"],
                               gemini=bool(result["gemini"]), frames=bool(result["frames"]),
