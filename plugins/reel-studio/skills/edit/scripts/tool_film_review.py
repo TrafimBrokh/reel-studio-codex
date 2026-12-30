@@ -1,5 +1,6 @@
 """Review a specific editor snapshot off the HTTP request thread."""
 import copy
+from hashlib import sha256
 import json
 import os
 import secrets
@@ -9,6 +10,7 @@ import time
 
 import film_review
 import gemini_credentials
+import review_script
 import timeline
 import visual_repair
 
@@ -45,24 +47,39 @@ def _status(session, data):
     return dict(job["view"], current=_same(job, data, session), **options)
 
 
+def _spoken(data):
+    text = data.get("scriptText")
+    if text is not None and not isinstance(text, str):
+        raise ValueError("Нужен текст реплик.")
+    return review_script.approved(None if text is None else text.encode("utf-8"),
+                                  data.get("allowScript", False), True)
+
+
+def _script_id(spoken):
+    return sha256(spoken).digest() if spoken is not None else None
+
+
 def _prepare_gemini(session, data):
     # Do not expose keys or persist approvals in projects, exports or job history.
     if not _gemini_ready():
         raise ValueError(gemini_credentials.SETUP)
     project = data["project"]
     token = secrets.token_urlsafe(24)
-    session.gemini_pending = dict(token=token, project=copy.deepcopy(project),
+    spoken = _spoken(data)
+    session.gemini_pending = dict(token=token, script_id=_script_id(spoken), project=copy.deepcopy(project),
                                   stamp=_media_key(session, project), expires=time.monotonic()+120)
-    return dict(token=token)
+    return dict(token=token, lineCount=0 if spoken is None else len(spoken.splitlines()))
 
 
 def _consume_gemini(session, data):
     pending = getattr(session, "gemini_pending", None)
     session.gemini_pending = None
+    spoken = _spoken(data)
     if (not _gemini_ready() or not pending or data.get("geminiToken") != pending["token"]
+            or pending["script_id"] != _script_id(spoken)
             or time.monotonic() > pending["expires"] or not _same(pending, data, session)):
         raise ValueError("Подтвердите отправку текущего монтажа в Google Gemini ещё раз.")
-    return pending["stamp"]
+    return pending["stamp"], spoken
 
 
 def _reuse(session, project):
@@ -107,9 +124,16 @@ def _run(session, job, folder, video, options):
                     path = frames/name
                     if path.is_file() and not path.is_symlink():
                         links[field] = session.serve(path)
+            opening = review_dir/"opening"
+            if report.get("opening") and not opening.is_symlink():
+                for field, name in (("opening", "opening.jpg"), ("openingNotes", "review.md")):
+                    path = opening/name
+                    if path.is_file() and not path.is_symlink():
+                        links[field] = session.serve(path)
             if repair.get("video") and repair.get("changes"):
                 links["fixed"] = session.serve(review_dir/"repair"/"export"/"export.mp4")
             job["view"] = dict(id=job["id"], state="done", report=report, links=links,
+                               lineNotes=list(review_script.line_notes(report.get("gemini") or {})),
                                folder=folder.name)
     except Exception as exc:
         with session.lock:
@@ -166,9 +190,11 @@ def handle(session, data):
     session.check(project)
     if action == "prepareGemini":
         return _prepare_gemini(session, data)
-    flags = {k: data.get(k, False) for k in ("faces", "vision", "fix", "gemini", "frames")}
+    flags = {k: data.get(k, False) for k in ("faces", "vision", "fix", "gemini", "frames", "opening")}
     if any(type(x) is not bool for x in flags.values()):
         raise ValueError("Проверьте параметры анализа.")
+    if not flags["gemini"] and ("scriptText" in data or data.get("allowScript", False) is not False):
+        raise ValueError("Для отправки реплик подтвердите проверку ролика в Gemini.")
     model = _model() if flags["vision"] else None
     if model == "":
         raise ValueError("Сначала настройте локальную модель Ollama.")
@@ -176,7 +202,7 @@ def handle(session, data):
     if csv is not None and (not isinstance(csv, str) or len(csv.encode()) > 2*1024**2):
         raise ValueError("Используйте CSV до 2 МиБ.")
     opts = dict(csv_text=csv, model=model, faces=flags["faces"], fix=flags["fix"],
-                locked=sorted(_locks(data)), frames=flags["frames"])
+                locked=sorted(_locks(data)), frames=flags["frames"], opening=flags["opening"])
     exports = session.root/"exports"
     if exports.is_symlink():
         raise ValueError("Папка экспорта не должна быть ссылкой.")
@@ -185,7 +211,9 @@ def handle(session, data):
     folder = exports/("review-"+key)
     if flags["gemini"]:
         # Render the approved edit afresh. A previous MP4 may have been replaced.
-        stamp = _consume_gemini(session, data)
+        stamp, spoken = _consume_gemini(session, data)
+        if spoken is not None:
+            opts.update(script=spoken, allow_script=True)
         video = None
         opts["gemini"] = True
     else:

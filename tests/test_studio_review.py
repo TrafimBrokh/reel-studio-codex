@@ -52,13 +52,14 @@ class EditorReview(unittest.TestCase):
     def test_verify_and_apply_without_mutating_sources(self):
         before = self.file.read_bytes()
         self.assertEqual(self.call("status")["state"], "idle")
-        response = self.call("start", fix=True, frames=True, csv="seconds,retention_percent\n0,100\n1,67")
+        response = self.call("start", fix=True, frames=True, opening=True, csv="seconds,retention_percent\n0,100\n1,67")
         state = self.result()
         self.assertEqual(state["id"], response["id"])
         self.assertTrue(state["reuse"])
         self.assertTrue(state["report"]["repair"]["changes"])
         self.assertEqual(state["report"]["retention"]["points"][-1]["percent"], 67)
-        for key in ("original", "fixed", "html", "json", "sheet", "notes"):
+        self.assertEqual(len(state["report"]["opening"]["frames"]), 4)
+        for key in ("original", "fixed", "html", "json", "sheet", "notes", "opening", "openingNotes"):
             path = self.session.files[state["links"][key]]
             self.assertTrue(path.is_file() and path.stat().st_size)
         self.assertEqual(self.session.files[state["links"]["sheet"]].name, "contact-sheet.jpg")
@@ -145,6 +146,27 @@ class EditorReview(unittest.TestCase):
             self.assertFalse(self.result()["report"]["gemini"])
             self.assertEqual(client.call_count, 1)
 
+    def test_approval_is_specific_to_spoken_lines(self):
+        opts = dict(allowScript=True, scriptText="Hello\nGoodbye")
+        with patch.object(review, "_gemini_ready", return_value=True):
+            for invalid in [dict(scriptText="Hello"), dict(allowScript=True),
+                            dict(allowScript=1, scriptText="Hello"), dict(allowScript=True, scriptText=42)]:
+                with self.assertRaises(ValueError):
+                    self.call("prepareGemini", **invalid)
+            with self.assertRaises(ValueError):
+                self.call("start", **opts)
+            for original, altered in [({}, opts), (opts, {}), (opts, dict(opts, scriptText="Different"))]:
+                approval = self.call("prepareGemini", **original)
+                self.assertEqual(approval["lineCount"], 2 if original else 0)
+                self.assertNotIn("Goodbye", repr(self.session.gemini_pending))
+                with self.assertRaises(ValueError):
+                    self.call("start", gemini=True, geminiToken=approval["token"], **altered)
+                self.assertIsNone(self.session.gemini_pending)
+            code = self.call("prepareGemini", **opts)["token"]
+            _, snapshot = review._consume_gemini(self.session, dict(opts, project=self.project, geminiToken=code))
+            self.assertEqual(snapshot, b"Hello\nGoodbye")
+            self.assertNotIn("Goodbye", self.file.read_text())
+
     def test_source_change_after_render_blocks_gemini(self):
         video = self.root/"example.mp4"
 
@@ -176,7 +198,7 @@ const find = key => nodes[key] ??= {files: [], checked: false, after() {}, addEv
 const dialog = find("dialog"), body = find(".tool-body");
 dialog.open = true;
 let approve = false, open, prompts = 0;
-const context = {
+const context = {TextDecoder,
   project: {name: "Private", clips: [{}]}, locked: new Set(), snapshot: () => "project",
   length: () => 1, clock: String, esc: s => String(s).replaceAll("<", "&lt;"),
   $: find, document: {createElement: find}, toolDialog: () => dialog,
@@ -188,11 +210,13 @@ const context = {
   async request(path, data) {
     calls.push(data);
     if (data.action === "status") return {state: "idle", geminiReady: true};
-    if (data.action === "prepareGemini") return {token: "consent"};
-    return {state: "done", links: {}, current: true, report: {
+    if (data.action === "prepareGemini") return {token: "consent", lineCount: 1};
+    return {state: "done", links: {}, current: true, lineNotes: [{message: "Missing <img>"}], report: {
       quality: {issues: [], summary: {}, samples: 1, duration: 1}, warnings: [],
       director: {summary: {}, segments: [], recommendations: []},
-      gemini: {model: "test", summary: "<script>", notes: [
+      opening: {frames: [{}], observations: ["<script>"], review_requests: [{time_s: .25, question:"Look"}]},
+      gemini: {model: "test", summary: "<script>", coverage: [
+        {line: 1, start: null, suggestion: "<img>", audio: "missing"}], notes: [
         {start: 0.3, priority: "high", category: "audio", issue: "<img>", suggestion: "Listen"}]}
     }};
   }
@@ -205,11 +229,18 @@ require("node:vm").runInNewContext(require("node:fs").readFileSync(process.argv[
   flag.checked = true; await start.onclick();
   assert.equal(flag.checked, false);
   assert.deepEqual(calls.map(c => c.action), ["status", "prepareGemini"]);
+  assert.equal(calls.at(-1).scriptText, undefined);
+  find(".fr-share").checked = true;
+  find(".fr-spoken").files = [{name: "spoken.txt", size: 2, arrayBuffer: async()=>Buffer.from("Hi")}];
   approve = flag.checked = true; await start.onclick();
   assert.equal(prompts, 2);
   assert.equal(calls.at(-1).action, "start");
   assert.equal(calls.at(-1).geminiToken, "consent");
   assert.equal(calls.at(-1).gemini, true);
+  assert.equal(calls.at(-1).scriptText, "Hi");
+  assert.equal(calls.at(-1).allowScript, true);
+  assert.match(body.innerHTML, /data-time="0.25"/);
+  assert.match(body.innerHTML, /Missing &lt;img> · Без таймкода/);
   assert.match(body.innerHTML, /data-time="0.3"/);
   assert.match(body.innerHTML, /&lt;img> Listen/);
   assert.doesNotMatch(body.innerHTML, /<script>|<img>/);
