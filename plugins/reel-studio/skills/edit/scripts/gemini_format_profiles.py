@@ -1,0 +1,80 @@
+"""Format-specific review prompts. Apply each check only when the film provides evidence."""
+
+PROFILES = {
+    "general": (
+        "Identify the first visual cue to the subject and any competing element that obscures it.",
+        "At a change of angle, check whether the viewer can still locate the action in progress.",
+        "Check text contrast against the busiest frame it crosses and the time left to read it.",
+        "Compare the last shot with the opening question or promise. Flag a payoff cut short.",
+    ),
+    "talking-head": (
+        "In the first three seconds, check when the speaker becomes visible if the opening relies on their delivery.",
+        "Check whether titles, captions or inserts cover the eyes, mouth or a gesture that carries meaning.",
+        "At jump cuts, look for a duplicated gesture, clipped syllable or abrupt change of gaze.",
+        "Check whether a cutaway hides the expression that changes how a line should be understood.",
+        "On return to the speaker, check that the crop and headroom keep the face easy to find.",
+    ),
+    "tutorial": (
+        "Check that the starting state shows the tools, settings or inputs needed for the first step.",
+        "Follow each hand or cursor to its target. Flag a crop, pointer or label hiding the point of contact.",
+        "Look for a changed setting or object position after a cut with no visible or explained step.",
+        "Check that a viewer can read each critical value before the next action replaces it.",
+        "Locate the visible result a viewer could use to verify that the procedure worked.",
+    ),
+    "product-demo": (
+        "Check that the product or feature being demonstrated is distinguishable from surrounding props or controls.",
+        "Trace the key action to its visible response. Flag a cut that skips the effect being claimed.",
+        "Check close-ups for glare, focus shifts or fingers obscuring the feature in use.",
+        "For before-and-after shots, compare framing, scale and lighting for changes that could explain the result.",
+        "If footage is sped up, check whether the edit could misrepresent a claim about elapsed time.",
+    ),
+    "ad": (
+        "Check whether the opening benefit can be linked to the advertised product by the reveal.",
+        "Compare each prominent claim with the demonstration or example shown alongside it.",
+        "If an offer appears, check that the amount, unit and qualifying terms are readable together.",
+        "Flag conflicting prices, dates or actions across speech, overlays and the closing card.",
+        "Time the final invitation from when its text settles until it fades or the export ends.",
+    ),
+    "storytelling": (
+        "Locate the moment the viewer can tell what is at stake for the central subject.",
+        "Check that a change in goal or behavior has a visible or spoken cue before its consequences.",
+        "At a time jump, look for a cue that separates a memory, preview or parallel event from the present.",
+        "Check whether a title or insert gives away a reveal before the setup lands.",
+        "Look for a cut that removes the reaction or consequence needed to understand the ending.",
+    ),
+    "faceless": (
+        "Identify the object, motion or graphic that anchors the opening without relying on a presenter.",
+        "Track what each reference such as 'this' points to as the image changes.",
+        "Flag illustrative footage that could be mistaken for direct evidence of a specific event or result.",
+        "Check whether a new image competes with essential text before the viewer can finish reading.",
+        "Look for repeated footage that implies a new example while showing the same instance again.",
+    ),
+    "interview": (
+        "Check that the question or surrounding context makes the opening answer intelligible on its own.",
+        "At speaker changes, check whether framing, gaze and any lower thirds make each turn easy to attribute.",
+        "Look for edits that separate a qualification or negation from the statement it modifies.",
+        "Check whether a reaction shot makes it unclear who is speaking or what prompted the reaction.",
+        "If two voices overlap, check that the edit and subtitles preserve the key answer.",
+    ),
+    "podcast": (
+        "Check whether the excerpt starts with a reference to a person or topic that is never established.",
+        "Flag camera switches triggered by brief acknowledgments that distract from a continuing point.",
+        "On a split screen, check that captions and active-speaker cues stay aligned with each turn.",
+        "At a return from an insert, check for visible lip drift or a change in voice level.",
+        "Check whether the excerpt ends before the explanation, punchline or reply resolves the setup.",
+    ),
+    "vlog": (
+        "At a location change, check whether a landmark, action or spoken cue reorients the viewer.",
+        "Follow movement across cuts for an unexplained reversal of direction or a repeated arrival.",
+        "Check whether handheld motion, focus hunting or exposure changes hide the moment being described.",
+        "At transitions between environments, listen for wind or ambient noise masking the first words.",
+        "Check that a montage leaves enough context to connect the next reaction to the preceding event.",
+    ),
+    "explainer": (
+        "Locate the first use of each essential term and check that its meaning is available when needed.",
+        "Follow the same concept across diagrams for an unexplained switch in color, label or symbol.",
+        "Check that arrows, highlights and animation steps appear when the corresponding relationship is explained.",
+        "For quantitative comparisons, check units, axis baselines and whether visual proportions match the values.",
+        "Compare the closing takeaway with the worked example for a lost condition or unsupported generalization.",
+    ),
+}

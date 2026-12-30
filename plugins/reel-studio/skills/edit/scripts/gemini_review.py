@@ -12,6 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 import gemini_credentials
+import gemini_format
 
 
 DEFAULT_MODEL = "gemini-helium"
@@ -111,7 +112,7 @@ def _coverage_schema(duration, audio, count):
     return dict(type="array", minItems=count, maxItems=count, items=row)
 
 
-def _prompt(uri, duration, audio, lines=None):
+def _prompt(uri, duration, audio, lines=None, review_format=None):
     note = _object(start=dict(type="number", minimum=0, maximum=duration),
                    end=dict(type="number", minimum=0, maximum=duration),
                    category=dict(type="string", enum=list(CATEGORIES)),
@@ -123,6 +124,9 @@ def _prompt(uri, duration, audio, lines=None):
     parts = [dict(fileData=dict(mimeType="video/mp4", fileUri=uri)),
              dict(text=f"Review the full {duration} second export. {track}")]
     instructions = INSTRUCTIONS
+    criteria = gemini_format.prompt(review_format)
+    if criteria:
+        instructions += "\n" + criteria
     tokens = 8192
     if lines:
         fields["coverage"] = _coverage_schema(duration, audio, len(lines))
@@ -327,7 +331,8 @@ def _verdict(reply, duration, audio, key, line_count=0):
     return result
 
 
-def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow_script=False):
+def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow_script=False,
+           review_format=None):
     """Send one approved full-length export for one critique. Return advisory notes only."""
     if allow_upload is not True:
         raise ValueError("Нужно явное разрешение отправить видео и звук в Google Gemini.")
@@ -335,6 +340,7 @@ def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow
         raise ValueError("Для отправки реплик в Google Gemini укажите вместе --script и --allow-script.")
     if not isinstance(model, str) or not re.fullmatch(r"gemini-[a-z0-9][a-z0-9.-]{0,100}", model):
         raise ValueError("Укажите допустимое имя модели Gemini.")
+    profile = gemini_format.checklist(review_format)
     lines = load_script(script) if script is not None else []
     key = gemini_credentials.for_review(allow_upload=allow_upload)
     if any(key in line for line in lines):
@@ -348,7 +354,7 @@ def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow
             try:
                 uri = _ready(name, key)
                 reply = _request("POST", f"/v1beta/models/{model}:generateContent", key,
-                                 body=_prompt(uri, duration, audio, lines), timeout=180)
+                                 body=_prompt(uri, duration, audio, lines, review_format), timeout=180)
                 result = _verdict(reply, duration, audio, key, len(lines))
             finally:
                 try:
@@ -359,6 +365,8 @@ def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow
             if warnings:
                 raise ValueError(f"{exc} {CLEANUP_WARNING}") from None
             raise
+        if profile is not None:
+            result["reviewProfile"] = profile
         return dict(model=model, duration=duration, hasAudio=audio, deleted=not warnings,
                     warnings=warnings, **result)
 
@@ -366,6 +374,7 @@ def review(video, *, allow_upload=False, model=DEFAULT_MODEL, script=None, allow
 def main():
     parser = argparse.ArgumentParser(allow_abbrev=False, description="Review one MP4 with Google Gemini. Usage charges may apply.")
     parser.add_argument("video", type=Path)
+    gemini_format.add_arguments(parser)
     parser.add_argument("--allow-upload", action="store_true", required=True,
                         help="Send this complete edit, including audio, to Google Gemini once")
     parser.add_argument("--script", type=Path,
@@ -377,6 +386,8 @@ def main():
     args = parser.parse_args()
     options = dict(allow_upload=args.allow_upload, model=args.model,
                    script=args.script, allow_script=args.allow_script)
+    if args.review_format is not None:
+        options["review_format"] = args.review_format
     try:
         if args.out:
             args.out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

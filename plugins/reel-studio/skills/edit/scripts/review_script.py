@@ -38,12 +38,13 @@ def approved(source, allow_script, gemini):
     return "\n".join(lines).encode("utf-8")
 
 
-def compare(video, snapshot):
+def compare(video, snapshot, *, review_format=None):
     import gemini_review
+    options = {} if review_format is None else dict(review_format=review_format)
     if snapshot is None:
-        return gemini_review.review(video, allow_upload=True)
+        return gemini_review.review(video, allow_upload=True, **options)
     with local_script(snapshot.decode("utf-8")) as path:
-        return gemini_review.review(video, allow_upload=True, script=path, allow_script=True)
+        return gemini_review.review(video, allow_upload=True, script=path, allow_script=True, **options)
 
 
 def line_notes(data):
