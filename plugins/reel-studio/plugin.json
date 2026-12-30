@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "reel-studio",
-  "version": "7.0.1",
-  "description": "Produce short videos with Codex on macOS. Review the story cut, add HyperFrames graphics and captions, then check the rendered film locally or request a Gemini review with sound.",
+  "version": "8.0.0",
+  "description": "Make short videos on macOS with eleven Codex skills. Write a shooting script, edit a clean story cut, time graphics to dialogue, review the export and prepare covers and platform drafts.",
   "author": {
     "name": "TrafimBrokh",
     "url": "https://github.com/TrafimBrokh"
@@ -37,14 +37,19 @@
     "producer",
     "hyperframes",
     "gemini",
-    "story-cut"
+    "story-cut",
+    "screenplay",
+    "cover-design",
+    "editor-memory",
+    "competitor-research",
+    "publication-calendar"
   ],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Reel Studio",
-        "shortDescription": "От сценария до монтажа, анимации и проверки ролика",
-        "longDescription": "Producer готовит сценарий и черновик с голосом. После выбора монтажа добавляет перебивки, титры и графику HyperFrames. Проверяет готовый ролик на Mac и показывает правки по таймкодам. По отдельному разрешению отправляет видео со звуком в Google Gemini.",
+        "shortDescription": "11 навыков для сценария, монтажа, проверки и выпуска ролика",
+        "longDescription": "Producer ведёт ролик от пяти вариантов начала до финального монтажа. Можно отдельно найти перебивки, анимировать схему через HyperFrames, проверить первые восемь секунд, выбрать обложку и подготовить тексты для трёх площадок. Локальная проверка работает на Mac. Для отправки ролика или реплик в Google Gemini нужно отдельное согласие.",
         "developerName": "TrafimBrokh",
         "category": "Creative",
         "capabilities": [
@@ -52,9 +57,9 @@
           "Write"
         ],
         "defaultPrompt": [
-          "Собери рилс из этой папки в режиме Producer. Сначала покажи монтаж с голосом, после согласования добавь графику и проверь ролик.",
-          "Проверь готовый ролик, исправь обрезанные титры в копии и покажи разницу до и после.",
-          "Добавь на выбранную фразу анимированную карточку HyperFrames в цветах канала. Сохрани голос и субтитры."
+          "Собери рилс в режиме Producer. Покажи черновик с голосом, затем добавь графику и проверь ролик на Mac.",
+          "Напиши пять вариантов начала, выбери самый наглядный и подготовь сценарий на 30 секунд с планом съёмки.",
+          "Проверь первые восемь секунд, сделай три обложки и подготовь черновики для Reels, TikTok и Shorts."
         ],
         "brandColor": "#027C67"
       }

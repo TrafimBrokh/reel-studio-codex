@@ -58,6 +58,17 @@ codex plugin add reel-studio@reel-studio-local
 
 > $reel-studio:edit Отдели ведущего от фона, поставь на задний план studio.png и сохрани вертикальный MP4 1080×1920. Проверь края маски и склейки.
 
+## Reel Studio 8.0 · От сценария до выпуска
+
+[Producer](plugins/reel-studio/skills/producer/SKILL.md) ведёт ролик целиком. Для одной задачи можно вызвать [любой из 11 навыков](docs/production.md).
+
+> $reel-studio:producer Собери из моих дублей инструкцию по завариванию кофе на 30 секунд. Сначала покажи черновик с голосом. После согласования добавь схему в такт объяснению, проверь экспорт, подготовь три обложки и тексты для публикаций. Всё делай локально.
+
+- **Подготовка.** Сравни [успешные и обычные посты одного аккаунта](plugins/reel-studio/skills/edit/references/competitors.md). Получи [пять вариантов начала и план съёмки](plugins/reel-studio/skills/edit/references/screenplay.md). Выбери [сохранённые правила канала](plugins/reel-studio/skills/edit/references/director_memory.md).
+- **Монтаж.** Найди [кадр под реплику](plugins/reel-studio/skills/sourcing/SKILL.md). Добавь [график, схему, сравнение, пошаговую инструкцию или инфографику](plugins/reel-studio/skills/edit/references/hyperframes.md) под слоем субтитров.
+- **Проверка.** За [первые восемь секунд](plugins/reel-studio/skills/edit/references/opening_review.md) редактор покажет по четыре кадра в секунду, затем до одного кадра в секунду. [Gemini](plugins/reel-studio/skills/edit/references/gemini_review.md) может сверить каждую реплику с изображением и звуком. Видео и текст отправляются по отдельному согласию. Google может взять плату за запрос.
+- **Выпуск.** Сравни [три обложки](plugins/reel-studio/skills/edit/references/covers.md) в разных форматах и подготовь [тексты, теги и календарь](plugins/reel-studio/skills/edit/references/publish_kit.md) для Instagram Reels, TikTok и YouTube Shorts. Пакет сохраняется локально без публикации.
+
 ## Reel Studio 7.0 · Producer
 
 > $reel-studio:producer Собери вертикальный ролик на 30 секунд из записей в этой папке. Сначала покажи монтаж с голосом без графики. После согласования выдели главную цифру анимацией HyperFrames, проверь экспорт и покажи правки.
