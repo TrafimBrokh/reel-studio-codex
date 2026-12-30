@@ -245,22 +245,28 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.slots.acquire(False):
             return self.deliver(429, {})
         folder = self.server.root/secrets.token_hex(16)
+        created = False
         submitted = False
         try:
             folder.mkdir(mode=0o700)
+            created = True
             self.connection.settimeout(180)
             data = unpack(self.rfile, self.headers.get("Content-Type", ""), int(size), folder)
             op, value = inputs(*data)
             reply = update(folder, "queued", 0)
             self.server.workers.submit(self.server.execute, folder, op, value)
-            submitted = True
         except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError):
-            return self.deliver(400, {"error": "Check the project, filenames and media."})
+            code, reply = 400, {"error": "Check the project, filenames and media."}
+        else:
+            submitted = True
+            code = 202
         finally:
             if not submitted:
+                # Finish cleanup before the client can see the rejection and retry.
+                if created:
+                    shutil.rmtree(folder, ignore_errors=True)
                 self.server.slots.release()
-                shutil.rmtree(folder, ignore_errors=True)
-        self.deliver(202, reply)
+        self.deliver(code, reply)
 
 
 def main():
