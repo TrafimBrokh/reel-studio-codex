@@ -16,7 +16,9 @@ import highlights
 import reel
 import scenes
 import takes
-from captions import write_srt
+import talking_head_cut
+import talking_head_plan
+from captions import FPS, write_srt
 from project import media_info, portable, validate
 
 
@@ -60,7 +62,19 @@ def requests(brief, topic="", end_with="", exclude=()):
     return layout, fields
 
 
-def transcripts(files, supplied, language, disabled, work, report):
+def talking_head_options(parser):
+    group = parser.add_argument_group("Word-timed dialogue")
+    group.add_argument("--talking-head", action="store_true",
+                       help="Tighten only measured quiet and cue inserts on real words")
+    group.add_argument("--words", action="append", default=[], type=Path,
+                       help="Source word JSON or WhisperX in primary order, - for local transcription")
+    group.add_argument("--rapid-opening", action="store_true",
+                       help="Allow shorter cutaways from 3 to 7 seconds")
+    group.add_argument("--intimate", action="store_true", help="Limit cutaway occupancy to 25 percent")
+    group.add_argument("--trim-fillers", action="store_true", help="Remove isolated timed hesitations")
+
+
+def transcripts(files, supplied, language, disabled, work, report, *, timing=None, words=()):
     if len(supplied) > len(files) or (disabled and (supplied or language)):
         raise ValueError("Match --srt to each primary recording in order, or use --no-speech alone")
     result = {}
@@ -69,24 +83,37 @@ def transcripts(files, supplied, language, disabled, work, report):
         source = supplied[i] if i < len(supplied) else None
         record = dict(input=i+1, file=path.name)
         report["sources"].append(record)
+        word_path = words[i] if i < len(words) and str(words[i]) != "-" else None
+        if word_path and (meta["kind"] != "video" or not meta["audio"]):
+            raise ValueError("--words requires a video with sound")
         if source and str(source) != "-":
+            if timing is not None and not word_path:
+                raise ValueError("Supply matching --words with each --srt in --talking-head mode")
             if meta["kind"] != "video" or not meta["audio"]:
                 raise ValueError("A source SRT needs a video with sound")
             result[path] = reel.local(source)
             record["speech"] = "supplied"
+        elif word_path:
+            result[path] = work/f"speech-{i}.srt"
+            record["speech"] = "words"
         elif not disabled and meta["kind"] == "video" and meta["audio"]:
             dst = work/f"speech-{i}.srt"
-            if scenes.transcript(path, dst, language):
+            if timing is not None:
+                word_path = work/f"speech-{i}.json"
+            if scenes.transcript(path, dst, language, word_path):
                 result[path] = dst
                 record["speech"] = "local"
             else:
                 record["speech"] = "none detected"
         else:
             record["speech"] = "disabled" if disabled else "no audio"
+        if timing is not None and path in result:
+            timing[path] = talking_head_cut.source_words(
+                word_path, result[path], meta["duration"], generate=record["speech"] == "words")
     return result
 
 
-def passages(sources, fps, fields, out, report):
+def passages(sources, fps, fields, out, report, timing=None):
     """Keep original cue times and a disjoint source clock for global ranking."""
     cues, records, base = [], {}, 0
     for source, srt in sources.items():
@@ -118,6 +145,9 @@ def passages(sources, fps, fields, out, report):
                           c["text"]) for c in items]
             if any(a >= b for a, b, _ in subtitles):
                 raise ValueError("Source subtitle shorter than one output frame")
+            if timing is not None:
+                subtitles = [(*cue, timing[source][round((item["at"]+shift)*FPS), item["text"]])
+                             for cue, item in zip(subtitles, items)]
             start, end = subtitles[0][0], subtitles[-1][1]
             cues.append((base+start, base+end, chosen["text"]))
             records[base+start] = (source, subtitles, round(chosen["start"]*fps),
@@ -131,18 +161,18 @@ def passages(sources, fps, fields, out, report):
     return lines, records
 
 
-def dialogue(sources, edit, fields, out, report):
+def dialogue(sources, edit, fields, out, report, *, timing=None, words=None, trim_fillers=False):
     fps = edit.get("fps", 30)
     width, height = director.SIZES[edit.get("aspect", "9:16")]
     target = edit.get("seconds", 60)
     budget = math.floor(target*fps+1e-8)
-    lines, records = passages(sources, fps, fields, out, report)
+    lines, records = passages(sources, fps, fields, out, report, timing)
     picks = highlights.choose(lines, budget, fps, fields["topic"])
     slack = budget - sum(p.frames for p in picks)
     for name in ("shotSeconds", "speed", "loop", "tail", "audio", "audioVolume", "captions"):
         if edit.get(name):
             report["warnings"].append(f"Ignored {name} in speech mode")
-    clips, captions, cursor = [], [], 0
+    clips, captions, selected, cursor = [], [], [], 0
     for i, pick in enumerate(picks):
         source, first, left, _ = records[pick.start]
         _, last, _, right = records[pick.lines[-1].cues[0][0]]
@@ -163,10 +193,16 @@ def dialogue(sources, edit, fields, out, report):
         report["cuts"].append(dict(id=key, file=os.path.relpath(source, out), at=cursor/fps,
                                    offset=start/fps, duration=length/fps, matches=pick.matches,
                                    text=" ".join(line.text for line in pick.lines)))
-        for line in pick.lines:
-            for a, b, text in records[line.cues[0][0]][1]:
-                captions.append((cursor+a-start, cursor+b-start, text))
+        group = [cue for line in pick.lines for cue in records[line.cues[0][0]][1]]
+        if timing is not None:
+            selected.append(group)
+        else:
+            captions.extend((cursor+a-start, cursor+b-start, text) for a, b, text in group)
         cursor += length
+    if timing is not None:
+        clips, captions, mapped, cursor = talking_head_cut.tighten(
+            clips, selected, report, fps, trim_fillers)
+        words.extend(mapped)
     director.apply_fades(clips, edit)
     span = min(round(2.5*fps), cursor//(2 if "title" in edit and "cta" in edit else 1))
     for key in ("title", "cta"):
@@ -216,7 +252,8 @@ def visual_hits(shots, query, partial=False):
             scenes.rank(named, text, field="visual", match_any=partial)]
 
 
-def illustrate(project, groups, files, extra, ending, work, basic, report):
+def illustrate(project, groups, files, extra, ending, work, basic, report, *,
+               words=None, rapid=False, intimate=False):
     fps = project["fps"]
     total = max(round((c["at"]+c["duration"])*fps) for c in project["clips"])
     report["seconds"] = total/fps
@@ -240,7 +277,15 @@ def illustrate(project, groups, files, extra, ending, work, basic, report):
             break
         if result["status"] == "unmatched":
             report["warnings"].append("No matching closing shot. Check the original ending.")
-    if groups and extra:
+    if words is not None:
+        matches = report["broll"] = {}
+        eligible = [s for s in shots if Path(s["path"]) in extra]
+        additions = talking_head_plan.plan(validate(project, work), words, eligible, matches,
+                                           rapid=rapid, intimate=intimate)
+        project["clips"].extend(additions)
+        if matches["coverage"]["longGaps"]:
+            report["warnings"].append("Check long stretches without cutaways in review.json")
+    elif groups and extra:
         eligible = [s for s in shots if Path(s["path"]) in extra]
         matches = report["broll"] = dict(cues=[])
         additions = broll.plan(validate(project, work), groups,
@@ -259,14 +304,27 @@ def build(args, *, reserve_graphics=False):
     out = args.out.expanduser().absolute()
     if out.exists() or out.is_symlink():
         raise ValueError("Choose a fresh output directory")
+    strict = getattr(args, "talking_head", False)
+    rapid, intimate = getattr(args, "rapid_opening", False), getattr(args, "intimate", False)
+    trim_fillers = getattr(args, "trim_fillers", False)
+    supplied = getattr(args, "words", []) or []
+    if not strict and (rapid or intimate or trim_fillers or supplied):
+        raise ValueError("--words, --intimate, --rapid-opening and --trim-fillers require --talking-head")
+    if strict and (args.no_speech or len(supplied) > len(args.media)):
+        raise ValueError("--talking-head requires speech and at most one --words per primary")
+    timing = {} if strict else None
+    words = [] if strict else None
     files = [reel.local(path) for path in args.media]
     extra = [reel.local(path) for path in args.broll]
-    if len(files) > 16 or len(extra) > 16 or len(set(files+extra)) != len(files)+len(extra):
+    unique = {talking_head_plan.identity(p) for p in files+extra}
+    if len(files) > 16 or len(extra) > 16 or len(unique) != len(files)+len(extra):
         raise ValueError("Use up to 16 distinct primary files and 16 distinct cutaways")
     if (any(media_info(p)["kind"] == "audio" for p in files)
             or any(media_info(p)["kind"] != "video" for p in extra)):
         raise ValueError("Use primary videos or stills and video cutaways")
     layout, fields = requests(args.brief, args.topic, args.end_with, args.exclude)
+    if strict and fields["ending"]:
+        raise ValueError("Remove --end-with or the closing shot request to protect the speaker ending")
     edit = director.parse(layout, len(files))
     director.check(edit, len(files))
     channel = getattr(args, "channel", None)
@@ -274,12 +332,16 @@ def build(args, *, reserve_graphics=False):
     report = dict(sources=[], retakes=[], cuts=[], warnings=[], requests=fields)
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        sources = transcripts(files, args.srt, args.language, args.no_speech, work, report)
+        sources = transcripts(files, args.srt, args.language, args.no_speech, work, report,
+                              timing=timing, words=supplied)
         ordered = [files[i-1] for i in edit["order"]] if "order" in edit else files
         spoken = {p: sources[p] for p in ordered if p in sources}
         if spoken:
             edit = director.channel_edit(edit, channel, memory_library)
-            project, groups = dialogue(spoken, edit, fields, out, report)
+            if strict and not edit.get("sourceVolume", 1):
+                raise ValueError("--talking-head requires audible speech")
+            project, groups = dialogue(spoken, edit, fields, out, report, timing=timing,
+                                       words=words, trim_fillers=trim_fillers)
             if reserve_graphics:
                 # Reserve lane 3 below captions on new Producer assemblies only.
                 for clip in project["clips"]:
@@ -289,6 +351,8 @@ def build(args, *, reserve_graphics=False):
             if any(media_info(p)["kind"] == "image" for p in ordered):
                 report["warnings"].append("Stills skipped in dialogue mode")
         else:
+            if strict:
+                raise ValueError("--talking-head requires at least one source with timed speech")
             if fields["topic"] or fields["exclude"]:
                 raise ValueError("Supply a transcript for speech selection or remove the speech filters")
             project, groups = director.plan(layout, files, model="", channel=channel,
@@ -296,7 +360,8 @@ def build(args, *, reserve_graphics=False):
             report["mode"] = "director"
             if extra and not fields["ending"]:
                 report["warnings"].append("No spoken cues to match cutaways")
-        illustrate(project, groups, ordered, extra, fields["ending"], work, args.basic, report)
+        illustrate(project, groups, ordered, extra, fields["ending"], work, args.basic, report,
+                   words=words, rapid=rapid, intimate=intimate)
     if len(project["clips"]) > 512:
         raise ValueError("Shorten the edit to at most 512 clips including captions")
     if args.size:
@@ -307,7 +372,7 @@ def build(args, *, reserve_graphics=False):
                 clip["fontSize"] = max(1, round(clip["fontSize"]*ratio))
         project.update(width=width, height=height)
     validate(project, out)
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, mode=0o700)
     path = out/"project.json"
     save(path, portable(project, out))
     fps = project["fps"]
@@ -315,6 +380,8 @@ def build(args, *, reserve_graphics=False):
             for c in project["clips"] if c.get("caption")]
     if cues:
         write_srt(cues, out/"captions.srt", fps)
+    if strict:
+        save(out/"words.json", words)
     save(out/"review.json", report)
     output = None
     if not args.no_render:
@@ -336,6 +403,7 @@ def main():
     parser.add_argument("media", type=Path, nargs="+")
     parser.add_argument("--brief", required=True, help="Local English or Russian edit brief")
     director.channel_options(parser)
+    talking_head_options(parser)
     parser.add_argument("--srt", action="append", default=[], type=Path,
                         help="Source SRT per primary in order. Use - to transcribe")
     parser.add_argument("--language", help="Spoken language code for local transcription")
