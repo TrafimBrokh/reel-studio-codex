@@ -2,13 +2,42 @@
 (() => {
   const title="Проверка ролика";
   const stages={render:"Экспорт текущего монтажа",quality:"Анализ кадров и титров",director:"Разбор ритма и композиции",
-    faces:"Проверка лиц и текста",vision:"Разбор сцен в Ollama",retention:"Сопоставление статистики",
+    faces:"Проверка лиц и текста",vision:"Разбор сцен в Ollama",gemini:"Отправка MP4 и разбор в Google Gemini",
+    frames:"Подготовка карты кадров",retention:"Сопоставление статистики",
     repair:"Исправление копии и повторный анализ",report:"Подготовка отчёта",done:"Готово"};
   const call=(action,params={})=>request("tool/film_review",{action,project,...params});
   const stamp=t=>clock(Math.max(0,Number(t)||0));
   const media=(url,label,file)=>`<a class="secondary" href="./${esc(url)}" download="${file}">${label}</a>`;
   const note=text=>`<p class="tool-note">${esc(text)}</p>`;
   const cue=(item,kind="")=>`<button class="fr-cue ${kind}" data-time="${Number(item.start)||0}"><b>${stamp(item.start)}</b><span>${esc(item.message)}</span></button>`;
+
+  function geminiNotes(review){
+    if(!review)return "";
+    const category={opening:"Начало",story:"Сюжет",cutaway:"Перебивки",pace:"Темп",legibility:"Читаемость",sync:"Синхронизация",audio:"Звук"};
+    const priority={high:"Высокий",medium:"Средний",low:"Низкий"};
+    const notes=review.notes.map(n=>{
+      const meta=[category[n.category]||"Монтаж",(priority[n.priority]||"Обычный")+" приоритет"].join(" · ");
+      return cue({start:n.start,message:meta+" — "+n.issue+" "+n.suggestion},n.priority==="high"?"fr-error":"");
+    });
+    return `<section class="fr-tab fr-original" hidden>
+      <h3>${review.hasAudio?"Видео со звуком":"Видео без аудиодорожки"}</h3>
+      ${note(review.summary)}
+      ${note(review.model+" · Рекомендации к оригиналу. Проверьте их перед ручной правкой.")}
+      ${notes.join("")||note("Нет замечаний с таймкодами.")}
+    </section>`;
+  }
+
+  function frameMap(frames,links){
+    if(!frames||!links.sheet)return "";
+    return `<details class="fr-original">
+      <summary>Карта кадров · ${frames.frames.length}</summary>
+      <img width="100%" alt="Кадры с таймкодами" src="./${esc(links.sheet)}">
+      <div class="fr-download">${media(links.sheet,"Карта JPG","contact-sheet.jpg")}
+        ${links.notes?media(links.notes,"Лист проверки MD","review.md"):""}</div>
+      ${frames.hasAudio?"<h3>Прослушайте оригинал</h3>":note("Звуковой дорожки нет.")}
+      ${(frames.listening||[]).map(item=>cue({start:item.start,message:item.prompt})).join("")}
+    </details>`;
+  }
 
   function chart(values,max,cls,label,duration) {
     if(!values.length)return "";
@@ -22,7 +51,7 @@
   }
 
   function result(d,state) {
-    const report=state.report, {quality,director,faces,retention,vision,repair}=report;
+    const report=state.report, {quality,director,faces,retention,vision,gemini,repair}=report;
     const issues=[...quality.issues,...(faces?.issues||[]),...(vision?.issues||[])].sort((a,b)=>a.start-b.start);
     const links=state.links, m=director.summary, secs=quality.duration;
     const remaining=(repair?.after?.issues?.length||0)+(repair?.afterFaces?.issues?.length||0);
@@ -38,7 +67,8 @@
     const body=d.querySelector(".tool-body");
     body.innerHTML=`${state.current?"":note("Монтаж изменился. Здесь показан предыдущий экспорт. Для правок запустите новую проверку.")}
       ${report.warnings.map(note).join("")}<div class="fr-grid">${viewer}<div>
-      ${metrics}<nav class="fr-tabs"><button class="active">Проверка</button><button>Режиссёр</button><button>Удержание</button></nav>
+      ${metrics}<nav class="fr-tabs"><button class="active">Проверка</button><button>Режиссёр</button><button>Удержание</button>
+        ${gemini?`<button>Gemini · ${gemini.notes.length}</button>`:""}</nav>
       <section class="fr-tab">
         ${links.fixed?`<h3>Исправленная копия</h3>${changes.map(i=>cue(i,"fr-ok")).join("")}
           ${note("После повторной проверки замечаний по кадрам и проверенным лицам — "+remaining+". Посмотрите копию перед применением.")}
@@ -49,6 +79,7 @@
         ${!repair&&issues.length&&state.current?note("Для автоматических правок выберите «Новая проверка» и включите создание исправленной копии."):""}
         ${quality.summary.truncated?note("Часть повторяющихся замечаний скрыта."):""}
         ${vision?note(vision.summary):""}
+        ${frameMap(report.frames,links)}
       </section>
       <section class="fr-tab" hidden>
         ${chart(values,100,"","Индекс внимания · 0–100",secs)}
@@ -65,7 +96,7 @@
           +retention.warnings.map(note).join("")+retention.drops.map(i=>cue(i,"fr-error")).join("")
           +retention.peaks.map(i=>cue({...i,start:i.time},"fr-ok")).join("")
           :note("Для фактических показателей загрузите CSV со статистикой этого ролика при новой проверке. Поддерживаются столбцы seconds и retention_percent.")}
-      </section></div></div>
+      </section>${geminiNotes(gemini)}</div></div>
       <div class="tool-actions"><small>exports/${esc(state.folder)}</small><button class="secondary fr-again">Новая проверка</button></div>`;
     const player=body.querySelector("video"),tabButtons=body.querySelectorAll(".fr-tabs button");
     tabButtons.forEach((b,i)=>b.onclick=()=>{
@@ -81,10 +112,15 @@
     }
     player.ontimeupdate=update;update();
     graphs.forEach(g=>g.querySelector("input").oninput=e=>{player.currentTime=+e.target.value;update();});
-    body.querySelectorAll("[data-time]").forEach(b=>b.onclick=()=>{
-      player.pause();player.currentTime=Math.min(+b.dataset.time,Math.max(0,secs-.01));update();
-    });
     const modes=body.querySelectorAll(".fr-switch button");
+    body.querySelectorAll("[data-time]").forEach(b=>b.onclick=()=>{
+      const seek=()=>{player.currentTime=Math.min(+b.dataset.time,Math.max(0,secs-.01));update();};
+      player.pause();
+      if(b.closest(".fr-original")&&modes[1]?.classList.contains("active")){
+        modes[0].click();
+        player.onloadedmetadata=seek;
+      }else seek();
+    });
     modes.forEach((b,i)=>b.onclick=()=>{
       if(b.classList.contains("active"))return;
       const t=player.currentTime;
@@ -107,26 +143,47 @@
   function setup(d,state){
     d.classList.remove("fr-wide");
     const body=d.querySelector(".tool-body");
-    body.innerHTML=`${note(state.reuse?"Проверим последний полный экспорт текущего монтажа.":"Для проверки сохраним новый MP4 текущего монтажа в папке exports. Проект останется без изменений.")}
+    body.innerHTML=`${note(state.reuse?"Для локальной проверки используем последний полный экспорт.":"Для проверки сохраним новый MP4 текущего монтажа в папке exports. Проект останется без изменений.")}
       <div class="fr-options">
         <label><input type="checkbox" class="fr-fix" checked> Создать исправленную копию</label>
         ${note("Если найдены обрезанные титры, наложения или короткие пропуски до трёх кадров, редактор попробует их исправить и проверит результат. Это может открыть ранее обрезанные кадры.")}
         <label><input type="checkbox" class="fr-faces" ${state.faces?"checked":"disabled"}> Проверить лица и текст через Apple Vision</label>
+        <label><input type="checkbox" class="fr-frames" checked> Собрать карту кадров и лист проверки на Mac</label>
         <label><input type="checkbox" class="fr-vision" ${state.model?"":"disabled"}> Разобрать кадры в локальной модели Ollama</label>
-        ${note(state.model?"Модель получит выборку кадров для рекомендаций.":"Для смыслового анализа укажите установленную модель с поддержкой изображений в REEL_REVIEW_MODEL перед запуском.")}
+        ${note(state.model?"Модель получит выборку кадров для рекомендаций.":"Чтобы включить Ollama, задайте REEL_REVIEW_MODEL перед запуском.")}
+        <label><input type="checkbox" class="fr-gemini" autocomplete="off" ${state.geminiReady?"":"disabled"}> Разобрать весь ролик в Google Gemini</label>
+        ${note(state.geminiReady?"После подтверждения редактор отправит в Google новый полный MP4 со звуком. Возможна плата за API.":"Для облачного разбора задайте GEMINI_API_KEY перед запуском. Пока видео остаётся на Mac.")}
         <label>Удержание аудитории · CSV до 2 МиБ, необязательно<input class="fr-file" type="file" accept=".csv,text/csv"></label>
       </div>
       <div role="alert"></div><div class="tool-actions"><button class="primary fr-start">Проверить ролик</button></div>`;
-    const start=body.querySelector(".fr-start");
+    const start=body.querySelector(".fr-start"),gemini=body.querySelector(".fr-gemini");
+    gemini.checked=false;
+    gemini.onchange=()=>{start.textContent=gemini.checked?"Продолжить с Gemini…":"Проверить ролик";};
     start.onclick=async()=>{
       start.disabled=true;
       try{
+        const before=snapshot(),cloud=gemini.checked;
         const f=body.querySelector(".fr-file").files[0];
         if(f&&f.size>2*1024**2)throw Error("Выберите CSV до 2 МиБ.");
         const params={locked:[...locked]};
-        for(const flag of ["faces","vision","fix"])params[flag]=body.querySelector(".fr-"+flag).checked;
+        for(const flag of ["faces","vision","fix","frames"])params[flag]=body.querySelector(".fr-"+flag).checked;
         if(f)params.csv=await f.text();
         if(!d.open)return;
+        if(cloud){
+          const approval=await call("prepareGemini");
+          if(!d.open)return;
+          if(before!==snapshot())throw Error("Монтаж изменился. Повторите проверку.");
+          const name=String(project.name||"Без названия").replace(/\s+/g," ").slice(0,80);
+          if(!gemini.checked||!window.confirm(
+            `Отправить весь ролик «${name}» (${stamp(length())}) в Google Gemini?\n\n`+
+            "Редактор заново соберёт MP4 текущего монтажа и передаст его вместе со звуком, включая речь. "+
+            "Google может списать плату за API. Разрешение действует только на эту проверку."
+          )){
+            gemini.checked=false;gemini.onchange();start.disabled=false;return;
+          }
+          params.gemini=true;
+          params.geminiToken=approval.token;
+        }
         draw(d,await call("start",params));
       }catch(e){start.disabled=false;body.querySelector("[role=alert]").textContent=e.message;}
     };
