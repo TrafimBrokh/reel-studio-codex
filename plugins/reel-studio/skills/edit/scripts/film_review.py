@@ -23,6 +23,8 @@ def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
 
     if type(gemini) is not bool or type(frames) is not bool:
         raise ValueError("Choose review modes with explicit boolean flags")
+    if gemini and Path(video).expanduser().is_symlink():
+        raise ValueError("Select the original local MP4 for a Gemini review")
     video = _file(video)
     if project is not None:
         project = _file(project)

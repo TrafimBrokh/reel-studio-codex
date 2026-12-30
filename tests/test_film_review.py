@@ -29,6 +29,15 @@ class FilmReview(unittest.TestCase):
             dict(id="title", kind="text", text="Open", at=.2, duration=1, track=1,
                  fontSize=28, x=.5, y=.98)])))
 
+    def test_reject_upload_alias_before_resolving_input(self):
+        link = self.root/"alias.mp4"
+        link.symlink_to(self.video)
+        with patch("gemini_review.review") as upload:
+            with self.assertRaisesRegex(ValueError, "original local MP4"):
+                film_review.review(link, self.root/"alias report", gemini=True)
+            upload.assert_not_called()
+        self.assertFalse((self.root/"alias report").exists())
+
     def test_self_contained_report_with_csv(self):
         csv = self.root/"retention.csv"
         csv.write_text("seconds,retention_percent\n0,100\n0.5,91\n0.9,104\n1.2,80\n1.8,79\n2,72\n")
