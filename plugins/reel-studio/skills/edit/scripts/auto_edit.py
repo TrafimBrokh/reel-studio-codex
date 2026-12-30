@@ -252,15 +252,49 @@ def visual_hits(shots, query, partial=False):
             scenes.rank(named, text, field="visual", match_any=partial)]
 
 
+def selected_moments(library, clips):
+    """Reuse only manually marked intervals for annotated channel clips."""
+    from footage_search import video_record, reviewed
+    from footage_records import verified_file, read_metadata
+    chosen, marked = [], set()
+    for clip in clips:
+        path, row = video_record(library, clip.stem)
+        if verified_file(path, row) != clip:
+            raise ValueError("Selected footage must belong to this library")
+        sidecar = path.with_name(row["id"] + ".review.json")
+        if not os.path.lexists(sidecar):
+            continue
+        note = read_metadata(sidecar)
+        checked = reviewed(row, note)
+        marked.add(clip)
+        for i, moment in enumerate(note["moments"], 1):
+            start, end = moment["start"], moment["end"]
+            label = moment["label"]
+            labels = list(dict.fromkeys([label, *[t for t in scenes.words(label) if len(t) >= 4]]))
+            if len(note["moments"]) == 1:
+                labels.extend(checked["tags"])
+            chosen.append(dict(id=f"{row['id']}-m{i}", path=str(clip), start=start, end=end,
+                               at=(start + end)/2, labels=labels, actions=[], description=label,
+                               speech="", ocr=""))
+    return chosen, marked
+
+
 def illustrate(project, groups, files, extra, ending, work, basic, report, *,
-               words=None, rapid=False, intimate=False):
+               words=None, rapid=False, intimate=False, library=None):
     fps = project["fps"]
     total = max(round((c["at"]+c["duration"])*fps) for c in project["clips"])
     report["seconds"] = total/fps
     pool = list(extra)
     if ending:
         pool.extend(p for p in files if media_info(p)["kind"] == "video")
-    shots = visual_index(pool, work, basic, report) if ending or groups else []
+    shots = []
+    if library is not None and extra:
+        shots, marked = selected_moments(library, extra)
+        pool = [p for p in pool if p not in marked]
+        report["reviewedMoments"] = [
+            {k: item[k] for k in ("id", "start", "end", "description")} for item in shots]
+    if pool and (ending or groups):
+        shots.extend(visual_index(pool, work, basic, report))
     if ending:
         result = report["ending"] = dict(query=ending, status="unmatched")
         for hit in visual_hits(shots, ending):
@@ -361,7 +395,7 @@ def build(args, *, reserve_graphics=False):
             if extra and not fields["ending"]:
                 report["warnings"].append("No spoken cues to match cutaways")
         illustrate(project, groups, ordered, extra, fields["ending"], work, args.basic, report,
-                   words=words, rapid=rapid, intimate=intimate)
+                   words=words, rapid=rapid, intimate=intimate, library=getattr(args, "cutaway_library", None))
     if len(project["clips"]) > 512:
         raise ValueError("Shorten the edit to at most 512 clips including captions")
     if args.size:

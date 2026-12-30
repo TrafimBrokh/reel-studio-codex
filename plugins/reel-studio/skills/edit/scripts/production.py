@@ -39,7 +39,8 @@ def examples(topic, language):
 def clips(folder, kind, query):
     opts = argparse.Namespace(kind=kind, query=query, category=None, tag=[], limit=60)
     fields = ("id", "subject", "title", "category", "tags", "url", "rights", "matchedMoments")
-    return [{k: row[k] for k in fields} for row in footage_search.find(folder, opts)
+    return [dict({k: row[k] for k in fields}, reviewedMoments=row.get("reviewedMoments", [])[:12])
+            for row in footage_search.find(folder, opts)
             if row["category"] != "talking-head"][:8]
 
 
