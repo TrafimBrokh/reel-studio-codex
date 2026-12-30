@@ -73,6 +73,20 @@ class Cards(unittest.TestCase):
         self.assertEqual(copy["referenceLinks"][0]["path"], "../refs/test.mov")
         self.assertEqual(copy["clips"][0]["audioFx"]["original"], "../clip.wav")
 
+    def test_legacy_locks_are_respected(self):
+        self.data["lockedTracks"] = ["2"]
+        self.source.write_text(json.dumps(self.data))
+        with self.assertRaisesRegex(ValueError, "dialogue captions"):
+            hf.create(self.out, value="A", label="one", project=self.source, at=1, duration=2)
+
+    def test_reuse_insert_lane_between_captions(self):
+        clips = self.data["clips"]
+        clips.append(dict(kind="video", id="hf-1", track=2, volume=0, at=0, duration=2))
+        with self.assertRaisesRegex(ValueError, "dialogue captions"):
+            hf.attach(self.source, self.data, self.data, self.out, 1, 2)
+        result = hf.attach(self.source, self.data, self.data, self.out, 2, 2)
+        self.assertEqual(result["clips"][-1]["track"], 2)
+
     def test_do_not_extend_edit_or_hide_captions(self):
         self.data["clips"][1]["track"] = 2
         self.source.write_text(json.dumps(self.data))

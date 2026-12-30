@@ -127,6 +127,20 @@ class StoryCut(unittest.TestCase):
         with self.assertRaises(ValueError):
             producer._base(self.data, 1, False)
 
+    def test_generated_dialogue_reserves_graphics_lane(self):
+        from captions import write_srt
+        voice = self.root/"dialogue.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.video), "-f", "lavfi", "-i",
+                        "anullsrc=r=16000:d=1", "-c:v", "copy", "-c:a", "aac", str(voice)], check=True)
+        source = self.root/"voice.srt"
+        write_srt([(0, 27, "The lake at dawn.")], source, 30)
+        with patch("timeline.render", side_effect=self._render):
+            result = producer.cli(["draft", str(voice), "--srt", str(source), "--basic",
+                                   "--brief", 'one shot, title "Lake"', "-o", str(self.work)])
+        layers = json.loads(Path(result["assembly"]).read_bytes())["clips"]
+        self.assertEqual({c["track"] for c in layers if c.get("caption")}, {4})
+        self.assertNotIn(3, {c["track"] for c in layers})
+
     def test_conflicting_inputs(self):
         with self.assertRaises(ValueError):
             producer.cli(["draft", str(self.video), "--project", str(self.project), "-o", str(self.work)])
