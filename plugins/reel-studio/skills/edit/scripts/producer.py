@@ -27,7 +27,7 @@ def _json(path):
 def _new(folder):
     folder = Path(folder).expanduser().absolute()
     folder.mkdir(mode=0o700, parents=True, exist_ok=False)
-    return folder
+    return folder.resolve(strict=True)
 
 
 def _write(path, text):
