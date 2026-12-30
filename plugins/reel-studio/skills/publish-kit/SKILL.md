@@ -1,6 +1,6 @@
 ---
 name: publish-kit
-description: "Prepare local post drafts for Instagram Reels, TikTok and YouTube Shorts. Use for platform copy, titles, keywords, hashtags, paste-ready text files and an optional calendar of proposed posting times. Для описаний, тегов и календаря публикаций без отправки постов."
+description: "Prepare local post drafts for Instagram Reels, TikTok and YouTube Shorts. Use for platform copy, titles, keywords, hashtags, a selected cover, launch checks and a tentative calendar. Для описаний, тегов, проверки дат запуска и календаря без отправки постов."
 ---
 
 # Prepare a publishing kit
@@ -23,7 +23,7 @@ Write `copy.json` in a fresh private work folder. Use one entry in `posts` per s
 }]}
 ```
 
-Keep tags in `hashtags` only. Supply a pool of 3–30 unique single words without `#`. Check the three selected for each draft.
+Keep tags in `hashtags` only. Supply a pool of 3–30 unique single words without `#`. Check the selected tags for each draft. Set `tag_count` to 3–5 per source or platform (default 3). Include more choices than the count for rotation.
 
 ## Build and check the files
 
@@ -34,8 +34,10 @@ S="$SKILL_DIR/scripts"
 python3 "${S}/publish_kit.py" --script script.json --copy copy.json --language en --out kit-01
 ```
 
-For [batch, copy and calendar options](../edit/references/publish_kit.md), keep one language per kit. Use `--language ru` for Russian. Repeat `--script` for multiple screenplays or spoken text files. Alternatively use `--plan plan.json` from the [content planner](../edit/references/content_plan.md) or `--project project.json` for visible captions. Pair a project with one script to flag differences between captions and planned speech. Confirm the wording by listening to the exported cut. Use `--approved-geotag` only for a place explicitly approved for every Instagram draft.
+Keep one language per kit. Use `--language ru` for Russian. Repeat `--script` for multiple screenplays or spoken text files. Alternatively use `--plan plan.json` from the [content planner](../edit/references/content_plan.md) or `--project project.json` for visible captions. Pair a project with one script to flag differences between captions and planned speech. Confirm the wording by listening to the exported cut.
 
-For dated proposals, replace the values in `--start 2027-01-03T10:00 --timezone Europe/London` with the creator’s local date, time and zone. Check UTC event times in `calendar.ics` against the local and UTC slots in `kit.json`. All three platforms share a slot per source.
+For one source with a [chosen cover](../edit/references/covers.md), add `--cover selected` using the folder with `cover.png` and `decision.json`. Check the copied image against this video. For a campaign, set [batch defaults or per-source fields](../edit/references/publish_kit.md) for phase, market, CTA keyword and approved Instagram location. A market alone never authorizes a geotag.
 
-Review `kit.md` and each platform’s `.txt` against the brief. Check the Shorts title separately because each text file contains only a caption and tags. Verify three drafts per source in `kit.json`, link the requested files and report any open questions. Make clear that nothing was scheduled or published.
+Leave dates out until the creator confirms launch conditions. For a dated proposal, use the creator’s local time and zone, e.g. `--start 2027-01-03T10:00 --timezone Europe/London`. With `--launch-date 2027-01-03`, prelaunch slots must be earlier and all others must be on or after that date. Compare `calendar.ics` with the local and UTC slots in `kit.json`. All three platforms share a slot per source.
+
+Review `publications.md` and `kit.json` → `review.issues` for dates, duplicate copy, tags and missing CTA keywords. Resolve or report any flags. Check `kit.md` and each platform’s `.txt` against the brief, including the Shorts title separately. Verify three drafts per source and link the requested files. A clean review still needs human approval. Nothing was scheduled or published.
