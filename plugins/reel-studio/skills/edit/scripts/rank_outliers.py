@@ -5,10 +5,12 @@ Adapted from Aiden Johnston's Reel Studio (MIT). Uses only the standard library.
 import argparse
 import csv
 import json
+import re
 import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 
 def load_posts(src):
@@ -29,6 +31,54 @@ def count(value):
     return int(text) if text.isdecimal() and len(text) <= 20 else None
 
 
+def canonical_url(value):
+    """Keep a direct HTTPS post link without credentials, redirects or trackers."""
+    if (not isinstance(value, str) or len(value) > 4096 or not value.isascii()
+            or not value.isprintable() or " " in value or "\\" in value):
+        return ""
+    try:
+        link = urlsplit(value)
+        if link.scheme != "https":
+            return ""
+        host = link.netloc.lower()
+        if host in ("instagram.com", "www.instagram.com", "m.instagram.com"):
+            post = re.fullmatch(r"/(?:[\w.]{0,29}\w/)?(p|reels?|tv)/([\w-]{1,64})/?", link.path)
+            if post:
+                kind = "reel" if post[1] == "reels" else post[1]
+                return f"https://www.instagram.com/{kind}/{post[2]}/"
+        elif host in ("tiktok.com", "www.tiktok.com", "m.tiktok.com"):
+            post = re.fullmatch(r"/@([\w.]{0,31}\w)/(video|photo)/([1-9][0-9]{0,23})/?", link.path)
+            if post:
+                return f"https://www.tiktok.com/@{post[1].lower()}/{post[2]}/{post[3]}"
+        elif host in ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"):
+            if host != "youtu.be" and link.path == "/watch":
+                query = parse_qs(link.query, keep_blank_values=True, max_num_fields=64)
+                ids = query.get("v", [])
+                video = ids[0] if len(ids) == 1 else ""
+            else:
+                prefix = "/" if host == "youtu.be" else "/(?:shorts|embed|live)/"
+                post = re.fullmatch(prefix + r"([\w-]{11})/?", link.path)
+                video = post[1] if post else ""
+            if re.fullmatch(r"[a-zA-Z0-9_-]{11}", video):
+                return "https://www.youtube.com/watch?v=" + video
+    except ValueError:
+        # Malformed authorities or excessive query parameters in an export.
+        return ""
+    return ""
+
+
+def post_keys(post, row):
+    """Match aliases within one account, including Instagram /p/ and /reel/."""
+    fields = [("id", row.get("id")), ("code", row.get("shortCode") or row.get("shortcode"))]
+    url = canonical_url(post["url"])
+    if url.startswith("https://www.instagram.com/"):
+        fields.append(("code", url.rstrip("/").rsplit("/", 1)[1]))
+    elif url:
+        fields.append(("url", url))
+    return {(post["ownerUsername"], field, str(value).strip()) for field, value in fields
+            if type(value) in (str, int) and str(value).strip()}
+
+
 def normalize(row, index):
     handle = row.get("ownerUsername") or row.get("handle") or row.get("username")
     if not isinstance(handle, str) or not handle.strip().lstrip("@"):
@@ -37,9 +87,15 @@ def normalize(row, index):
     comments = count(row.get("commentsCount", row.get("comments")))
     views = count(row.get("videoViewCount", row.get("views")))
     kind = str(row.get("type") or "unknown").lower()
+    children = row.get("childPosts")
+    if kind == "unknown" and isinstance(children, list) and len(children) > 1:
+        kind = "carousel"
+    # Trends checks malformed source links separately from missing links.
+    raw = row.get("url")
+    url = canonical_url(raw) or str(raw or "").split("?")[0].split("#")[0].strip()
     return {
         "row": index, "ownerUsername": handle.strip().lstrip("@").lower(),
-        "url": str(row.get("url") or "").split("?")[0].split("#")[0].strip(),
+        "url": url,
         "type": {"video": "reel", "sidecar": "carousel"}.get(kind, kind),
         "timestamp": row.get("timestamp"), "caption": row.get("caption"),
         "likesCount": likes, "commentsCount": comments, "views": views,
@@ -58,13 +114,13 @@ def rank(rows, args):
             dropped["missing or invalid metric"] += 1
             continue
         owner = p["ownerUsername"]
-        post_id = p["url"].rstrip("/") or row.get("shortCode") or row.get("id")
-        if post_id:
-            key = owner, str(post_id)
-            if key in seen:
-                dropped["duplicate"] += 1
-                continue
-            seen.add(key)
+        p["url"] = canonical_url(p["url"])
+        keys = post_keys(p, row)
+        duplicate = bool(seen.intersection(keys))
+        seen.update(keys)
+        if duplicate:
+            dropped["duplicate"] += 1
+            continue
         groups[owner].append(p)
 
     scored = []

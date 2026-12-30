@@ -14,7 +14,9 @@ Prefer an existing export. Use comparable account histories for one platform ove
 python3 "$SKILL_DIR/scripts/rank_outliers.py" posts.csv --metric views --top 10 --per-handle 3 --out marketing/research/run-01/picks.json
 ```
 
-Choose a fresh output path per run. Default `engagement` sums likes and comments. Use `--metric likesCount` for likes alone. The multiplier compares each post with its account median for that metric. Missing or negative counts, repeated post URLs and accounts with a zero median are excluded. Report counts and exclusions. Flag `low_confidence` samples (under three valid posts by default). Cite a source URL or input row for each observation. Compare standout posts against typical examples from the same account. Describe what to test without claiming causation or copying creative assets.
+For a ranked comparison with a typical post from the same account, use the [competitor workflow](competitors.md). The standalone ranker above returns the top posts globally, including ordinary examples if there are fewer winners than the requested limit.
+
+Choose a fresh output path per run. Default `engagement` sums likes and comments. Use `--metric likesCount` for likes alone. The multiplier compares each post with its account median for that metric. A reported zero contributes to the sample. Missing or negative counts, duplicate posts and accounts with a zero median are excluded. Include stable IDs or direct HTTPS post URLs for deduplication. The ranker recognises Instagram posts, TikTok videos and photos, and YouTube video links including Shorts. It removes trackers and retains the YouTube video ID. Short redirects and unsupported links become row-only citations. Report counts and exclusions. Flag `low_confidence` samples (under three valid posts by default). Cite a source URL or input row for each observation. Compare standout posts against typical examples from the same account. Describe what to test without claiming causation or copying creative assets.
 
 ### Optional public Instagram metadata
 
