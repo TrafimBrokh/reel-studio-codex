@@ -12,11 +12,13 @@ import subprocess
 import sys
 import tempfile
 
-from captions import FPS, read_srt
-from project import media_info, portable, validate
+from captions import FPS, read_srt, remap
+from project import FRAME_RATES, media_info, number, portable, validate
 from reel import FF, dimensions, local
 
 WINDOW = 40  # observations per second
+QUIET_DB = -48
+MIN_SILENCE = .35
 FILLERS = {"um", "uh", "umm", "erm", "ээ", "эм", "эээ", "ммм"}
 NEGATIONS = {"не", "нет", "без", "ни", "никогда", "no", "not", "never", "without"}
 
@@ -209,7 +211,95 @@ def score(levels, floor, start, end, text):
     return clean, value, metrics
 
 
-def read_lines(video, transcript, args):
+def protected_speech(groups, word_path):
+    """Keep entire cues unless their source words account for the full spoken text."""
+    if word_path is None:
+        return [[(a, b) for a, b, _ in group] for group in groups]
+    from karaoke import read_words
+    timings = read_words(json.loads(local(word_path).read_text(encoding="utf-8-sig")))
+    result, index = [], 0
+    for group in groups:
+        spans = []
+        for a, b, text in group:
+            tokens, expected = [], words(text)
+            while index < len(timings):
+                item = timings[index]
+                start = math.floor(item["start"]*FPS)
+                end = math.ceil(item["end"]*FPS)
+                # The next cue's first word can round up to a shared boundary.
+                if start > b or (start >= b-1 and tokens == expected):
+                    break
+                # SRT timestamps are rounded to the closest frame. Round word
+                # boundaries outwards, including a frame for zero-length tokens.
+                if start < a-1 or end > b+1:
+                    raise ValueError(f"Check word timing against the source SRT at {a/FPS:.2f}s")
+                start = min(start, b-1)
+                spans.append((start, max(start+1, end)))
+                tokens.extend(words(item["text"]))
+                index += 1
+            if not tokens or tokens != expected:
+                raise ValueError(f"Word text does not match the source SRT at {a/FPS:.2f}s")
+        result.append(spans)
+    if index != len(timings):
+        raise ValueError("Extra words beyond the source SRT")
+    return result
+
+
+def _quiet_gaps(levels, speech, fps, minimum, pad):
+    """Cut only whole quiet frames between protected spans, never unknown audio."""
+    cuts = []
+    if not speech:
+        return cuts
+    windows = math.ceil(minimum*WINDOW-1e-9)
+    previous = speech[0][1]
+    for start, end in speech[1:]:
+        first = math.ceil(previous*WINDOW/fps)
+        stop = min(len(levels), start*WINDOW//fps)
+        run = first
+        for block in range(first, stop+1):
+            if block < stop and levels[block][0] <= QUIET_DB:
+                continue
+            if block-run >= windows:
+                left = math.ceil(run*fps/WINDOW) + pad
+                right = block*fps//WINDOW - pad
+                if right > left:
+                    cuts.append((left, right))
+            run = block+1
+        previous = max(previous, end)
+    return cuts
+
+
+def silence_cuts(source_path, start, end, words, fps, minimum=MIN_SILENCE, pad=.1, *, levels=None):
+    """Return removed source frame pairs for a passage and its source-timed words.
+
+    All input times are in seconds. Pass measure(source_path) as levels to reuse
+    the audio scan across excerpts. Words outside [start, end) are ignored.
+    """
+    from karaoke import read_words
+    if type(fps) is not int or fps not in FRAME_RATES:
+        raise ValueError(f"Choose an integer fps from {FRAME_RATES}")
+    number(start, 0, 86400, "start")
+    number(end, start, 86400, "end")
+    number(minimum, .1, 60, "minimum")
+    number(pad, 0, 5, "pad")
+    if words == []:
+        return []
+    spans = []
+    for word in read_words(words):
+        if word["start"] >= end:
+            break
+        if word["start"] < start and word["end"] <= start:
+            continue
+        a = math.floor(word["start"]*fps)
+        spans.append((a, max(a+1, math.ceil(word["end"]*fps))))
+    if len(spans) < 2:
+        return []
+    if levels is None:
+        levels = measure(local(source_path))
+    return _quiet_gaps(levels, spans, fps, minimum, round(pad*fps))
+
+
+def read_lines(video, transcript, args, word_path=None):
     path = local(video)
     meta = media_info(path)
     if meta["kind"] != "video" or not meta["audio"]:
@@ -229,6 +319,7 @@ def read_lines(video, transcript, args):
         groups[-1].append((a, min(limit, b), text))
     if not groups:
         raise ValueError("Empty transcript")
+    protected = protected_speech(groups, word_path) if getattr(args, "tight", False) else None
     levels = measure(path)
     floor = sorted(e for e, _ in levels)[len(levels)//10]
     pad = round(args.pad*FPS)
@@ -241,11 +332,26 @@ def read_lines(video, transcript, args):
         tokens, quality, metrics = score(levels, floor, a, b, text)
         lines.append(dict(path=path, text=text, words=tokens, quality=quality, metrics=metrics,
                           start=max(a-pad, left), end=min(b+pad, right), cues=group))
+        if protected is not None:
+            lines[-1]["protection"] = "words" if word_path else "cues"
+            lines[-1]["cuts"] = _quiet_gaps(levels, protected[i], FPS, args.min_silence, pad)
     return meta, lines
 
 
 def assemble(args):
-    meta, lines = read_lines(args.video, args.srt, args)
+    tight = getattr(args, "tight", False)
+    word_path = getattr(args, "words", None)
+    alternates = getattr(args, "alternate_words", [])
+    if alternates and len(alternates) != len(args.alternate):
+        raise ValueError("Supply --alternate-words once per --alternate, in the same order")
+    if not tight and (word_path or alternates or getattr(args, "min_silence", None) is not None):
+        raise ValueError("Use --tight with --words, --alternate-words or --min-silence")
+    if tight:
+        if getattr(args, "min_silence", None) is None:
+            args.min_silence = MIN_SILENCE
+        if not .1 <= args.min_silence <= 60:
+            raise ValueError("Use --min-silence between 0.1 and 60 seconds")
+    meta, lines = read_lines(args.video, args.srt, args, word_path)
     width, height = dimensions(meta, args.size)
     groups = []
     for line in lines:
@@ -259,8 +365,8 @@ def assemble(args):
     for i, group in enumerate(groups):
         for word in group[0]["words"]:
             lookup.setdefault(word, set()).add(i)
-    for video, transcript in args.alternate:
-        _, replacements = read_lines(video, transcript, args)
+    for n, (video, transcript) in enumerate(args.alternate):
+        _, replacements = read_lines(video, transcript, args, alternates[n] if alternates else None)
         cursor = 0
         for line in replacements:
             targets = {i for word in line["words"] for i in lookup.get(word, ()) if i >= cursor}
@@ -271,7 +377,7 @@ def assemble(args):
                 groups[cursor].append(line)
     visual = getattr(args, "visual", "auto")
     rank_visual(groups, visual)
-    clips, review, at = [], [], 0
+    clips, review, at, removed = [], [], 0, 0
     root = args.out.parent.resolve()
     for i, group in enumerate(groups):
         longest = max(len(line["words"]) for line in group)
@@ -279,22 +385,36 @@ def assemble(args):
             completeness = min(35, 10*(longest-len(line["words"])))
             return line["quality"] - completeness - line["metrics"].get("visual", {}).get("penalty", 0)
         chosen = max(group, key=rating)
-        first = chosen["start"]
-        duration = chosen["end"]-first
-        clips.append(dict(id=f"take-{i}", kind="video", path=str(chosen["path"]), fit="contain",
-                          at=at/FPS, track=0, offset=first/FPS, duration=duration/FPS))
+        cuts = chosen.get("cuts", [])
+        starts = [chosen["start"]] + [b for a, b in cuts]
+        ends = [a for a, b in cuts] + [chosen["end"]]
+        spans = list(zip(starts, ends))
+        duration = 0
+        for j, (first, last) in enumerate(spans):
+            key = f"take-{i}" if not j else f"take-{i}-part-{j+1}"
+            clips.append(dict(id=key, kind="video", path=str(chosen["path"]), fit="contain",
+                              at=(at+duration)/FPS, track=0, offset=first/FPS, duration=(last-first)/FPS))
+            duration += last-first
         if args.captions:
-            for j, (a, b, text) in enumerate(chosen["cues"]):
+            for j, (a, b, text) in enumerate(remap(chosen["cues"], spans)):
                 clips.append(dict(id=f"subtitle-{i}-{j}", kind="text", track=1, caption=True,
-                                  text=text, at=(at+a-first)/FPS, duration=(b-a)/FPS, y=.7,
+                                  text=text, at=(at+a)/FPS, duration=(b-a)/FPS, y=.7,
                                   fontSize=max(1, round(min(width*.07, height*.085)))))
         review.append(dict(id=f"take-{i}", candidates=[
             dict(selected=c is chosen, text=c["text"], file=os.path.relpath(c["path"], root),
                  start=c["start"]/FPS, end=c["end"]/FPS, score=round(rating(c), 2), **c["metrics"])
             for c in group]))
+        if tight:
+            review[-1].update(speechProtection=chosen["protection"],
+                              silenceCuts=[dict(start=a/FPS, end=b/FPS) for a, b in cuts])
+            removed += sum(b-a for a, b in cuts)
         at += duration
     project = dict(version=2, fps=FPS, name="Selected takes", width=width, height=height,
                    clips=clips, takeReview=review, takeVisualMode=visual)
+    if tight:
+        project["takeSilence"] = dict(thresholdDb=QUIET_DB, minSeconds=args.min_silence,
+                                      padFrames=round(args.pad*FPS), removedSeconds=removed/FPS,
+                                      cuts=sum(len(g["silenceCuts"]) for g in review))
     validate(project, root)
     return portable(project, root)
 
@@ -313,6 +433,13 @@ def main():
     parser.add_argument("--gap", type=float, default=.55, help="Pause between sentences, seconds")
     parser.add_argument("--window", type=float, default=25, help="Maximum gap between retakes")
     parser.add_argument("--pad", type=float, default=.12, help="Retain seconds before and after each line")
+    parser.add_argument("--tight", action="store_true",
+                        help="Shorten measured silence between protected cues or words inside each take")
+    parser.add_argument("--words", type=Path, help="Primary source word JSON from transcribe.py for --tight")
+    parser.add_argument("--alternate-words", type=Path, action="append", default=[],
+                        help="Source word JSON per --alternate, in order, for --tight")
+    parser.add_argument("--min-silence", type=float,
+                        help=f"Minimum quiet gap before --pad in --tight mode (default {MIN_SILENCE}s)")
     parser.add_argument("--size", default="source")
     parser.add_argument("--out", "-o", type=Path, required=True)
     args = parser.parse_args()
