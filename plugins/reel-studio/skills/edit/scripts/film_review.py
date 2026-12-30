@@ -1,0 +1,370 @@
+"""Review an export, write an offline report and optionally repair a project copy."""
+import argparse
+import base64
+from html import escape
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+
+def _file(value):
+    path = Path(value).expanduser().resolve(strict=True)
+    if not path.is_file():
+        raise ValueError("Expected a local file")
+    return path
+
+
+def review(video, out, *, project=None, model=None, csv_text=None, faces=True,
+           fix=False, locked=(), progress=None):
+    """Run core checks, then independently requested modules. Never edit inputs."""
+    import visual_qa
+    import film_director
+
+    video = _file(video)
+    if project is not None:
+        project = _file(project)
+    if fix and project is None:
+        raise ValueError("Automatic repair requires the matching project file")
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        raise ValueError("Select an installed local model or omit --model")
+    out = Path(out).expanduser().absolute()
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    report = dict(quality=None, director=None, faces=None, vision=None,
+                  retention=None, repair=None, warnings=[])
+
+    def stage(key):
+        if progress is not None:
+            progress(key)
+
+    def optional(key, run, warning):
+        stage(key)
+        try:
+            report[key] = run()
+        except (ValueError, RuntimeError, OSError, ImportError, subprocess.SubprocessError):
+            # Tool errors can include file paths, CSV values or model output.
+            report["warnings"].append(warning)
+
+    stage("quality")
+    qa = report["quality"] = visual_qa.analyze(video, project, out=out/"quality")
+    stage("director")
+    director = report["director"] = film_director.analyze(video, project)
+
+    def scan_faces():
+        import face_review
+        return face_review.analyze(video, project)
+
+    def critique():
+        import film_vision
+        return film_vision.critique(video, model)
+
+    def measured():
+        import retention
+        return retention.analyze(csv_text, director["duration"], segments=director["segments"])
+
+    def repair():
+        import visual_repair
+        # The model can give notes. Only deterministic checks can request edits.
+        observed = report["faces"] or {}
+        evidence = dict(qa, issues=qa["issues"] + observed.get("issues", []))
+        return visual_repair.repair(video, project, out/"repair", report=evidence, locked=locked)
+
+    if director.get("projectMatchesDuration") is False:
+        report["warnings"].append("Хронометраж проекта отличается. Проверьте, что видео соответствует проекту.")
+    if faces:
+        if sys.platform == "darwin":
+            optional("faces", scan_faces, "Проверка лиц не завершилась. Проверьте доступность Swift и Apple Vision.")
+        else:
+            report["warnings"].append("Поиск лиц через Apple Vision доступен на macOS.")
+    if model is not None:
+        optional("vision", critique, "Нет разбора от модели. Проверьте локальный сервер Ollama и поддержку изображений.")
+    if csv_text is not None:
+        optional("retention", measured, "CSV не принят. Проверьте заголовки, единицы измерения и длительность ролика.")
+    if fix:
+        optional("repair", repair, "Исправленное видео не получено. Проверьте проект, параметры экспорта и рендерер.")
+
+    stage("report")
+    payload = json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2)
+    page = _html(report, out)
+    for name, body in (("review.json", payload), ("review.html", page)):
+        with (out/name).open("x", encoding="utf-8") as file:
+            file.write(body + "\n")
+    stage("done")
+    return report
+
+
+def _stamp(seconds):
+    minutes, ms = divmod(round(seconds*1000), 60000)
+    return f"{minutes:02d}:{ms//1000:02d}.{ms%1000:03d}"
+
+
+def _range(row):
+    start = _stamp(row["start"])
+    end = _stamp(row["end"])
+    return start if start == end else f"{start}–{end}"
+
+
+def _chart(duration, series, label, ceiling=100, unit=""):
+    """Draw timestamped points without extending partial data to the full runtime."""
+    w, h = 864, 150
+    svg = [f'<svg viewBox="0 0 960 198" role="img" aria-label="{escape(label)}">']
+    for value in (0, ceiling/2, ceiling):
+        y = 16+h*(1-value/ceiling)
+        svg.append(f'<path d="M56 {y}h{w}" stroke="#dfe7ea"/>'
+                   f'<text x="50" y="{y+4}" text-anchor="end">{value:g}{unit}</text>')
+    for i in range(5):
+        x = 56+w*i/4
+        svg.append(f'<text x="{x}" y="190" text-anchor="middle">{duration*i/4:.2f} с</text>')
+    for points, color in series:
+        coords = [(56+w*t/duration, 16+h*(1-v/ceiling)) for t, v in points]
+        if len(coords) == 1:
+            x, y = coords[0]
+            svg.append(f'<circle cx="{x}" cy="{y}" r="5" fill="{color}"/>')
+        elif coords:
+            line = " ".join(f"{x:.2f},{y:.2f}" for x, y in coords)
+            svg.append(f'<polyline points="{line}" fill="none" stroke="{color}" '
+                       'stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>')
+    svg.append("</svg>")
+    return '<div class="plot">'+"".join(svg)+"</div>"
+
+
+def _thumbnail(folder, name, budget):
+    # Only the local QA engine creates evidence images. Never fetch model URLs.
+    if (folder is None or not isinstance(name, str) or Path(name).name != name
+            or not name.lower().endswith((".jpg", ".jpeg"))):
+        return ""
+    path = folder/name
+    try:
+        if (folder.is_symlink() or path.is_symlink() or not path.is_file()
+                or path.stat().st_size > min(512*1024, budget[0])):
+            return ""
+        data = path.read_bytes()
+    except OSError:
+        return ""
+    if not data.startswith(b"\xff\xd8\xff"):
+        return ""
+    budget[0] -= len(data)
+    image = base64.b64encode(data).decode("ascii")
+    return f'<img loading="lazy" src="data:image/jpeg;base64,{image}" alt="Проверяемый кадр">'
+
+
+def _notes(rows, folder=None, budget=None):
+    labels = {"warning": "Внимание", "error": "Ошибка", "info": "Наблюдение"}
+    items = []
+    for row in rows:
+        meta = []
+        if "start" in row and "end" in row:
+            meta.append(_range(row))
+        elif "start" in row:
+            meta.append(_stamp(row["start"]))
+        elif "time" in row:
+            meta.append(_stamp(row["time"]))
+        severity = row.get("severity")
+        if severity in labels:
+            meta.append(labels[severity])
+        tag = f'<b class="alert">{" · ".join(meta)}</b>' if meta else ""
+        image = _thumbnail(folder, row.get("image"), budget)
+        items.append(f'<li>{image}<div>{tag}<p>{escape(row["message"])}</p></div></li>')
+    return '<ul>'+"".join(items)+"</ul>" if items else ""
+
+
+def _direction(data, duration):
+    s, parts = data["summary"], data["segments"]
+    facts = "".join(f'<div><b>{label}</b><p>{escape(s[key])}</p></div>' for label, key in (
+        ("Начало", "hook"), ("Ритм", "pace"), ("Композиция", "focus"), ("Развитие", "arc")) if s.get(key))
+    rows = "".join(
+        f'<tr><td>{_range(part)}</td><td>{part["attention"]:.0f}</td><td>{part["energy"]:.0f}</td>'
+        f'<td>{escape(part["emotion"])}</td><td>{escape(part["composition"])}</td></tr>'
+        for part in parts)
+    series = []
+    for key, color in (("attention", "#006755"), ("energy", "#bf511e")):
+        points = [(p[edge], p[key]) for p in parts for edge in ("start", "end")]
+        series.append((points, color))
+    return f"""
+    <section><h2>Режиссёрский разбор</h2><div class="facts">{facts}</div>
+    <h3><span class="mint">● Внимание</span> &nbsp; <span class="orange">● Энергия</span></h3>
+    <p>Оценки по признакам монтажа от 0 до 100. Эмоциональный тон описывает сцену.
+    Реакцию аудитории можно проверить по данным просмотров.</p>
+    {_chart(duration, series, "Внимание и энергия по фрагментам")}
+    {_notes(data["recommendations"])}
+    <details><summary>Все фрагменты · {len(parts)}</summary>
+    <div class="table"><table><thead><tr><th>Таймкод</th><th>Внимание</th><th>Энергия</th>
+    <th>Тон</th><th>Композиция</th></tr></thead><tbody>{rows}</tbody></table></div></details></section>"""
+
+
+def _audience(data, duration):
+    if not data:
+        return ""
+    points = [(p["time"], p["percent"]) for p in data["points"]]
+    series = [(points, "#355fc1")]
+    ceiling = max(100, max(p for _, p in points))
+    metrics = data["summary"]
+    warnings = "".join(f"<p>{escape(note)}</p>" for note in data.get("warnings", []))
+    return f"""
+    <section><h2>Удержание по данным CSV</h2>
+    <p>Точек в файле · {len(points)}. Первый замер · {metrics["firstPercent"]:.1f}%.
+    Последний · {metrics["lastPercent"]:.1f}%. Значения выше 100% возможны при повторных просмотрах.</p>
+    {_chart(duration, series, "Удержание зрителей по импорту", ceiling, "%")}{warnings}
+    {_notes(data["drops"])}{_notes(data["peaks"])}</section>"""
+
+
+def _vision(data):
+    if not data:
+        return ""
+    rows = []
+    for beat in data["beats"]:
+        rows.append(dict(start=beat["start"], end=beat["end"],
+                         message=" · ".join(beat[k] for k in ("emotion", "composition", "suggestion"))))
+    return f"""
+    <section><h2>Заметки локальной модели</h2><p>{escape(data["summary"])}</p>
+    <p>Оценка отдельных кадров. Эти подсказки не меняют монтаж.</p>
+    {_notes(data["issues"])}
+    <details><summary>По кадрам · {len(rows)}</summary>{_notes(rows)}</details></section>"""
+
+
+def _checks(qa, faces, folder, budget):
+    meta = qa["summary"]
+    title = f'Проверено кадров · {qa["samples"]}. Замечаний по видео и монтажу · {meta["total"]}.'
+    if meta["truncated"]:
+        title += f' Показано замечаний · {len(qa["issues"])}.'
+    if not qa.get("project"):
+        title += " Для проверки слоёв титров добавьте исходный проект."
+    body = f'<p>{title}</p>' + _notes(qa["issues"], folder, budget)
+    if faces is not None:
+        body += f'<h3>Лица и границы кадра · {len(faces["issues"])}</h3>'
+        counts = faces.get("summary", {})
+        if "samples" in counts and "framesWithFaces" in counts:
+            body += (f'<p>Проверено кадров · {counts["samples"]}. '
+                     f'Лица обнаружены в {counts["framesWithFaces"]}.</p>')
+        if counts.get("truncated"):
+            body += "<p>Перечень замечаний сокращён.</p>"
+        body += _notes(faces["issues"])
+    return body
+
+
+def _repairs(data, folder, budget):
+    if not data:
+        return ""
+    result = ('Создана отдельная версия. Сравните её с оригиналом и проверьте оставшиеся замечания.'
+              if data["video"] else 'Безопасных изменений нет. Дополнительный рендер не понадобился.')
+    body = f'<section><h2>Автоисправление</h2><p>{result}</p>'
+    if data["changes"]:
+        body += "<h3>Применено в копии</h3>" + _notes(data["changes"])
+    if data["skipped"]:
+        body += "<h3>Для ручной правки</h3>" + _notes(data["skipped"])
+    if data["after"]:
+        body += "<h3>Повторная проверка</h3>"
+        body += _checks(data["after"], data.get("afterFaces"), folder/"after", budget)
+    return body + "</section>"
+
+
+_STYLE = """
+*{box-sizing:border-box}
+:root{font:16px/1.53 system-ui,sans-serif;color:#142930;background:#edf2f2}
+body{margin:0;overflow-wrap:anywhere}
+main{max-width:67rem;margin:auto;padding:1.5rem 1rem 3rem}
+header,section,aside{border-radius:1.4rem;padding:clamp(1.2rem,4vw,2.4rem)}
+header{background:#102932;color:#fff;border-top:6px solid #6be4bd}
+section,aside{margin-top:1rem;background:#fff}
+aside{background:#fff0d3;color:#713d12}
+h1,h2,h3,p,ul{margin:0}
+h1,h2{line-height:1.14;letter-spacing:-.04em}
+h1{font-size:clamp(2rem,6vw,4.2rem);margin:.65rem 0 1rem}
+h2{font-size:clamp(1.45rem,4.5vw,2.2rem);margin-bottom:1rem}
+h3{font-size:1.03rem;margin:1.5rem 0 .4rem}
+p+p{margin-top:.4rem}
+header b,header small{color:#8fefd1;letter-spacing:.08em;text-transform:uppercase}
+header p,.alert,td:nth-child(-n+3){font-variant-numeric:tabular-nums}
+header p{font-size:1.05rem}
+nav{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1.45rem}
+a{color:inherit;text-decoration:none;border:1px solid #78abac;border-radius:2rem;padding:.4rem .8rem}
+a:hover,a:focus-visible{background:#d6fff2;color:#102932}
+section:target{outline:2px solid #0b8964}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.facts b,.mint{color:#006755}
+.orange{color:#ad461a}
+.table,.plot{overflow-x:auto;margin-top:1rem}
+svg{display:block;width:100%;min-width:31rem}
+text{font:13px system-ui;fill:#445864}
+ul{list-style:none;padding:0}
+li{display:flex;align-items:center;gap:1rem;border-top:1px solid #dae7e5;padding:.9rem 0;break-inside:avoid}
+li:first-child{margin-top:1rem}
+img{max-width:22%;max-height:8.5rem;border-radius:.5rem}
+.alert{color:#085951;font-size:.84rem}
+table{width:100%;border-collapse:collapse;font-size:.93rem}
+td,th{padding:.75rem;text-align:left;border-bottom:1px solid #dfe7ea;vertical-align:top}
+td:first-child{white-space:nowrap}
+summary{font-weight:650;cursor:pointer;color:#006755;margin-top:1rem}
+footer{padding:1.5rem .3rem;color:#425a60;font-size:.9rem}
+@media(max-width:640px){.facts{grid-template-columns:1fr}main{padding:.75rem}li{gap:.65rem}img{max-width:28%}}
+@media print{body,:root{background:white;color:black;font-size:10pt}main{padding:0}
+ header,section,aside{background:white;color:black;padding:.5rem 0}header b{color:#006755}nav{display:none}
+ h1{font-size:22pt}h2{font-size:17pt}h2,h3,summary{break-after:avoid}.plot{break-inside:avoid}}
+"""
+
+
+def _html(report, out):
+    qa, director = report["quality"], report["director"]
+    duration = qa["duration"]
+    budget = [6*1024*1024]
+    notices = "".join(f"<p>{escape(note)}</p>" for note in report["warnings"])
+    if notices:
+        notices = f"<aside><b>Проверено не всё</b>{notices}</aside>"
+    if director.get("warnings"):
+        notices += "<aside>" + "".join(f"<p>{escape(n)}</p>" for n in director["warnings"]) + "</aside>"
+    sections = [
+        ("picture", "Качество", "<section><h2>Контроль качества</h2>"
+         + _checks(qa, report["faces"], out/"quality", budget) + "</section>"),
+        ("edits", "Исправления", _repairs(report["repair"], out/"repair", budget)),
+        ("direction", "Режиссура", _direction(director, duration)),
+        ("audience", "Удержание", _audience(report["retention"], duration)),
+        ("vision", "Модель", _vision(report["vision"])),
+    ]
+    links = "".join(f'<a href="#{key}">{label}</a>' for key, label, content in sections if content)
+    body = "".join(content.replace("<section>", f'<section id="{key}">', 1)
+                   for key, _, content in sections)
+    return f"""<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Разбор ролика · Reel Studio</title><style>{_STYLE}</style></head>
+<body><main><header><b>Reel Studio</b><h1>Разбор ролика</h1>
+<p>{_stamp(duration)} &nbsp;·&nbsp; {qa["width"]} × {qa["height"]} &nbsp;·&nbsp;
+Рекомендаций по монтажу · {len(director["recommendations"])}</p><nav>{links}</nav></header>
+{notices}{body}
+<footer>Таймкоды отсчитаны от начала ролика. Просмотрите отмеченные моменты и весь итоговый файл.
+В отчёт могут входить кадры исходного видео и данные просмотров.</footer>
+</main></body></html>"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("video", type=Path, help="Local MP4, MOV or WebM, up to 30 minutes")
+    parser.add_argument("--out", "-o", required=True, type=Path, help="New folder for private reports")
+    parser.add_argument("--project", type=Path, help="Trusted project used for this full export")
+    parser.add_argument("--model", help="Opt in to a local Ollama vision model")
+    parser.add_argument("--retention", type=Path, help="Local UTF-8 audience retention CSV")
+    parser.add_argument("--no-faces", action="store_true", help="Skip Apple Vision")
+    parser.add_argument("--fix", action="store_true", help="Repair a copy and render if changed")
+    parser.add_argument("--lock-track", action="append", type=int, default=[], choices=range(32),
+                        metavar="TRACK", help="Preserve a zero-based track during repair. Repeat as needed")
+    args = parser.parse_args()
+    try:
+        csv = None
+        if args.retention:
+            with _file(args.retention).open("rb") as stream:
+                raw = stream.read(2*1024*1024+1)
+            if len(raw) > 2*1024*1024:
+                raise ValueError("Provide up to 2 MiB of UTF-8 CSV data")
+            csv = raw.decode("utf-8-sig")
+        result = review(args.video, args.out, project=args.project, model=args.model,
+                        csv_text=csv, faces=not args.no_faces, fix=args.fix, locked=args.lock_track)
+        print(json.dumps(dict(output=str(args.out.expanduser()), files=["review.json", "review.html"],
+                              quality=result["quality"]["summary"], warnings=result["warnings"],
+                              repaired=bool((result["repair"] or {}).get("video"))), ensure_ascii=False))
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()
