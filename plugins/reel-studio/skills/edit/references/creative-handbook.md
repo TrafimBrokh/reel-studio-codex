@@ -48,7 +48,7 @@ Use contrast deliberately. Go wide to explain the setup. Return to the fixed clo
 
 ## Find five ways into the same story
 
-Set `S` to this skill's absolute `scripts` directory. Browse the 18 original opening cards with the [local search tool](../scripts/hook_library.py). The first command makes a private shortlist in the current directory. Use a fresh filename for each search.
+Set `S` to this skill's absolute `scripts` directory. Browse the 21 original opening cards with the [local search tool](../scripts/hook_library.py). The first command makes a private shortlist in the current directory. Use a fresh filename for each search.
 
 ```sh
 python3 -B "$S/hook_library.py" --format tutorial --topic "filming framed art" --limit 5 --out ideas.json

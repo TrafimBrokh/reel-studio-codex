@@ -339,5 +339,62 @@
       "Repeat the motion while holding the suspected part.",
       "Release it and let the viewer compare the two takes."
     ]
+  },
+  {
+    "id": "meta-ads-curiosity",
+    "name": "Curiosity",
+    "motive": "An open question gives viewers a reason to follow a routine through to its last entry.",
+    "emotion": "Curiosity turning into discovery",
+    "opening": "Show breakfast beside an empty log. Split “What happens when AI tracks everything I eat for a day?” across two shots.",
+    "camera": "Match each plate to the phone screen at the same angle. Keep the time and the meal photo visible together.",
+    "proof": "Pair each meal photo with its actual entry. Show what the user submitted, what AI estimated and any corrections before revealing the day’s log.",
+    "payoff": "Open the completed log and point out one detail the viewer could only learn by following the day.",
+    "avoid": "Do not imply automatic tracking if the user takes photos. Only promise a full day when every meal and snack is accounted for.",
+    "example": "What if AI logged every meal for a day?",
+    "formats": ["story", "demo", "review"],
+    "beats": [
+      "Frame the first plate and ask the question.",
+      "Show the first upload and its result.",
+      "Match later meals to their entries and show any corrections.",
+      "Return to the whole day and answer with one specific observation."
+    ]
+  },
+  {
+    "id": "meta-ads-pov",
+    "name": "POV",
+    "motive": "Seeing a familiar task through their own eyes lets viewers imagine doing it a different way.",
+    "emotion": "Recognition followed by relief",
+    "opening": "Start in the viewer’s seat with a lunch plate behind a grid of calorie entries. Show a sample sheet going into the bin as the phone comes into view.",
+    "camera": "Film from eye level over the hands. Match the plate, hand position and direction of movement through the cut to the phone.",
+    "proof": "Follow the same lunch from the old routine to a saved entry in the app. Reopen the entry so the viewer can check what was recorded.",
+    "payoff": "Set the phone down and return to lunch with the saved entry still in view.",
+    "avoid": "Use a disposable sample sheet and fictional data. Keep the scene in the viewer’s perspective and avoid invented customer testimony.",
+    "example": "POV: You finally deleted your calorie spreadsheet.",
+    "formats": ["story", "demo", "tutorial"],
+    "beats": [
+      "Show the familiar spreadsheet from the diner’s seat.",
+      "Cut from the sample sheet in the bin to the phone in hand.",
+      "Capture the meal, check the details and save the entry.",
+      "Reopen the saved meal and pick up the fork."
+    ]
+  },
+  {
+    "id": "meta-ads-challenge",
+    "name": "Challenge",
+    "motive": "A visible benchmark lets viewers judge how close a prediction comes on a real attempt.",
+    "emotion": "Scepticism followed by a verdict",
+    "opening": "Place one meal between two blank result labels, AI estimate and recipe estimate. Invite a guess before revealing either number.",
+    "camera": "Follow the same portion from the kitchen scale to the photo. Leave room for two values in the same units and their difference.",
+    "proof": "Record the AI estimate before any edits. Independently calculate calories for the same portion from weighed ingredients and nutrition labels. Show both estimates and the difference in kcal.",
+    "payoff": "Report how far apart the estimates were for this plate, even if the gap is large.",
+    "avoid": "Keep the original prediction visible. A recipe calculation is approximate and a single meal cannot establish general accuracy.",
+    "example": "Can AI guess the calories in this meal?",
+    "formats": ["demo", "review", "explainer"],
+    "beats": [
+      "Show the plate and explain how to check the prediction.",
+      "Reveal the unedited scan result.",
+      "Show the ingredient weights and the independent calculation for that portion.",
+      "Put both estimates and their difference side by side before the call to action."
+    ]
   }
 ]

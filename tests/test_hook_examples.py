@@ -65,6 +65,16 @@ class HookExamples(unittest.TestCase):
                 self.assertLessEqual(timings([row[key], "test", "end"], 20, 150)[0][1], 1.7)
         self.cli("--max-seconds", "nan", status=2)
 
+    def test_meta_ads_search_in_both_languages(self):
+        rows = self.cli("--query", "Meta Ads")["matches"]
+        self.assertEqual(rows, self.cli("--query", "meta-ads")["matches"])
+        for name in ("curiosity", "pov", "challenge"):
+            group = [r for r in rows if r["archetype"] == "meta-ads-" + name]
+            self.assertGreaterEqual(len(group), 2)
+            self.assertEqual(group, self.cli("--archetype", "meta-ads-" + name)["matches"])
+        challenge = self.cli("--query", "Meta Ads Challenge", "--language", "ru")["matches"]
+        self.assertIn("Угадает ли ИИ, сколько здесь калорий?", [r["ru"] for r in challenge])
+
     def test_invalid_requests_and_exclusive_output(self):
         out = self.work / "shortlist.json"
         for args in (("--id", "bad"), ("--archetype", "bad"), ("--language", "xx"), ("--limit", "0")):

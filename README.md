@@ -58,7 +58,7 @@ Try this in Codex with a recording that contains two readings of the same line.
 
 ## Reel Studio 9.0 · A library for your next episode
 
-Use [Library](plugins/reel-studio/skills/edit/references/production_library.md) to create a private channel. Index selected original clips, save observations with sources and compare your posts at the same age. A new episode retrieves related scripts, visual evidence, previous fixes and approved preferences. The [255 bilingual examples](plugins/reel-studio/skills/edit/references/hook-examples.md) are original writing prompts. Performance comparisons use your own measurements.
+Use [Library](plugins/reel-studio/skills/edit/references/production_library.md) to create a private channel. Index selected original clips, save observations with sources and compare your posts at the same age. A new episode retrieves related scripts, visual evidence, previous fixes and approved preferences. The [261 bilingual examples](plugins/reel-studio/skills/edit/references/hook-examples.md) are original writing prompts. Performance comparisons use your own measurements.
 
 > $reel-studio:library Set up a local channel with project roles. Use my authorised post export and the silent originals I selected. Save the findings, show which shots prove each line and use them in the next brief.
 

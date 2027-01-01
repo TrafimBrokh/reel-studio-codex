@@ -14,7 +14,7 @@ Codex writes the actual lines and directions, chooses an opening, saves a local 
 
 ## Pick an opening you can prove
 
-Start with the [channel workflow](channel-workflow.md). Use one intended viewer, one goal and a closing line that fits the current stage of the series. Carry forward only relevant, authorised channel lessons. Separate the creator's measured examples from the fictional material in the [creative handbook](creative-handbook.md) and [255 bilingual openings](hook-examples.md).
+Start with the [channel workflow](channel-workflow.md). Use one intended viewer, one goal and a closing line that fits the current stage of the series. Carry forward only relevant, authorised channel lessons. Separate the creator's measured examples from the fictional material in the [creative handbook](creative-handbook.md) and [bilingual openings](hook-examples.md).
 
 Set `S` to the edit skill's absolute `scripts` directory. First choose several approaches with `hook_library.py`. For concrete wording, use the same archetype ID in `hook_examples.py`. Adapt the language and set aside any example whose evidence would require staging a result.
 

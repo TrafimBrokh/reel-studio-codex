@@ -30,6 +30,8 @@ Check `inserts` and `zoomApplied`, then replay the render at phone size. Make su
 
 ## Test a different opening
 
+For [Meta Ads](../edit/references/hook-examples.md#seven-hooks-for-meta-ads), compare Curiosity, POV and Challenge with the existing approaches. Use `hook_examples.py --query "Meta Ads"` for bilingual lines. A Challenge needs a visible check against an independent benchmark before the call to action. If the footage lacks that check, flag the missing shot or choose another hook.
+
 For a rewrite, use the [bilingual example bank](../edit/references/hook-examples.md) to find a contrasting approach. Try `--max-seconds 1.7` for a short alternative. Time the actual read against the first visible clue. Check [comparable channel results](../edit/references/creator_results.md) only when available and authorised. Give the editor the chosen line, first image, proof time and one metric to test.
 
 ## Give the editor a decision

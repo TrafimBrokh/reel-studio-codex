@@ -1783,5 +1783,47 @@
     "en": "That hollow knock follows every brushstroke.",
     "ru": "После каждого мазка слышен глухой стук.",
     "proof": "Frame the canvas stretcher bouncing against the easel, then brace it and repeat the stroke with equal pressure."
+  },
+  {
+    "id": "meta-ads-curiosity-01",
+    "archetype": "meta-ads-curiosity",
+    "en": "What if AI logged every meal for a day?",
+    "ru": "Что будет, если весь день записывать еду через ИИ?",
+    "proof": "Match every meal and snack photo to its entry. Open the day’s log and show any manual corrections."
+  },
+  {
+    "id": "meta-ads-curiosity-02",
+    "archetype": "meta-ads-curiosity",
+    "en": "What did AI miss?",
+    "ru": "Что пропустил ИИ?",
+    "proof": "Reveal a documented omission by comparing the original scan with the ingredients. Use this question only if something was missed."
+  },
+  {
+    "id": "meta-ads-pov-01",
+    "archetype": "meta-ads-pov",
+    "en": "POV: You finally deleted your calorie spreadsheet.",
+    "ru": "POV: Ты наконец удалил таблицу подсчёта калорий.",
+    "proof": "Use a mock spreadsheet for the deletion shot. Follow the same meal through review and saving from the diner’s point of view."
+  },
+  {
+    "id": "meta-ads-pov-02",
+    "archetype": "meta-ads-pov",
+    "en": "Lunch without a spreadsheet.",
+    "ru": "Обед без таблиц.",
+    "proof": "Film your hands moving from the lunch tray to the phone, saving lunch and picking up the fork."
+  },
+  {
+    "id": "meta-ads-challenge-01",
+    "archetype": "meta-ads-challenge",
+    "en": "Can AI guess the calories in this meal?",
+    "ru": "Угадает ли ИИ, сколько здесь калорий?",
+    "proof": "Compare the unedited AI estimate with an independent estimate from ingredient weights and labels for the same portion. Reveal both values and the gap in kcal."
+  },
+  {
+    "id": "meta-ads-challenge-02",
+    "archetype": "meta-ads-challenge",
+    "en": "How close was AI?",
+    "ru": "ИИ угадал?",
+    "proof": "Hold the original prediction beside the recipe calculation for this serving and report the difference, including a poor result."
   }
 ]

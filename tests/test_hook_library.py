@@ -46,6 +46,17 @@ class HookLibrary(unittest.TestCase):
         self.assertNotIn("missing-step", {row["id"] for row in matches})
         self.assertEqual(self.matches("--query", "unmatched-fixture-92348"), [])
 
+    def test_meta_ads_briefs_include_opening_and_proof(self):
+        cards = self.matches("--query", "Meta Ads", "--format", "demo", "--topic", "Meal logging")
+        by_name = {row["name"]: row for row in cards}
+        self.assertTrue({"Curiosity", "POV", "Challenge"}.issubset(by_name))
+        self.assertIn("What happens when AI tracks everything I eat for a day?", by_name["Curiosity"]["opening"])
+        for name in ("Curiosity", "POV", "Challenge"):
+            card = by_name[name]
+            self.assertEqual(card["brief"]["hook"]["archetype"], "meta-ads-" + name.lower())
+            self.assertEqual(card["brief"]["evidence_needed"], card["proof"])
+        self.assertIn("kcal", by_name["Challenge"]["brief"]["evidence_needed"])
+
     def test_format_and_emotion_filter_together_before_limit(self):
         rows = self.matches()
         tutorials = [row for row in rows if "tutorial" in row["formats"]]

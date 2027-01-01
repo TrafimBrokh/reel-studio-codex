@@ -27,6 +27,13 @@ class Production(unittest.TestCase):
     def archive(self, *kinds):
         return prod.cli(["archive", *self.common, "--episode", "one", "--include", *kinds])["saved"]
 
+    def test_meta_ads_episode_offers_three_different_openings(self):
+        expected = {"meta-ads-curiosity", "meta-ads-pov", "meta-ads-challenge"}
+        for language, topic in (("en", "Meta Ads calorie tracking"), ("ru", "Meta Ads подсчёт калорий")):
+            with self.subTest(language=language):
+                picks = prod.examples(topic, language)
+                self.assertTrue(expected.issubset({p["archetype"] for p in picks if p["overlap"] > 0}))
+
     def test_related_work_returns_after_deleting_drafts(self):
         data = self.start()
         self.assertEqual(len({p["archetype"] for p in data["examples"]}), 5)

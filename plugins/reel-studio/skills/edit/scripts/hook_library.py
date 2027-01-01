@@ -59,6 +59,9 @@ def search_text(text):
 
 
 def contains(row, query):
+    # Let a brief like "Meta Ads" match the same IDs as "meta-ads".
+    if query in row["id"].casefold().replace("-", " "):
+        return True
     return any(query in value.casefold() for field in row.values()
                for value in (field if isinstance(field, list) else [field]))
 
